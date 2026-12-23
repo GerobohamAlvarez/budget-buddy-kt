@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -294,6 +295,8 @@ private fun BudgetDialog(
             { limit = it },
             "budget-limit",
             placeholder = formats.number(0),
+            keyboard = KeyboardType.Decimal,
+            startsFocused = true,
             error = texts.errorAmount.takeIf { checked && limitMinor == null },
             onSubmit = ::submit,
         )

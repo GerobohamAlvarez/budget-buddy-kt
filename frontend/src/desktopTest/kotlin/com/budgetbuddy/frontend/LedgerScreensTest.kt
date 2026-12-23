@@ -5,7 +5,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -149,6 +152,24 @@ class LedgerScreensTest {
                 TransactionRequest("visa", "salary", 1_250, "2026-12-05", "Premio"),
                 ApiJson.decodeFromString(server.sent("POST /api/transactions").single().body),
             )
+        }
+
+    @Test
+    fun `a date is chosen in the calendar and the account of last time comes first`() =
+        onComputer {
+            val server = server("/transactions")
+            server.platform.write("bb.last-account", "visa")
+            setContent { App(server.platform) }
+            click("new-transaction")
+            onNodeWithTag("amount").assertIsFocused().performTextInput("3")
+            click("date-calendar")
+            click("date-previous-month")
+            click("date-day-30")
+            onNodeWithTag("date").assert(hasText("30/11/2026"))
+            click("dialog-submit")
+            waitUntil { server.sent("POST /api/transactions").size == 1 }
+            val sent = ApiJson.decodeFromString<TransactionRequest>(server.sent("POST /api/transactions").single().body)
+            assertEquals("visa" to "2026-11-30", sent.accountId to sent.date)
         }
 
     @Test

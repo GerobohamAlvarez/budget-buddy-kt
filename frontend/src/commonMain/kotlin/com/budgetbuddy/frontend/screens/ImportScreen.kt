@@ -113,7 +113,7 @@ private fun Statement(
     options: ImportOptions,
 ) {
     val texts = LocalTexts.current
-    var accountId by remember { mutableStateOf(options.accounts.first().id) }
+    var accountId by remember { mutableStateOf((state.usualAccount(options.accounts) ?: options.accounts.first()).id) }
     var file by remember { mutableStateOf<PickedFile?>(null) }
     var preview by remember { mutableStateOf<StatementPreviewDto?>(null) }
     var draft by remember { mutableStateOf(ImportDraft(emptyList())) }

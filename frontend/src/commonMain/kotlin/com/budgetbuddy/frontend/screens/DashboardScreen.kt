@@ -94,7 +94,9 @@ import com.budgetbuddy.frontend.ui.glyph
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val LATEST = 4
-private const val MOST_PENDING = 2
+private const val SHOWN_PENDING = 2
+private const val SHOWN_ALERTS = 3
+private val BEFORE_SYMBOL = Regex(" (?=[€%])")
 private const val MAX_SLICES = 6
 private const val HALF_YEAR = 7
 private const val BAR_MONTHS = 6
@@ -156,7 +158,7 @@ private suspend fun AppState.loadDashboard(month: String): DashboardData =
         val evolution = async { api.evolution(month) }
         val forecast = async { api.forecast() }
         val latest = async { api.transactions(TransactionFilterDto(month), LATEST) }
-        val pending = async { api.transactions(TransactionFilterDto(status = "pending"), MOST_PENDING) }
+        val pending = async { api.transactions(TransactionFilterDto(status = "pending"), MAX_PENDING) }
         val accounts = async { api.accounts() }
         val categories = async { api.categories() }
         DashboardData(
@@ -165,7 +167,7 @@ private suspend fun AppState.loadDashboard(month: String): DashboardData =
             evolution.await(),
             forecast.await(),
             latest.await().items,
-            pending.await().items,
+            pending.await().items.sortedBy { it.date },
             accounts.await(),
             categories.await(),
         )
@@ -337,7 +339,7 @@ private fun monthsBetween(
     to: String,
 ): Int = generateSequence(from) { plusMonths(it, 1) }.takeWhile { it < to }.count()
 
-/** The first transactions that wait for the user, to settle them here. */
+/** The transactions that have waited longest for the user, to settle them here, and the way to the rest. */
 @Composable
 private fun PendingSummary(
     state: AppState,
@@ -347,13 +349,18 @@ private fun PendingSummary(
     val texts = LocalTexts.current
     if (pending.isEmpty()) return
     val submission = rememberSubmission(state)
-    Panel(title = texts.waiting) {
+    val more: @Composable () -> Unit = {
+        if (pending.size > SHOWN_PENDING) {
+            LinkButton(texts.seeAllOf(pending.size), { state.open(Page.RECURRING) }, "all-pending")
+        }
+    }
+    Panel(title = texts.waiting, action = more) {
         submission.failure?.let { ErrorBanner(texts.error(it)) }
-        pending.forEach { PendingCard(state, it, submission, onChange) }
+        pending.take(SHOWN_PENDING).forEach { PendingCard(state, it, submission, onChange) }
     }
 }
 
-/** The budgets that are near their limit or over it. */
+/** The budgets nearest to their limit or furthest over it, and the way to the rest. */
 @Composable
 private fun Alerts(
     state: AppState,
@@ -361,10 +368,15 @@ private fun Alerts(
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
-    val alerts = budgets.filter { it.tone() != Tone.GOOD }.sortedByDescending { it.percentage }.take(LATEST)
+    val alerts = budgets.filter { it.tone() != Tone.GOOD }.sortedByDescending { it.percentage }
     if (alerts.isEmpty()) return
-    Panel(title = texts.alerts, spacing = 4.dp) {
-        alerts.forEach { budget ->
+    val more: @Composable () -> Unit = {
+        if (alerts.size > SHOWN_ALERTS) {
+            LinkButton(texts.seeAllOf(alerts.size), { state.open(Page.BUDGETS) }, "all-alerts")
+        }
+    }
+    Panel(title = texts.alerts, action = more, spacing = 4.dp) {
+        alerts.take(SHOWN_ALERTS).forEach { budget ->
             val name = budget.category.name
             val over = budget.spentMinor - budget.limitMinor
             val what = if (over > 0) texts.exceededBy(formats.money(over)) else texts.reached(budget.percentage)
@@ -382,7 +394,8 @@ private fun Alerts(
                 Text(
                     buildAnnotatedString {
                         withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(name) }
-                        append(" $what")
+                        // The amount and its currency stay in the same line.
+                        append(" " + what.replace(BEFORE_SYMBOL, "\u00A0"))
                     },
                     Modifier.weight(1f),
                     color = LocalPalette.current.text,

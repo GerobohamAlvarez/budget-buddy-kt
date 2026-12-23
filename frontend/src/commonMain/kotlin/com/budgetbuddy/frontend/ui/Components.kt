@@ -1,5 +1,7 @@
 package com.budgetbuddy.frontend.ui
 
+import kotlinx.coroutines.delay
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -31,11 +34,17 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -59,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
+import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.theme.tint
@@ -233,7 +243,32 @@ fun RoundButton(
     ) { GlyphIcon(glyph, 18.dp) }
 }
 
-/** Text field with its label above. Always single-line, so Tab moves to the next field. */
+/** Small button with only an icon, inside a field. */
+@Composable
+fun FieldButton(
+    glyph: Glyph,
+    description: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag(tag)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) { GlyphIcon(glyph, 20.dp, LocalPalette.current.textMuted) }
+}
+
+/**
+ * Text field with its label above. Always single-line, so Tab moves to the next field.
+ *
+ * @param password hides what is typed, with a button to see it.
+ * @param note what the field expects, until there is an [error].
+ * @param startsFocused ready to type when it appears; not on a phone, where the keyboard would cover the form.
+ */
 @Composable
 fun LabeledField(
     label: String,
@@ -245,8 +280,29 @@ fun LabeledField(
     enabled: Boolean = true,
     error: String? = null,
     placeholder: String? = null,
+    note: String? = null,
+    keyboard: KeyboardType = KeyboardType.Text,
+    startsFocused: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
     onSubmit: (() -> Unit)? = null,
 ) {
+    val texts = LocalTexts.current
+    var shown by remember { mutableStateOf(false) }
+    val focus = remember { FocusRequester() }
+    val takesFocus = startsFocused && !LocalNarrow.current
+    LaunchedEffect(Unit) { if (takesFocus) focus.requestFocus() }
+    val button =
+        if (password) {
+            {
+                FieldButton(
+                    if (shown) Glyph.EYE_OFF else Glyph.EYE,
+                    if (shown) texts.hidePassword else texts.showPassword,
+                    "$tag-show",
+                ) { shown = !shown }
+            }
+        } else {
+            trailing
+        }
     val palette = LocalPalette.current
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
@@ -264,6 +320,7 @@ fun LabeledField(
             Modifier
                 .fillMaxWidth()
                 .border(1.5.dp, outline, FieldShape)
+                .focusRequester(focus)
                 .testTag(tag)
                 .semantics { contentDescription = label },
             enabled = enabled,
@@ -272,18 +329,27 @@ fun LabeledField(
             shape = FieldShape,
             colors = fieldColors(),
             interactionSource = interactions,
+            trailingIcon = button,
             placeholder = placeholder?.let { { Muted(it, size = 15.sp) } },
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
-            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+            visualTransformation =
+                if (password &&
+                    !shown
+                ) {
+                    PasswordVisualTransformation()
+                } else {
+                    VisualTransformation.None
+                },
             keyboardOptions =
                 KeyboardOptions(
                     // The browser then treats the field as a password too.
-                    keyboardType = if (password) KeyboardType.Password else KeyboardType.Text,
+                    keyboardType = if (password) KeyboardType.Password else keyboard,
                     imeAction = if (onSubmit == null) ImeAction.Next else ImeAction.Done,
                 ),
             keyboardActions = KeyboardActions(onDone = onSubmit?.let { submit -> { submit() } }),
         )
         error?.let { Text(it, Modifier.testTag("$tag-error"), fontSize = 13.sp, color = palette.danger) }
+            ?: note?.let { Muted(it, size = 13.sp) }
     }
 }
 
@@ -307,6 +373,45 @@ private fun fieldColors(): TextFieldColors {
         disabledIndicatorColor = Color.Transparent,
     )
 }
+
+/** Text to take somewhere else, with a button inside to copy it. [name] says what it is. */
+@Composable
+fun CopyField(
+    name: String,
+    text: String,
+    tag: String,
+    onCopy: (String) -> Unit,
+) {
+    val texts = LocalTexts.current
+    val palette = LocalPalette.current
+    var copies by remember { mutableIntStateOf(0) }
+    var copied by remember { mutableStateOf(false) }
+    LaunchedEffect(copies) {
+        if (copies == 0) return@LaunchedEffect
+        copied = true
+        delay(COPIED_MS)
+        copied = false
+    }
+    Row(
+        Modifier.fillMaxWidth().background(palette.control, FieldShape).padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        SelectionContainer(Modifier.weight(1f).padding(vertical = 12.dp)) {
+            Text(text, Modifier.testTag(tag), color = palette.text, fontSize = 14.sp)
+        }
+        FieldButton(
+            if (copied) Glyph.CHECK else Glyph.COPY,
+            if (copied) texts.copied else "${texts.copy}: $name",
+            "copy-$tag",
+        ) {
+            onCopy(text)
+            copies++
+        }
+    }
+}
+
+private const val COPIED_MS = 2_000L
 
 /** Field without a label in sight, for the search over a list. */
 @Composable
@@ -335,7 +440,7 @@ fun SearchField(
         interactionSource = interactions,
         decorationBox = { field ->
             Row(
-                Modifier.padding(horizontal = 18.dp),
+                Modifier.padding(start = 18.dp, end = if (value.isEmpty()) 18.dp else 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
@@ -343,6 +448,9 @@ fun SearchField(
                 Box(Modifier.weight(1f)) {
                     if (value.isEmpty()) Muted(label, size = 15.sp)
                     field()
+                }
+                if (value.isNotEmpty()) {
+                    FieldButton(Glyph.CLOSE, LocalTexts.current.clearSearch, "$tag-clear") { onValueChange("") }
                 }
             }
         },

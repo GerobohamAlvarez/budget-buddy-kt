@@ -35,6 +35,10 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
 - «Por confirmar» sustituye a «Pendiente del mes» en el dashboard, y «Balance de 12 meses» a «Ahorro acumulado».
 - Por debajo de 1120 px la app usa una columna y una barra abajo: con el menú al lado, los paneles no caben. Los
   formularios ocupan toda la pantalla; las preguntas de borrado siguen siendo un cuadro.
+- El dashboard enseña los 2 pendientes más antiguos y los 3 avisos peores, con «Ver todo» y el número si hay más.
+- La cuenta que sale puesta es la de la última transacción guardada en ese navegador; si no hay, una de banco.
+- En un navegador, Ktor lanza un `Error` cuando se pierde la conexión: el cliente de la API lo convierte en
+  `ConnectionException` para que las pantallas lo muestren.
 - Una fila que se puede pulsar no lleva un nombre propio: así un lector de pantalla lee también su importe.
 
 ## T0.8 — Docker

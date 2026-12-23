@@ -320,7 +320,7 @@ object EnglishTexts : Texts {
     override val yesRevoke = "Yes, revoke"
     override val noTokens = "No tokens yet."
     override val yourToken = "Your token"
-    override val tokenOnce = "Copy it now: it is not shown again. To connect Claude Code:"
+    override val tokenOnce = "Copy it now: it is not shown again."
     override val copy = "Copy"
     override val copied = "Copied"
     override val done = "Done"
@@ -454,6 +454,23 @@ object EnglishTexts : Texts {
 
     override val theRest = "The rest"
     override val rulesShort = "Rules"
+    override val showPassword = "Show password"
+    override val hidePassword = "Hide password"
+    override val passwordHint = "At least 10 characters."
+    override val openCalendar = "Open calendar"
+    override val clearSearch = "Clear search"
+
+    override fun seeAllOf(count: Int): String = "See all ($count)"
+
+    override val confirmAll = "Confirm all"
+
+    override fun confirmAllQuestion(
+        count: Int,
+        total: String,
+    ): String = "$count transactions will be confirmed, for a total of $total."
+
+    override val tokenCommand = "To connect Claude Code"
+    override val issuedToday = "Created today"
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 

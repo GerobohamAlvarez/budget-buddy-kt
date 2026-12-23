@@ -537,19 +537,25 @@ fun CheckRow(
 fun MonthSwitch(
     month: String,
     onChange: (String) -> Unit,
+    tagPrefix: String = "",
 ) {
     val texts = LocalTexts.current
     val palette = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        RoundButton(Glyph.PREVIOUS, texts.previousMonth, "previous-month", { onChange(plusMonths(month, -1)) })
+        RoundButton(
+            Glyph.PREVIOUS,
+            texts.previousMonth,
+            "${tagPrefix}previous-month",
+            { onChange(plusMonths(month, -1)) },
+        )
         Text(
             LocalFormats.current.month(month),
-            Modifier.widthIn(min = 130.dp).testTag("month"),
+            Modifier.widthIn(min = 130.dp).testTag("${tagPrefix}month"),
             color = palette.text,
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
-        RoundButton(Glyph.NEXT, texts.nextMonth, "next-month", { onChange(plusMonths(month, 1)) })
+        RoundButton(Glyph.NEXT, texts.nextMonth, "${tagPrefix}next-month", { onChange(plusMonths(month, 1)) })
     }
 }

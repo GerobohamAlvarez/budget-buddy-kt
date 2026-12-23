@@ -318,7 +318,7 @@ object SpanishTexts : Texts {
     override val yesRevoke = "Sí, revocar"
     override val noTokens = "Aún no hay tokens."
     override val yourToken = "Tu token"
-    override val tokenOnce = "Cópialo ahora: no se vuelve a mostrar. Para conectar Claude Code:"
+    override val tokenOnce = "Cópialo ahora: no se vuelve a mostrar."
     override val copy = "Copiar"
     override val copied = "Copiado"
     override val done = "Hecho"
@@ -452,6 +452,23 @@ object SpanishTexts : Texts {
 
     override val theRest = "El resto"
     override val rulesShort = "Reglas"
+    override val showPassword = "Mostrar contraseña"
+    override val hidePassword = "Ocultar contraseña"
+    override val passwordHint = "Al menos 10 caracteres."
+    override val openCalendar = "Abrir calendario"
+    override val clearSearch = "Borrar búsqueda"
+
+    override fun seeAllOf(count: Int): String = "Ver todo ($count)"
+
+    override val confirmAll = "Confirmar todas"
+
+    override fun confirmAllQuestion(
+        count: Int,
+        total: String,
+    ): String = "Se confirmarán $count transacciones por un total de $total."
+
+    override val tokenCommand = "Para conectar Claude Code"
+    override val issuedToday = "Creado hoy"
     override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
     override fun inSentence(monthName: String): String = monthName.lowercase()

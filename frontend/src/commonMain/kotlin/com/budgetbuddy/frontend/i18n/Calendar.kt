@@ -47,3 +47,24 @@ private fun daysIn(
     }
 
 private fun Int.twoDigits() = toString().padStart(2, '0')
+
+/** The days of the week from the first one of the user, `monday`, `saturday` or `sunday`; 0 is Monday. */
+fun weekFrom(firstDayOfWeek: String): List<Int> {
+    val first =
+        when (firstDayOfWeek) {
+            "saturday" -> 5
+            "sunday" -> 6
+            else -> 0
+        }
+    return List(7) { (first + it) % 7 }
+}
+
+/** The days of `2026-12` in weeks of seven, with null where a week has days of another month. */
+fun calendarWeeks(
+    isoMonth: String,
+    firstDayOfWeek: String,
+): List<List<String?>> {
+    val before = weekFrom(firstDayOfWeek).indexOf(dayOfWeek("$isoMonth-01"))
+    val days = (1..lastDayOf(isoMonth).takeLast(2).toInt()).map { "$isoMonth-${it.twoDigits()}" }
+    return (List(before) { null } + days).chunked(7).map { week -> week + List(7 - week.size) { null } }
+}

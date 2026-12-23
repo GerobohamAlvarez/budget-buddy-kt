@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.ktor.client.request.delete
 import io.ktor.client.request.request
@@ -27,6 +29,7 @@ import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.i18n.isoDate
 import com.budgetbuddy.frontend.ui.ConfirmDialog
+import com.budgetbuddy.frontend.ui.DateField
 import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.LabeledField
@@ -54,8 +57,10 @@ fun TransactionDialog(
     var amount by remember { mutableStateOf(transaction?.let { formats.number(it.amountMinor) }.orEmpty()) }
     var date by remember { mutableStateOf(formats.date(transaction?.date ?: state.today)) }
     var categoryId by remember { mutableStateOf(transaction?.category?.id) }
-    var accountId by remember { mutableStateOf(transaction?.accountId ?: usable.firstOrNull()?.id) }
-    var toAccountId by remember { mutableStateOf(transaction?.toAccountId ?: usable.getOrNull(1)?.id) }
+    var accountId by remember { mutableStateOf(transaction?.accountId ?: state.usualAccount(usable)?.id) }
+    var toAccountId by remember {
+        mutableStateOf(transaction?.toAccountId ?: usable.firstOrNull { it.id != accountId }?.id)
+    }
     var description by remember { mutableStateOf(transaction?.description.orEmpty()) }
     var checked by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -111,6 +116,7 @@ fun TransactionDialog(
             } else {
                 save(TransactionRequest(account, category?.id.orEmpty(), amountMinor, isoDate, description))
             }
+            if (transaction == null) state.keep(LAST_ACCOUNT, account)
             onClose(true)
         }
     }
@@ -138,9 +144,12 @@ fun TransactionDialog(
                 "amount",
                 Modifier.weight(1f),
                 placeholder = formats.number(0),
+                keyboard = KeyboardType.Decimal,
+                startsFocused = transaction == null,
                 error = texts.errorAmount.takeIf { checked && amountMinor == null },
             )
-            LabeledField(
+            DateField(
+                state,
                 texts.date,
                 date,
                 { date = it },
@@ -197,6 +206,14 @@ fun TransactionDialog(
         )
     }
 }
+
+private const val LAST_ACCOUNT = "last-account"
+
+/** The account of the last transaction recorded in this browser; before that, one of a bank. */
+fun AppState.usualAccount(accounts: List<AccountDto>): AccountDto? =
+    accounts.firstOrNull { it.id == recall(LAST_ACCOUNT) }
+        ?: accounts.firstOrNull { it.type == "bank" }
+        ?: accounts.firstOrNull()
 
 /** Records a transaction from any page, which then loads again. */
 @Composable

@@ -6,6 +6,7 @@ import kotlinx.coroutines.coroutineScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -37,6 +38,8 @@ import com.budgetbuddy.frontend.ui.CategoryDisc
 import com.budgetbuddy.frontend.ui.Chevron
 import com.budgetbuddy.frontend.ui.EmptyState
 import com.budgetbuddy.frontend.ui.ErrorBanner
+import com.budgetbuddy.frontend.ui.FormDialog
+import com.budgetbuddy.frontend.ui.LinkButton
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.LocalNarrow
@@ -52,7 +55,8 @@ import com.budgetbuddy.frontend.ui.Submission
 import com.budgetbuddy.frontend.ui.Tone
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
-private const val MAX_PENDING = 100
+/** The most the server gives at once. */
+const val MAX_PENDING = 100
 
 private class RecurringData(
     val recurrences: List<RecurrenceDto>,
@@ -112,7 +116,7 @@ private suspend fun AppState.loadRecurring(): RecurringData =
         val categories = async { api.categories() }
         RecurringData(
             recurrences.await(),
-            pending.await().items,
+            pending.await().items.sortedBy { it.date },
             paid.await().items,
             accounts.await(),
             categories.await(),
@@ -128,7 +132,17 @@ private fun PendingPanel(
 ) {
     val texts = LocalTexts.current
     val submission = rememberSubmission(state)
-    Panel(title = texts.toConfirm, spacing = 6.dp) {
+    var confirmingAll by remember { mutableStateOf(false) }
+    val all: @Composable () -> Unit = {
+        if (pending.size > 1) LinkButton(texts.confirmAll, { confirmingAll = true }, "confirm-all")
+    }
+    if (confirmingAll) {
+        ConfirmAll(state, pending) {
+            confirmingAll = false
+            onChange()
+        }
+    }
+    Panel(title = texts.toConfirm, action = all, spacing = 6.dp) {
         Muted(texts.toConfirmNote)
         submission.failure?.let { ErrorBanner(texts.error(it)) }
         pending.forEach { item ->
@@ -149,6 +163,36 @@ private fun PendingPanel(
             }
         }
     }
+}
+
+/** Asks before confirming every [pending] transaction. [onClose] loads them again, as some may be confirmed. */
+@Composable
+private fun ConfirmAll(
+    state: AppState,
+    pending: List<TransactionDto>,
+    onClose: () -> Unit,
+) {
+    val texts = LocalTexts.current
+    val submission = rememberSubmission(state)
+    // If one fails, trying again goes on from there.
+    var left by remember { mutableStateOf(pending) }
+    val total = LocalFormats.current.money(left.sumOf { it.signedMinor }, signed = true)
+    FormDialog(
+        texts.confirmAll,
+        submission,
+        onClose,
+        {
+            submission.run {
+                while (left.isNotEmpty()) {
+                    state.api.payTransaction(left.first().id)
+                    left = left.drop(1)
+                }
+                onClose()
+            }
+        },
+        texts.confirm,
+        asks = true,
+    ) { Muted(texts.confirmAllQuestion(left.size, total)) }
 }
 
 /** A pending transaction in a narrow space: the buttons go below. */

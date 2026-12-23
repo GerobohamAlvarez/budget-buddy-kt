@@ -6,6 +6,7 @@ import kotlin.test.assertNull
 
 import com.budgetbuddy.frontend.i18n.Formats
 import com.budgetbuddy.frontend.i18n.Language
+import com.budgetbuddy.frontend.i18n.calendarWeeks
 import com.budgetbuddy.frontend.i18n.dayOfWeek
 import com.budgetbuddy.frontend.i18n.plusMonths
 
@@ -72,5 +73,15 @@ class FormatsTest {
         assertEquals("−1.235 €", Formats().roughMoney(-123_450))
         assertEquals("dic 26", Formats().shortMonth("2026-12"))
         assertEquals("Dec 26", Formats(Language.ENGLISH).shortMonth("2026-12"))
+    }
+
+    @Test
+    fun `the calendar starts on the first day of the week of the user`() {
+        val monday = calendarWeeks("2026-12", "monday")
+        assertEquals(listOf(null, "2026-12-01", "2026-12-02"), monday.first().take(3))
+        assertEquals(5, monday.size)
+        assertEquals("2026-12-01", calendarWeeks("2026-12", "sunday").first()[2])
+        assertEquals(List(6) { null } + "2026-08-01", calendarWeeks("2026-08", "sunday").first())
+        assertEquals(4, calendarWeeks("2027-02", "monday").size)
     }
 }

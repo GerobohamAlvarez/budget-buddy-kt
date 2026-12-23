@@ -5,8 +5,10 @@ import kotlin.test.assertEquals
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -150,8 +152,8 @@ class PlanningScreensTest {
             text("month-change", "+660,00 € en el mes")
             text("forecast", "unos 2.400 €")
             text("evolution-saved", "+6,00 €")
-            waitForText("Casa se ha pasado en 100,00 €")
-            waitForText("Comida va por el 87 %")
+            waitForText("Casa se ha pasado en 100,00\u00A0€")
+            waitForText("Comida va por el 87\u00A0%")
             waitForText("Si sigues ahorrando unos 100 € al mes. Es una estimación.")
             waitForText("+25 % frente a noviembre")
             waitForText("Sin datos de noviembre")
@@ -163,6 +165,41 @@ class PlanningScreensTest {
             click("previous-month")
             waitUntil { "month=2026-11" in server.sent("GET /api/reports/summary").last().query }
             text("month", "Noviembre 2026")
+        }
+
+    @Test
+    fun `with more pending and alerts than fit the dashboard leads to the rest`() =
+        onComputer {
+            val many = List(5) { rent.copy(id = "r$it", description = "Recibo $it", date = "2026-12-0${9 - it}") }
+            val over =
+                List(5) { BudgetDto(food.copy(id = "c$it", name = "Gasto $it"), 100, 200L + it, 200 + it, "exceeded") }
+            val server =
+                server(
+                    "/dashboard",
+                    "GET /api/transactions" to { json(TransactionPageDto(many, 5, 0, 0)) },
+                    "GET /api/budgets" to { json(over) },
+                    "GET /api/recurrences" to { "[]" },
+                    *Array(5) { "POST /api/transactions/r$it/pay" to { "" } },
+                )
+            setContent { App(server.platform) }
+            // First those that have waited longest, and the budgets furthest over.
+            waitForTag("pay-Recibo 4")
+            onNodeWithTag("pay-Recibo 3").assertExists()
+            onNodeWithTag("pay-Recibo 2").assertDoesNotExist()
+            onNodeWithTag("alert-Gasto 4").assertExists()
+            onNodeWithTag("alert-Gasto 1").assertDoesNotExist()
+            onNodeWithTag("all-alerts").assertExists()
+            click("all-pending")
+            click("confirm-all")
+            waitForText("Se confirmarán 5 transacciones por un total de −3.500,00 €.")
+            server.failures["POST /api/transactions/r2/pay"] = "conflict"
+            click("dialog-submit")
+            waitForText("Se confirmarán 3 transacciones por un total de −2.100,00 €.")
+            server.failures.clear()
+            click("dialog-submit")
+            waitUntil { server.sent("GET /api/recurrences").size == 2 }
+            assertEquals(1, server.sent("POST /api/transactions/r4/pay").size)
+            assertEquals(1, server.sent("POST /api/transactions/r0/pay").size)
         }
 
     @Test
@@ -421,6 +458,14 @@ class PlanningScreensTest {
             choose("token-scope", "read_write")
             click("dialog-submit")
             text("issued-token", "bb_secret")
+            click("copy-issued-token")
+            waitUntil { server.platform.copied == "bb_secret" }
+            click("copy-issued-command")
+            waitUntil {
+                server.platform.copied
+                    .orEmpty()
+                    .endsWith("Bearer bb_secret\"")
+            }
             assertEquals(NewTokenRequest("Mi Claude", "read_write"), server.body("POST /api/me/tokens"))
             click("dialog-submit")
             waitUntil { server.sent("GET /api/me/tokens").size == 2 }
@@ -428,6 +473,18 @@ class PlanningScreensTest {
             click("revoke-Portátil")
             click("dialog-submit")
             waitUntil { server.sent("DELETE /api/me/tokens/a").size == 1 }
+        }
+
+    @Test
+    fun `a new token does not take the name of another one`() =
+        onComputer {
+            val today = AccessTokenDto("a", "Claude", "read", "2026-12-23")
+            setContent { App(profileServer("GET /api/me/tokens" to { json(listOf(today)) }).platform) }
+            waitForText("Creado hoy")
+            onNodeWithTag("new-token").performScrollTo()
+            click("new-token")
+            waitForTag("token-name")
+            onNodeWithTag("token-name").assert(hasText("Claude 2"))
         }
 
     private fun profileServer(vararg more: Pair<String, () -> String>) =

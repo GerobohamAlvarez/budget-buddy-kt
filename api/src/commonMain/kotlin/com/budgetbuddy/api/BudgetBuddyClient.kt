@@ -5,6 +5,8 @@ import kotlinx.serialization.json.Json
 
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
+import io.ktor.client.plugins.api.Send
+import io.ktor.client.plugins.api.createClientPlugin
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.delete
@@ -33,6 +35,23 @@ class ApiException(
     message: String,
 ) : Exception(message)
 
+/** The request did not get an answer: there is no network, or the server is stopped. */
+class ConnectionException(
+    cause: Throwable,
+) : Exception("The server cannot be reached", cause)
+
+/** In a browser, Ktor reports a lost connection as an [Error], which nobody expects to have to catch. */
+private val ConnectionErrors =
+    createClientPlugin("ConnectionErrors") {
+        on(Send) { request ->
+            try {
+                proceed(request)
+            } catch (failure: Error) {
+                throw ConnectionException(failure)
+            }
+        }
+    }
+
 /**
  * Client of the Budget Buddy API.
  *
@@ -48,6 +67,7 @@ class BudgetBuddyClient(
     private val http =
         http.config {
             expectSuccess = false
+            install(ConnectionErrors)
             install(ContentNegotiation) { json(ApiJson) }
             defaultRequest { token()?.let { header(HttpHeaders.Authorization, "Bearer $it") } }
         }

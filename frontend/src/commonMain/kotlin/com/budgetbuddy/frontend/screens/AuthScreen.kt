@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -156,7 +157,9 @@ private fun LoginForm(state: AppState) {
         } else if (state.sessionExpired) {
             ErrorBanner(texts.sessionExpired)
         }
-        LabeledField(texts.email, email, { email = it }, "email", error = missing(email))
+        LabeledField(texts.email, email, {
+            email = it
+        }, "email", error = missing(email), keyboard = KeyboardType.Email, startsFocused = true)
         LabeledField(
             texts.password,
             password,
@@ -199,6 +202,7 @@ private fun RegisterForm(state: AppState) {
             name,
             { name = it },
             "name",
+            startsFocused = true,
             error = texts.required.takeIf { checked && name.isBlank() } ?: errorOf(ErrorCodes.INVALID_NAME),
         )
         LabeledField(
@@ -206,6 +210,7 @@ private fun RegisterForm(state: AppState) {
             email,
             { email = it },
             "email",
+            keyboard = KeyboardType.Email,
             error =
                 texts.required.takeIf { checked && email.isBlank() }
                     ?: errorOf(ErrorCodes.INVALID_EMAIL, ErrorCodes.EMAIL_ALREADY_REGISTERED),
@@ -216,6 +221,7 @@ private fun RegisterForm(state: AppState) {
             { password = it },
             "password",
             password = true,
+            note = texts.passwordHint,
             error = texts.errorWeakPassword.takeIf { checked && weak } ?: errorOf(ErrorCodes.WEAK_PASSWORD),
             onSubmit = ::submit,
         )

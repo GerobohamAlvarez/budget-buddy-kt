@@ -43,6 +43,8 @@ import com.budgetbuddy.frontend.theme.LocalPalette
  * Form over the page. Esc closes it and Ctrl + Enter submits it.
  *
  * @param fieldCodes errors that [content] shows next to their fields; any other one goes on top.
+ * @param asks it is only a question: it stays small on a phone.
+ * @param onlyInforms there is nothing to cancel: only the button that closes it.
  * @param onDelete if there is one, the form has a button with [deleteText].
  */
 @Composable
@@ -56,11 +58,13 @@ fun FormDialog(
     onDelete: (() -> Unit)? = null,
     deleteText: String = LocalTexts.current.delete,
     danger: Boolean = false,
+    asks: Boolean = danger,
+    onlyInforms: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val texts = LocalTexts.current
     // On a phone a form is a page; a question stays small.
-    val fills = LocalNarrow.current && !danger
+    val fills = LocalNarrow.current && !asks
     val body: @Composable ColumnScope.() -> Unit = {
         submission.failure?.takeIf { submission.code !in fieldCodes }?.let { ErrorBanner(texts.error(it)) }
         content()
@@ -125,11 +129,13 @@ fun FormDialog(
             ) {
                 Heading(title, size = 24.sp)
                 body()
-                if (!danger) Muted(texts.dialogKeys, size = 13.sp)
+                if (!asks && !onlyInforms) Muted(texts.dialogKeys, size = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     onDelete?.let { SecondaryButton(deleteText, it, Modifier.testTag("dialog-delete"), danger = true) }
                     Spacer(Modifier.weight(1f))
-                    SecondaryButton(texts.cancel, onClose, Modifier.testTag("dialog-cancel"))
+                    if (!onlyInforms) {
+                        SecondaryButton(texts.cancel, onClose, Modifier.testTag("dialog-cancel"))
+                    }
                     submitButton(Modifier)
                 }
             }

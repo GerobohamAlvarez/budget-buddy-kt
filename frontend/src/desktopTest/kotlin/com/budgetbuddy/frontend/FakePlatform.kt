@@ -56,7 +56,11 @@ class FakePlatform(
         savedFiles[name] = text
     }
 
-    override fun copy(text: String) = Unit
+    var copied: String? = null
+
+    override fun copy(text: String) {
+        copied = text
+    }
 
     override fun today(): String = "2026-12-23"
 }

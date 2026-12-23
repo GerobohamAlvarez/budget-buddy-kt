@@ -3,15 +3,10 @@ package com.budgetbuddy.frontend.screens
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,14 +36,13 @@ import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.Badge
 import com.budgetbuddy.frontend.ui.CellText
 import com.budgetbuddy.frontend.ui.ConfirmDialog
+import com.budgetbuddy.frontend.ui.CopyField
 import com.budgetbuddy.frontend.ui.DataTable
 import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.ErrorBanner
-import com.budgetbuddy.frontend.ui.FieldShape
 import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.Glyph
 import com.budgetbuddy.frontend.ui.LabeledField
-import com.budgetbuddy.frontend.ui.LinkButton
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.LocalNarrow
@@ -131,6 +125,7 @@ fun AssistantsPanel(state: AppState) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
     var version by remember { mutableIntStateOf(0) }
+    var names by remember { mutableStateOf(emptyList<String>()) }
     var creating by remember { mutableStateOf(false) }
     var revoked by remember { mutableStateOf<AccessTokenDto?>(null) }
     val submission = rememberSubmission(state)
@@ -145,7 +140,7 @@ fun AssistantsPanel(state: AppState) {
             version,
             load = {
                 coroutineScope {
-                    val tokens = async { state.api.accessTokens() }
+                    val tokens = async { state.api.accessTokens().also { all -> names = all.map { it.name } } }
                     val calls = async { state.api.mcpCalls() }
                     AssistantsData(tokens.await(), calls.await())
                 }
@@ -153,7 +148,12 @@ fun AssistantsPanel(state: AppState) {
         ) { data ->
             if (data.tokens.isEmpty()) Muted(texts.noTokens)
             data.tokens.forEach { token ->
-                val issued = texts.issuedDay(formats.day(token.issuedOn, state.today))
+                val issued =
+                    if (token.issuedOn == state.today) {
+                        texts.issuedToday
+                    } else {
+                        texts.issuedDay(formats.day(token.issuedOn, state.today))
+                    }
                 val badge: @Composable () -> Unit = {
                     Badge(texts.scope(token.scope), if (token.scope == "read") Tone.NEUTRAL else Tone.INFO)
                 }
@@ -186,7 +186,7 @@ fun AssistantsPanel(state: AppState) {
         }
     }
     if (creating) {
-        NewTokenDialog(state) {
+        NewTokenDialog(state, names) {
             creating = false
             version++
         }
@@ -235,14 +235,16 @@ private fun CallTable(calls: List<McpCallDto>) {
 @Composable
 private fun NewTokenDialog(
     state: AppState,
+    used: List<String>,
     onClose: () -> Unit,
 ) {
     val texts = LocalTexts.current
-    val palette = LocalPalette.current
-    var name by remember { mutableStateOf("Claude") }
+    // Two with the same name cannot be told apart when one has to be revoked.
+    var name by remember {
+        mutableStateOf((listOf("Claude") + (2..used.size + 2).map { "Claude $it" }).first { it !in used })
+    }
     var scope by remember { mutableStateOf("read") }
     var issued by remember { mutableStateOf<String?>(null) }
-    var copied by remember { mutableStateOf(false) }
     val submission = rememberSubmission(state)
     val token = issued
     if (token == null) {
@@ -270,36 +272,14 @@ private fun NewTokenDialog(
             )
         }
     } else {
-        FormDialog(texts.yourToken, submission, onClose, onClose, texts.done) {
+        FormDialog(texts.yourToken, submission, onClose, onClose, texts.done, onlyInforms = true) {
+            Muted(texts.tokenOnce)
+            CopyField(texts.yourToken, token, "issued-token", state::copy)
+            Muted(texts.tokenCommand)
             val command =
                 "claude mcp add --transport http budget-buddy http://localhost:8080/mcp " +
                     "--header \"Authorization: Bearer $token\""
-            for ((text, tag) in listOf(token to "token", null to "", command to "command")) {
-                if (text == null) {
-                    Muted(texts.tokenOnce)
-                } else {
-                    SelectionContainer {
-                        Text(
-                            text,
-                            Modifier
-                                .fillMaxWidth()
-                                .background(palette.control, FieldShape)
-                                .padding(12.dp)
-                                .testTag("issued-$tag"),
-                            color = palette.text,
-                            fontSize = 14.sp,
-                        )
-                    }
-                }
-            }
-            LinkButton(
-                if (copied) texts.copied else texts.copy,
-                {
-                    state.copy(token)
-                    copied = true
-                },
-                "copy-token",
-            )
+            CopyField(texts.tokenCommand, command, "issued-command", state::copy)
         }
     }
 }

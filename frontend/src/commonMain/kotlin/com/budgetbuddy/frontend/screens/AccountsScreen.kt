@@ -257,6 +257,7 @@ private fun NewAccountDialog(
             name,
             { name = it },
             "account-name",
+            startsFocused = true,
             error =
                 texts.required.takeIf { checked && name.isBlank() }
                     ?: texts.errorInvalidName.takeIf { submission.code == ErrorCodes.INVALID_NAME },

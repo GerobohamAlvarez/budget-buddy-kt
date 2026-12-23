@@ -431,6 +431,23 @@ interface Texts {
 
     val theRest: String
     val rulesShort: String
+    val showPassword: String
+    val hidePassword: String
+    val passwordHint: String
+    val openCalendar: String
+    val clearSearch: String
+
+    fun seeAllOf(count: Int): String
+
+    val confirmAll: String
+
+    fun confirmAllQuestion(
+        count: Int,
+        total: String,
+    ): String
+
+    val tokenCommand: String
+    val issuedToday: String
     val dayNames: List<String>
     val monthNames: List<String>
 

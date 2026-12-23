@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.ktor.client.request.request
@@ -23,6 +24,7 @@ import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.ui.ConfirmDialog
+import com.budgetbuddy.frontend.ui.DateField
 import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.LabeledField
@@ -48,7 +50,7 @@ fun RecurrenceDialog(
     var amount by remember { mutableStateOf(recurrence?.let { formats.number(it.amountMinor) }.orEmpty()) }
     var frequency by remember { mutableStateOf(recurrence?.frequency ?: "monthly") }
     var categoryId by remember { mutableStateOf(recurrence?.categoryId) }
-    var accountId by remember { mutableStateOf(recurrence?.accountId ?: usable.firstOrNull()?.id) }
+    var accountId by remember { mutableStateOf(recurrence?.accountId ?: state.usualAccount(usable)?.id) }
     var startsOn by remember { mutableStateOf(formats.date(recurrence?.startsOn ?: state.today)) }
     var endsOn by remember { mutableStateOf(recurrence?.endsOn?.let(formats::date).orEmpty()) }
     var checked by remember { mutableStateOf(false) }
@@ -102,6 +104,7 @@ fun RecurrenceDialog(
             description,
             { description = it },
             "description",
+            startsFocused = recurrence == null,
             error =
                 texts.required.takeIf { checked && description.isBlank() }
                     ?: texts.errorDescription.takeIf { submission.code == ErrorCodes.INVALID_DESCRIPTION },
@@ -114,6 +117,7 @@ fun RecurrenceDialog(
                 "amount",
                 Modifier.weight(1f),
                 placeholder = formats.number(0),
+                keyboard = KeyboardType.Decimal,
                 error = texts.errorAmount.takeIf { checked && amountMinor == null },
             )
             SelectField(
@@ -144,7 +148,8 @@ fun RecurrenceDialog(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LabeledField(
+            DateField(
+                state,
                 texts.startsOn,
                 startsOn,
                 { startsOn = it },
@@ -152,7 +157,8 @@ fun RecurrenceDialog(
                 Modifier.weight(1f),
                 error = dateError.takeIf { checked && start == null },
             )
-            LabeledField(
+            DateField(
+                state,
                 texts.endsOn,
                 endsOn,
                 { endsOn = it },

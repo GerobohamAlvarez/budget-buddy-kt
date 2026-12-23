@@ -163,6 +163,7 @@ private fun CategoryDialog(
                 name,
                 { name = it },
                 "category-name",
+                startsFocused = category == null,
                 error =
                     texts.required.takeIf { checked && name.isBlank() }
                         ?: submission.code?.takeIf { it in nameCodes }?.let { texts.error(it) },

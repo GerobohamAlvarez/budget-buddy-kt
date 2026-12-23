@@ -5,12 +5,16 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 
 @OptIn(ExperimentalTestApi::class)
@@ -24,6 +28,27 @@ class AppTest {
             onNodeWithTag("language-en").performScrollTo().performClick()
             onNodeWithText("Password").assertExists()
             assertEquals("en", platform.storage["bb.language"])
+        }
+
+    @Test
+    fun `the password is hidden until the user asks to see it`() =
+        onComputer {
+            setContent { App(FakePlatform()) }
+            onNodeWithTag("email").assertIsFocused()
+            onNodeWithTag("password").performTextInput("secreto")
+            onNodeWithTag("password").assert(hasText("•••••••"))
+            onNodeWithTag("password-show").performClick()
+            onNodeWithTag("password").assert(hasText("secreto"))
+            onNodeWithTag("password-show").performClick()
+            onNodeWithTag("password").assert(hasText("•••••••"))
+        }
+
+    @Test
+    fun `without connection the page says so and can try again`() =
+        onComputer {
+            // What Ktor throws in a browser.
+            setContent { App(FakePlatform("bb.token" to "t") { throw Error("Fail to fetch") }) }
+            waitForTag("retry")
         }
 
     @Test
