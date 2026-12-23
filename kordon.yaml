@@ -1,0 +1,16 @@
+kordon:
+  generatorVersion: 0.1.0
+
+project:
+  name: budget-buddy-kt
+  groupId: com.budgetbuddy
+  artifactId: budget-buddy-kt
+  version: 0.1.0-SNAPSHOT
+  basePackage: com.budgetbuddy
+  jvmTarget: 21
+
+boundedContexts:
+  - name: identity
+  - name: ledger
+  - name: budgeting
+  - name: reporting
