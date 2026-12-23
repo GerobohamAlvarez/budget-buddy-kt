@@ -13,6 +13,9 @@ sealed interface UserError {
     /** Fewer than 10 characters, or the same as the email. */
     data object WeakPassword : UserError
 
+    /** The current password, asked before changing it, is not this one. */
+    data object WrongPassword : UserError
+
     data object InvalidName : UserError
 
     /** The base currency cannot change once the user has transactions. */

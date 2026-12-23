@@ -68,6 +68,9 @@ class User private constructor() : AggregateRoot<UserId, UserEvent>() {
             if (validName != name) record(ProfileUpdated(id, validName))
         }
 
+    /** The new password was already checked with `CredentialsPolicy` and hashed. */
+    fun setPassword(passwordHash: PasswordHash) = record(PasswordSet(id, passwordHash))
+
     /** [hasTransactions] fixes the base currency: every stored amount is in it. */
     fun changePreferences(
         newPreferences: Preferences,

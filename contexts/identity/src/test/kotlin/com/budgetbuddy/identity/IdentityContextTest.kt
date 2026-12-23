@@ -7,19 +7,29 @@ import kotlinx.coroutines.awaitAll
 
 import org.junit.jupiter.api.Test
 
+import com.budgetbuddy.identity.application.command.ChangePasswordCommand
 import com.budgetbuddy.identity.application.command.ChangePreferencesCommand
 import com.budgetbuddy.identity.application.command.IdentityCommand
+import com.budgetbuddy.identity.application.command.IssueAccessTokenCommand
 import com.budgetbuddy.identity.application.command.RegisterUserCommand
+import com.budgetbuddy.identity.application.command.RevokeAccessTokenCommand
 import com.budgetbuddy.identity.application.command.UpdateProfileCommand
 import com.budgetbuddy.identity.application.port.PasswordHasher
+import com.budgetbuddy.identity.application.query.GetCredentialsVersionQuery
 import com.budgetbuddy.identity.application.query.GetProfileQuery
 import com.budgetbuddy.identity.application.query.IdentityQuery
+import com.budgetbuddy.identity.application.query.ListAccessTokensQuery
 import com.budgetbuddy.identity.application.query.Profile
+import com.budgetbuddy.identity.application.query.VerifyAccessTokenQuery
 import com.budgetbuddy.identity.application.query.VerifyCredentialsQuery
+import com.budgetbuddy.identity.domain.aggregate.AccessTokenError
 import com.budgetbuddy.identity.domain.aggregate.UserError
+import com.budgetbuddy.identity.events.AccessScope
+import com.budgetbuddy.identity.events.AccessTokenId
 import com.budgetbuddy.identity.events.Language
 import com.budgetbuddy.identity.events.PasswordHash
 import com.budgetbuddy.identity.events.Preferences
+import com.budgetbuddy.identity.events.TokenHash
 import com.budgetbuddy.identity.infrastructure.readmodel.InMemoryUserDirectory
 import com.budgetbuddy.identity.module.IdentityModule
 import com.budgetbuddy.sharedkernel.domain.Outcome
@@ -31,7 +41,15 @@ class IdentityContextTest :
     ContextTest<IdentityModule>(
         commands = IdentityCommand::class,
         queries = IdentityQuery::class,
-        module = { infra -> IdentityModule(infra.eventStore, InMemoryUserDirectory(), PlainHasher) },
+        module = { infra ->
+            IdentityModule(
+                infra.eventStore,
+                infra.clock,
+                InMemoryUserDirectory(),
+                InMemoryAccessTokenView(),
+                PlainHasher,
+            )
+        },
     ) {
     private object PlainHasher : PasswordHasher {
         override suspend fun hash(password: String) = PasswordHash("hashed-$password")
@@ -96,5 +114,41 @@ class IdentityContextTest :
             assertNull(ask(GetProfileQuery(ana)))
             assertFailure(UserError.NotFound, dispatch(UpdateProfileCommand(ana, "Ana")))
             assertFailure(UserError.NotFound, dispatch(ChangePreferencesCommand(ana, Preferences())))
+        }
+
+    @Test
+    fun `a new password needs the current one and ends the old sessions`() =
+        test {
+            assertSuccess(dispatch(register()))
+            val version = ask(GetCredentialsVersionQuery(ana))
+            val change = ChangePasswordCommand(ana, "correct horse", "battery staple")
+            assertFailure(UserError.WrongPassword, dispatch(change.copy(currentPassword = "wrong horse")))
+            assertFailure(UserError.WeakPassword, dispatch(change.copy(newPassword = "short")))
+            assertFailure(UserError.NotFound, dispatch(change.copy(userId = UserId("nobody"))))
+            assertEquals(version, ask(GetCredentialsVersionQuery(ana)))
+            assertSuccess(dispatch(change))
+            assertEquals(false, version == ask(GetCredentialsVersionQuery(ana)))
+            assertNull(ask(VerifyCredentialsQuery("ana@example.com", "correct horse")))
+            assertEquals(ana, ask(VerifyCredentialsQuery("ana@example.com", "battery staple")))
+            assertNull(ask(GetCredentialsVersionQuery(UserId("nobody"))))
+        }
+
+    @Test
+    fun `an access token works until its user revokes it`() =
+        test {
+            val hash = TokenHash("hash")
+            val issue = IssueAccessTokenCommand(AccessTokenId("t"), ana, "Claude", AccessScope.READ, hash)
+            assertSuccess(dispatch(issue))
+            assertFailure(AccessTokenError.AlreadyExists, dispatch(issue))
+            assertEquals(ana, ask(VerifyAccessTokenQuery(hash))?.userId)
+            assertNull(ask(VerifyAccessTokenQuery(TokenHash("other"))))
+            assertEquals(listOf("Claude"), ask(ListAccessTokensQuery(ana)).map { it.name })
+            assertEquals(emptyList(), ask(ListAccessTokensQuery(UserId("eva"))))
+            assertFailure(
+                AccessTokenError.NotFound,
+                dispatch(RevokeAccessTokenCommand(issue.tokenId, UserId("eva"))),
+            )
+            assertSuccess(dispatch(RevokeAccessTokenCommand(issue.tokenId, ana)))
+            assertNull(ask(VerifyAccessTokenQuery(hash)))
         }
 }
