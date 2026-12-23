@@ -71,11 +71,13 @@ data class TransactionDto(
     val description: String,
 )
 
-/** [total] counts the transactions of every page. */
+/** [total], [incomeMinor] and [expenseMinor] add up the transactions of every page. */
 @Serializable
 data class TransactionPageDto(
     val items: List<TransactionDto>,
     val total: Int,
+    val incomeMinor: Long,
+    val expenseMinor: Long,
 )
 
 /** A null field does not filter. [month] is `yyyy-MM`; [text] looks in the description. */

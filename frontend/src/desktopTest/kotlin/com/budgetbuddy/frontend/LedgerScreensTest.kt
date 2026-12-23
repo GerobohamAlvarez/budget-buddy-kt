@@ -1,0 +1,169 @@
+package com.budgetbuddy.frontend
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.v2.runComposeUiTest
+
+import com.budgetbuddy.api.AccountDto
+import com.budgetbuddy.api.ApiJson
+import com.budgetbuddy.api.CategoryDto
+import com.budgetbuddy.api.CreatedDto
+import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.NewAccountRequest
+import com.budgetbuddy.api.NewCategoryRequest
+import com.budgetbuddy.api.TransactionDto
+import com.budgetbuddy.api.TransactionPageDto
+import com.budgetbuddy.api.TransactionRequest
+
+@OptIn(ExperimentalTestApi::class)
+class LedgerScreensTest {
+    private val food = CategoryDto("food", "Comida", "expense", "#B54708")
+    private val salary = CategoryDto("salary", "Salario", "income", "#1F5AA6")
+    private var accounts =
+        listOf(AccountDto("bank", "Banco", "bank", 123_450), AccountDto("visa", "Visa", "card", -5_000))
+    private var categories = listOf(food, salary)
+    private var transactions = listOf(TransactionDto("t1", "bank", "Banco", food, 6_420, "2026-12-22", "Mercadona"))
+
+    private fun server(location: String) =
+        FakeServer(
+            location,
+            "GET /api/accounts" to { json(accounts) },
+            "POST /api/accounts" to { json(CreatedDto("new")) },
+            "GET /api/categories" to { json(categories) },
+            "POST /api/categories" to { json(CreatedDto("new")) },
+            "PUT /api/categories/food/name" to { "" },
+            "PUT /api/categories/food/color" to { "" },
+            "GET /api/transactions" to {
+                json(TransactionPageDto(transactions, transactions.size, 0, transactions.sumOf { it.amountMinor }))
+            },
+            "POST /api/transactions" to { json(CreatedDto("new")) },
+            "PUT /api/transactions/t1" to { "" },
+            "DELETE /api/transactions/t1" to { "" },
+        )
+
+    @Test
+    fun `accounts show their balances and a new one is created`() =
+        runComposeUiTest {
+            val server = server("/accounts")
+            setContent { App(server.platform) }
+            waitForTag("net-worth")
+            onNodeWithTag("net-worth").assertTextEquals("1.184,50 €")
+            onNodeWithTag("balance-Visa").assertTextEquals("−50,00 €")
+            click("new-account")
+            click("dialog-submit")
+            onNodeWithTag("account-name-error").assertTextEquals("Este campo es obligatorio.")
+            onNodeWithTag("account-name").performTextInput("Ahorro")
+            choose("account-type", "savings")
+            onNodeWithTag("account-balance").performTextInput("-1.200,5")
+            click("dialog-submit")
+            waitUntil { server.sent("GET /api/accounts").size == 2 }
+            assertEquals(
+                NewAccountRequest("Ahorro", "savings", -120_050),
+                ApiJson.decodeFromString(server.sent("POST /api/accounts").single().body),
+            )
+        }
+
+    @Test
+    fun `no accounts yet`() =
+        runComposeUiTest {
+            accounts = emptyList()
+            val server = server("/accounts")
+            setContent { App(server.platform) }
+            waitForText("Aún no tienes cuentas")
+        }
+
+    @Test
+    fun `a repeated category name is shown next to the field`() =
+        runComposeUiTest {
+            val server = server("/categories")
+            server.failures["POST /api/categories"] = ErrorCodes.CATEGORY_NAME_TAKEN
+            setContent { App(server.platform) }
+            click("new-category")
+            click("category-kind-income")
+            onNodeWithTag("category-name").performTextInput("Salario")
+            click("color-#15803D")
+            click("dialog-submit")
+            waitForText("Ya tienes una categoría con ese nombre.")
+            assertEquals(
+                NewCategoryRequest("Salario", "income", "#15803D"),
+                ApiJson.decodeFromString(server.sent("POST /api/categories").single().body),
+            )
+        }
+
+    @Test
+    fun `editing a category sends only what changed`() =
+        runComposeUiTest {
+            val server = server("/categories")
+            setContent { App(server.platform) }
+            click("edit-Comida")
+            click("color-#15803D")
+            click("dialog-submit")
+            waitUntil { server.sent("GET /api/categories").size == 2 }
+            assertEquals(1, server.sent("PUT /api/categories/food/color").size)
+            assertEquals(0, server.sent("PUT /api/categories/food/name").size)
+        }
+
+    @Test
+    fun `records a transaction after correcting the form`() =
+        runComposeUiTest {
+            val server = server("/transactions")
+            setContent { App(server.platform) }
+            click("new-transaction")
+            onNodeWithTag("amount").performTextInput("abc")
+            onNodeWithTag("date").performTextReplacement("31/02/2026")
+            click("dialog-submit")
+            waitForTag("amount-error")
+            onNodeWithTag("date-error").assertTextEquals("Escribe una fecha válida, como 23/12/2026.")
+            onNodeWithTag("amount").performTextReplacement("12,5")
+            onNodeWithTag("date").performTextReplacement("05/12/2026")
+            click("kind-income")
+            choose("account", "visa")
+            onNodeWithTag("description").performTextInput("Premio")
+            click("dialog-submit")
+            waitUntil { server.sent("GET /api/transactions").size == 2 }
+            assertEquals(
+                TransactionRequest("visa", "salary", 1_250, "2026-12-05", "Premio"),
+                ApiJson.decodeFromString(server.sent("POST /api/transactions").single().body),
+            )
+        }
+
+    @Test
+    fun `deletes a transaction only after confirming`() =
+        runComposeUiTest {
+            val server = server("/transactions")
+            setContent { App(server.platform) }
+            click("edit-Mercadona")
+            click("dialog-delete")
+            waitForText("Sí, borrar")
+            assertEquals(0, server.sent("DELETE /api/transactions/t1").size)
+            click("dialog-submit")
+            waitUntil { server.sent("DELETE /api/transactions/t1").size == 1 }
+        }
+
+    @Test
+    fun `filters go to the server and stay when coming back`() =
+        runComposeUiTest {
+            val server = server("/transactions")
+            setContent { App(server.platform) }
+            waitForTag("filter-category")
+            assertTrue("month=2026-12" in server.sent("GET /api/transactions").single().query)
+            choose("filter-category", "food")
+            waitUntil { "category=food" in server.sent("GET /api/transactions").last().query }
+            onNodeWithTag("filter-text").performTextInput("merca dona")
+            waitUntil { "text=merca" in server.sent("GET /api/transactions").last().query }
+            click("nav-accounts")
+            waitForTag("net-worth")
+            click("nav-transactions")
+            waitForTag("clear-filters")
+            assertTrue("category=food" in server.platform.location)
+            click("clear-filters")
+            waitUntil { "category" !in server.sent("GET /api/transactions").last().query }
+        }
+}

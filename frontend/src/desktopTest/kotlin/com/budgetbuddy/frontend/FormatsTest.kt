@@ -2,9 +2,11 @@ package com.budgetbuddy.frontend
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 import com.budgetbuddy.frontend.i18n.Formats
 import com.budgetbuddy.frontend.i18n.Language
+import com.budgetbuddy.frontend.i18n.plusMonths
 
 class FormatsTest {
     @Test
@@ -23,5 +25,36 @@ class FormatsTest {
         assertEquals("2026-12-23", Formats(datePattern = "yyyy-MM-dd").date("2026-12-23"))
         assertEquals("Diciembre 2026", Formats().month("2026-12"))
         assertEquals("December 2026", Formats(Language.ENGLISH).month("2026-12"))
+    }
+
+    @Test
+    fun `reads amounts with either separator`() {
+        val formats = Formats()
+        val expected =
+            mapOf(
+                "12,50" to 1_250L,
+                "12.5" to 1_250L,
+                "1.234,50 €" to 123_450L,
+                "1,234.50" to 123_450L,
+                "1.234" to 123_400L,
+                "−7" to -700L,
+                "0,05" to 5L,
+            )
+        expected.forEach { (typed, minor) -> assertEquals(minor, formats.readAmount(typed), typed) }
+        listOf("", "abc", "1,2,3", "12,", "1.23.456", "9".repeat(30)).forEach { assertNull(formats.readAmount(it), it) }
+    }
+
+    @Test
+    fun `reads dates in the format of the user`() {
+        assertEquals("2026-12-05", Formats().readDate("5/12/2026"))
+        assertEquals("2026-05-12", Formats(datePattern = "MM/dd/yyyy").readDate("5/12/2026"))
+        assertEquals("2024-02-29", Formats(datePattern = "yyyy-MM-dd").readDate("2024-02-29"))
+        listOf("29/02/2026", "1/1/26", "hoy", "1/13/2026", "").forEach { assertNull(Formats().readDate(it), it) }
+    }
+
+    @Test
+    fun `adds months across years`() {
+        assertEquals("2027-01", plusMonths("2026-12", 1))
+        assertEquals("2025-11", plusMonths("2026-12", -13))
     }
 }

@@ -85,7 +85,7 @@ class LedgerApiTest : ApiTest() {
             (1..5).forEach { ana.recordTransaction(ledger.request(it * 100L, description = "Shop $it")) }
             ana.recordTransaction(ledger.request(1, "2026-01-31", ledger.salary, "Pay_day"))
             val page = ana.transactions(limit = 2, offset = 1)
-            assertEquals(6, page.total)
+            assertEquals(Triple(6, 1L, 1_500L), Triple(page.total, page.incomeMinor, page.expenseMinor))
             assertEquals(listOf("Shop 5", "Shop 4"), page.items.map { it.description })
             assertEquals(5, ana.transactions(TransactionFilterDto(categoryId = ledger.food)).total)
             assertEquals(1, ana.transactions(TransactionFilterDto(kind = "income")).total)

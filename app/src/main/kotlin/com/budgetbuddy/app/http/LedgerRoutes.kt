@@ -132,7 +132,7 @@ fun Route.transactionRoutes(backend: Backend) {
                     call.queryInt("offset") ?: 0,
                 ),
             )
-        call.respond(TransactionPageDto(page.items.map { it.toDto() }, page.total))
+        call.respond(TransactionPageDto(page.items.map { it.toDto() }, page.total, page.incomeMinor, page.expenseMinor))
     }
     post("/transactions") {
         val data = call.transactionData(backend)

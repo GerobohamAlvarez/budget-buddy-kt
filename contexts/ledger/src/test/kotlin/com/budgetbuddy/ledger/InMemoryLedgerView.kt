@@ -117,7 +117,12 @@ class InMemoryLedgerView : LedgerView {
                 .filter { (_, value) -> value.first == userId && filter.accepts(value.second) }
                 .sortedByDescending { it.value.second.date }
                 .map { (id, value) -> view(id, value.second) }
-        return TransactionPage(found.drop(offset).take(limit), found.size)
+        return TransactionPage(
+            found.drop(offset).take(limit),
+            found.size,
+            found.filter { it.category.kind == TransactionKind.INCOME }.sumOf { it.amountMinor },
+            found.filter { it.category.kind == TransactionKind.EXPENSE }.sumOf { it.amountMinor },
+        )
     }
 
     private fun view(

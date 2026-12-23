@@ -1,8 +1,5 @@
 package com.budgetbuddy.frontend.screens
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,7 +19,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-import com.budgetbuddy.api.ApiException
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.LoginRequest
 import com.budgetbuddy.api.PreferencesDto
@@ -50,6 +45,7 @@ import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.rememberSubmission
 
 /** What a visitor without a session sees: the brand on one side and the form on the other. */
 @Composable
@@ -85,35 +81,6 @@ private fun BrandSide(modifier: Modifier) {
         }
         Text(texts.localOnly, color = Color(0xFF9CA3AF), fontSize = 13.sp)
     }
-}
-
-/** A form that calls the API: what failed, and whether it is waiting. */
-private class Submission(
-    private val state: AppState,
-    private val scope: CoroutineScope,
-) {
-    var running by mutableStateOf(false)
-        private set
-    var failure by mutableStateOf<Exception?>(null)
-        private set
-
-    /** Code of the error, to show it next to its field. */
-    val code: String? get() = (failure as? ApiException)?.code
-
-    fun run(call: suspend () -> Unit) {
-        if (running) return
-        running = true
-        scope.launch {
-            failure = state.attempt(call)
-            running = false
-        }
-    }
-}
-
-@Composable
-private fun rememberSubmission(state: AppState): Submission {
-    val scope = rememberCoroutineScope()
-    return remember { Submission(state, scope) }
 }
 
 @Composable

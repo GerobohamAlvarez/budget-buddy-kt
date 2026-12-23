@@ -51,9 +51,12 @@ data class TransactionFilter(
     val text: String? = null,
 )
 
+/** [total], [incomeMinor] and [expenseMinor] add up every page. */
 data class TransactionPage(
     val items: List<TransactionView>,
     val total: Int,
+    val incomeMinor: Long,
+    val expenseMinor: Long,
 )
 
 /**

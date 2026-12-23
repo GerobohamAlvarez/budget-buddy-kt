@@ -78,6 +78,74 @@ interface Texts {
     val errorInvalidRequest: String
     val errorNetwork: String
     val errorUnexpected: String
+    val cancel: String
+    val edit: String
+    val delete: String
+    val all: String
+    val anyKind: String
+    val expense: String
+    val income: String
+    val expenses: String
+    val incomes: String
+    val type: String
+    val dialogKeys: String
+    val previous: String
+    val next: String
+    val accountsSubtitle: String
+    val newAccount: String
+    val editAccount: String
+    val openingBalance: String
+    val openingBalanceNote: String
+    val netWorth: String
+    val netWorthNote: String
+    val seeTransactions: String
+    val noAccounts: String
+    val noAccountsNote: String
+    val typeBank: String
+    val typeCash: String
+    val typeCard: String
+    val typeSavings: String
+    val typeInvestment: String
+    val categoriesSubtitle: String
+    val newCategory: String
+    val editCategory: String
+    val color: String
+    val noCategories: String
+    val category: String
+    val account: String
+    val transactionsSubtitle: String
+    val newTransaction: String
+    val editTransaction: String
+    val search: String
+    val description: String
+    val month: String
+    val allMonths: String
+    val date: String
+    val amount: String
+    val noTransactions: String
+    val noTransactionsNote: String
+    val clearFilters: String
+    val deleteTransactionQuestion: String
+    val yesDelete: String
+    val needAccountAndCategory: String
+
+    fun transactionTotals(
+        shown: String,
+        total: Int,
+        income: String,
+        expenses: String,
+    ): String
+
+    val errorAmount: String
+    val errorBalance: String
+
+    fun errorDate(example: String): String
+
+    val errorColor: String
+    val errorDescription: String
+    val errorCategoryName: String
+    val errorAccountMissing: String
+    val errorCategoryMissing: String
     val monthNames: List<String>
 }
 

@@ -1,0 +1,83 @@
+package com.budgetbuddy.frontend.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
+import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.i18n.error
+import com.budgetbuddy.frontend.theme.LocalPalette
+
+/**
+ * Form over the page. Esc closes it and Ctrl + Enter submits it.
+ *
+ * @param fieldCodes errors that [content] shows next to their fields; any other one goes on top.
+ * @param onDelete if there is one, the form has a delete button.
+ */
+@Composable
+fun FormDialog(
+    title: String,
+    submission: Submission,
+    onClose: () -> Unit,
+    onSubmit: () -> Unit,
+    submitText: String = LocalTexts.current.save,
+    fieldCodes: Set<String> = emptySet(),
+    onDelete: (() -> Unit)? = null,
+    danger: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val texts = LocalTexts.current
+    Dialog(onClose, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
+        Column(
+            Modifier
+                .padding(24.dp)
+                .widthIn(max = 540.dp)
+                .fillMaxWidth()
+                .background(LocalPalette.current.surface, RoundedCornerShape(16.dp))
+                .semantics { contentDescription = title }
+                .onPreviewKeyEvent {
+                    val submits = it.key == Key.Enter && (it.isCtrlPressed || it.isMetaPressed)
+                    if (submits && it.type == KeyEventType.KeyDown) onSubmit()
+                    submits
+                }.verticalScroll(rememberScrollState())
+                .padding(28.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Heading(title, size = 20.sp)
+            submission.failure?.takeIf { submission.code !in fieldCodes }?.let { ErrorBanner(texts.error(it)) }
+            content()
+            if (!danger) Muted(texts.dialogKeys, size = 13.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                onDelete?.let { SecondaryButton(texts.delete, it, Modifier.testTag("dialog-delete"), danger = true) }
+                Spacer(Modifier.weight(1f))
+                SecondaryButton(texts.cancel, onClose, Modifier.testTag("dialog-cancel"))
+                PrimaryButton(submitText, onSubmit, Modifier.testTag("dialog-submit"), !submission.running, danger)
+            }
+        }
+    }
+}

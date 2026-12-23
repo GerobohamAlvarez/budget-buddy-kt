@@ -63,6 +63,11 @@ class AppState(
     var location: String by mutableStateOf(platform.location)
         private set
 
+    private val visited = mutableMapOf<Page, String>()
+
+    /** Today in the calendar of the user, as `2026-12-23`. */
+    val today: String get() = platform.today()
+
     val page: Page get() = Page.of(location)
 
     val preferences: PreferencesDto get() = profile?.preferences ?: PreferencesDto(language = language.code)
@@ -72,14 +77,15 @@ class AppState(
     val api = BudgetBuddyClient(platform.http, token = { token })
 
     init {
-        platform.onLocationChange { location = it }
+        platform.onLocationChange(::show)
     }
 
-    fun open(target: Page) = goTo(target.path)
+    /** Goes to [target] as the user left it, with its filters. */
+    fun open(target: Page) = goTo(visited[target] ?: target.path)
 
     fun goTo(path: String) {
         platform.location = path
-        location = path
+        show(path)
     }
 
     fun chooseLanguage(choice: Language) {
@@ -133,6 +139,11 @@ class AppState(
             failure
         }
 
+    private fun show(path: String) {
+        location = path
+        if (token != null) visited[page] = path
+    }
+
     private fun start(newToken: String) {
         sessionExpired = false
         profile = null
@@ -144,6 +155,7 @@ class AppState(
     private fun end() {
         token = null
         profile = null
+        visited.clear()
         platform.write(TOKEN, null)
         goTo("/login")
     }

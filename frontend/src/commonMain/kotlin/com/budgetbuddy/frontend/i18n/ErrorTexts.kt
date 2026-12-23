@@ -14,6 +14,12 @@ fun Texts.error(code: String): String =
         ErrorCodes.WEAK_PASSWORD -> errorWeakPassword
         ErrorCodes.INVALID_NAME -> errorInvalidName
         ErrorCodes.BASE_CURRENCY_LOCKED -> errorCurrencyLocked
+        ErrorCodes.INVALID_AMOUNT -> errorAmount
+        ErrorCodes.INVALID_COLOR -> errorColor
+        ErrorCodes.INVALID_DESCRIPTION -> errorDescription
+        ErrorCodes.CATEGORY_NAME_TAKEN -> errorCategoryName
+        ErrorCodes.ACCOUNT_NOT_FOUND -> errorAccountMissing
+        ErrorCodes.CATEGORY_NOT_FOUND -> errorCategoryMissing
         ErrorCodes.CONFLICT -> errorConflict
         ErrorCodes.NOT_FOUND -> errorNotFound
         ErrorCodes.INVALID_REQUEST -> errorInvalidRequest

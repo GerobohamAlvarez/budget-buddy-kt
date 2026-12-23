@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -151,12 +152,15 @@ fun PrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    danger: Boolean = false,
 ) {
+    val color = if (danger) Color(0xFFB91C1C) else LocalPalette.current.brand
     Button(
         onClick,
         modifier.heightIn(min = 44.dp),
         enabled = enabled,
         shape = FieldShape,
+        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
         contentPadding = PaddingValues(horizontal = 18.dp),
     ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
 }

@@ -46,6 +46,32 @@ class Formats(
         return datePattern.replace("yyyy", year).replace("MM", month).replace("dd", day)
     }
 
+    /** What the user typed as a date, as `2026-12-23`; null if it is not one. */
+    fun readDate(typed: String): String? {
+        val parts = typed.trim().split('/', '-', '.')
+        val order = datePattern.split('/', '-')
+        if (parts.size != order.size || parts.any { it.isEmpty() || !it.all(Char::isDigit) }) return null
+        val byField = order.zip(parts).toMap()
+        if (byField.getValue("yyyy").length != 4 || parts.any { it.length > 4 }) return null
+        return isoDate(
+            byField.getValue("yyyy").toInt(),
+            byField.getValue("MM").toInt(),
+            byField.getValue("dd").toInt(),
+        )
+    }
+
+    /**
+     * What the user typed as an amount, in cents; null if it is not one. Both `1.234,5` and `1,234.5` are
+     * accepted: a last separator with one or two digits after it starts the decimals.
+     */
+    fun readAmount(typed: String): Long? {
+        val text = typed.filterNot { it.isWhitespace() || it in "€$£" }.replace('−', '-')
+        val match = AMOUNT.matchEntire(text) ?: return null
+        val (sign, units, _, decimals) = match.destructured
+        val cents = (units.filter(Char::isDigit) + decimals.padEnd(2, '0')).toLongOrNull() ?: return null
+        return if (sign == "-") -cents else cents
+    }
+
     /** `Diciembre 2026` for `2026-12`. */
     fun month(isoMonth: String): String {
         val (year, month) = isoMonth.split('-')
@@ -53,6 +79,7 @@ class Formats(
     }
 
     private companion object {
+        val AMOUNT = Regex("""(-?)(\d+|\d{1,3}(?:[.,]\d{3})+)(?:([.,])(\d{1,2}))?""")
         val SYMBOLS = mapOf("EUR" to "€", "USD" to "$", "GBP" to "£", "CHF" to "CHF ")
     }
 }

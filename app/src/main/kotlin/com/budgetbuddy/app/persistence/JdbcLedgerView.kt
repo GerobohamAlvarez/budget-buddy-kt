@@ -175,9 +175,16 @@ class JdbcLedgerView(
                 .and("t.category_id = ?", filter.categoryId?.value)
                 .and("t.kind = ?", filter.kind?.name)
                 .and("strpos(lower(t.description), lower(?)) > 0", filter.text?.trim()?.ifEmpty { null })
-        val total =
+        val totals =
             database
-                .query("SELECT count(*) FROM transactions t WHERE ${where.sql}", *where.parameters) { it.getInt(1) }
+                .query(
+                    """
+                    SELECT count(*), coalesce(sum(t.amount_minor) FILTER (WHERE t.kind = 'INCOME'), 0),
+                        coalesce(sum(t.amount_minor) FILTER (WHERE t.kind = 'EXPENSE'), 0)
+                    FROM transactions t WHERE ${where.sql}
+                    """,
+                    *where.parameters,
+                ) { TransactionPage(emptyList(), it.getInt(1), it.getLong(2), it.getLong(3)) }
                 .single()
         val items =
             database.query(
@@ -201,7 +208,7 @@ class JdbcLedgerView(
                     row.getString("description"),
                 )
             }
-        return TransactionPage(items, total)
+        return totals.copy(items = items)
     }
 
     private fun category(row: ResultSet) =
