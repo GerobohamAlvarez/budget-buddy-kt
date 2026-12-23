@@ -5,6 +5,9 @@ plugins {
     // `base` gives the root project a `check` task, so `./gradlew build` also checks the root files.
     base
     alias(libs.plugins.kotlin.jvm) apply false
+    alias(libs.plugins.kotlin.multiplatform) apply false
+    alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.compose) apply false
     alias(libs.plugins.spotless)
 }
 
