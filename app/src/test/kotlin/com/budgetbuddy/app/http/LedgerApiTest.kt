@@ -84,6 +84,29 @@ class LedgerApiTest : ApiTest() {
         }
 
     @Test
+    fun `what is undone counts again in balances, budgets and reports`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            ana.setBudget(ledger.food, 10_000)
+            val today = LocalDate.now(Clock.systemUTC()).toString()
+            val lunch = ana.recordTransaction(ledger.request(1_250, today))
+            ana.deleteTransaction(lunch)
+            assertEquals(listOf(10_000L, 0L), listOf(ana.accounts().single().balanceMinor, ana.spent()))
+            ana.restoreTransaction(lunch)
+            assertEquals(listOf(8_750L, 1_250L), listOf(ana.accounts().single().balanceMinor, ana.spent()))
+            assertEquals(1_250, ana.monthlySummary().current.expenseMinor)
+            assertError(HttpStatusCode.Conflict, ErrorCodes.NOT_PENDING) { ana.reopenTransaction(lunch) }
+            val savings = ana.openAccount(NewAccountRequest("Savings", "savings", 0))
+            val transfer = ana.recordTransfer(TransferRequest(ledger.bank, savings, 750, today, ""))
+            ana.deleteTransfer(transfer)
+            ana.restoreTransfer(transfer)
+            assertEquals(listOf(750L, 8_000L), ana.accounts().map { it.balanceMinor }.sorted())
+        }
+
+    private suspend fun BudgetBuddyClient.spent() = budgets().single().spentMinor
+
+    @Test
     fun `filters and pages`() =
         api {
             val ledger = signedIn("ana").ledger()

@@ -39,7 +39,9 @@ object BrowserPlatform : ClientPlatform {
 
     override fun copy(text: String) = writeClipboard(text)
 
-    override fun today(): String = localDate()
+    override fun today(): String = localTime(now()).take(10)
+
+    override fun localTime(instant: String): String = localTimeOf(instant)
 }
 
 private fun readHash(): String = js("window.location.hash")
@@ -100,8 +102,10 @@ private fun download(
 
 private fun writeClipboard(text: String): Unit = js("{ window.navigator.clipboard?.writeText(text); }")
 
-private fun localDate(): String =
+private fun now(): String = js("new Date().toISOString()")
+
+private fun localTimeOf(instant: String): String =
     js(
-        "(() => { const d = new Date(); const p = n => String(n).padStart(2, '0'); " +
-            "return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()); })()",
+        "(() => { const d = new Date(instant); const p = n => String(n).padStart(2, '0'); " +
+            "return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes()); })()",
     )

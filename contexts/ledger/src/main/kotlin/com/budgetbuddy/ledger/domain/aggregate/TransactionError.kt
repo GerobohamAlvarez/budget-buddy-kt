@@ -13,7 +13,7 @@ sealed interface TransactionError {
     /** The transactions of an archived account do not change. */
     data object AccountArchived : TransactionError
 
-    /** Only a pending occurrence of a recurrence can be skipped. */
+    /** Only a pending occurrence of a recurrence can be skipped, and only what was one can go back to it. */
     data object NotPending : TransactionError
 
     data object InvalidAmount : TransactionError

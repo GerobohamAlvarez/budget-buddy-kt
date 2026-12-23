@@ -7,6 +7,7 @@ import com.budgetbuddy.ledger.events.TransferDetails
 import com.budgetbuddy.ledger.events.TransferEvent
 import com.budgetbuddy.ledger.events.TransferId
 import com.budgetbuddy.ledger.events.TransferRecorded
+import com.budgetbuddy.ledger.events.TransferRestored
 import com.budgetbuddy.ledger.events.TransferUpdated
 import com.budgetbuddy.sharedkernel.domain.AggregateRoot
 import com.budgetbuddy.sharedkernel.domain.Outcome
@@ -64,6 +65,12 @@ class Transfer private constructor() : AggregateRoot<TransferId, TransferEvent>(
         return Outcome.Success(Unit)
     }
 
+    /** Undoes [delete]; it does nothing to one that is not deleted. */
+    fun restore(): Outcome<TransferError, Unit> {
+        if (deleted) record(TransferRestored(id, userId, details))
+        return Outcome.Success(Unit)
+    }
+
     override fun apply(event: TransferEvent) {
         when (event) {
             is TransferRecorded -> {
@@ -78,6 +85,10 @@ class Transfer private constructor() : AggregateRoot<TransferId, TransferEvent>(
 
             is TransferDeleted -> {
                 deleted = true
+            }
+
+            is TransferRestored -> {
+                deleted = false
             }
             // kordon:apply
         }

@@ -42,6 +42,12 @@ enum class Page(
     }
 }
 
+/** Something that has just been done. [undo] puts it back as it was, if that can be done. */
+class Notice(
+    val text: String,
+    val undo: (suspend () -> Unit)? = null,
+)
+
 /** State shared by every screen: session, preferences and current page. */
 class AppState(
     private val platform: ClientPlatform,
@@ -70,6 +76,10 @@ class AppState(
     var changes: Int by mutableIntStateOf(0)
         private set
 
+    /** What the user reads for a few seconds at the bottom of the app. */
+    var notice: Notice? by mutableStateOf(null)
+        private set
+
     private val visited = mutableMapOf<Page, String>()
 
     /** Today in the calendar of the user, as `2026-12-23`. */
@@ -89,6 +99,10 @@ class AppState(
 
     /** Goes to [target] as the user left it, with its filters. */
     fun open(target: Page) = goTo(visited[target] ?: target.path)
+
+    fun tell(done: Notice?) {
+        notice = done
+    }
 
     fun reload() {
         changes++
@@ -141,6 +155,9 @@ class AppState(
         text: String,
     ) = platform.saveFile(name, text)
 
+    /** [instant], in UTC, in the clock of the user, as `2026-12-23T09:41`. */
+    fun localTime(instant: String): String = platform.localTime(instant)
+
     fun copy(text: String) = platform.copy(text)
 
     /** Something this browser keeps for the screens, like the columns of a statement. */
@@ -191,6 +208,7 @@ class AppState(
         token = null
         profile = null
         visited.clear()
+        notice = null
         platform.write(TOKEN, null)
         goTo("/login")
     }

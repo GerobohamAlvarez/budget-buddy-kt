@@ -95,6 +95,9 @@ private fun PageColumn(
     }
 }
 
+/** Room for the bar below, for what goes over it. */
+val BAR_HEIGHT = 80.dp
+
 private val IN_BAR = listOf(Page.DASHBOARD, Page.TRANSACTIONS, Page.BUDGETS, Page.MORE)
 
 @Composable

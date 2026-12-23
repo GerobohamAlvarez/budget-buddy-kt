@@ -160,9 +160,12 @@ private val endpoints =
             Endpoint(Delete, "/transactions/{id}", "Deletes a transaction"),
             Endpoint(Post, "/transactions/{id}/pay", "Confirms a pending transaction"),
             Endpoint(Post, "/transactions/{id}/skip", "Skips a pending transaction"),
+            Endpoint(Post, "/transactions/{id}/restore", "Undoes that a transaction was deleted or skipped"),
+            Endpoint(Post, "/transactions/{id}/reopen", "Undoes the confirmation of a transaction"),
             Endpoint(Post, "/transfers", "Records a transfer", schema<TransferRequest>(), schema<CreatedDto>()),
             Endpoint(Put, "/transfers/{id}", "Changes a transfer", schema<TransferRequest>()),
             Endpoint(Delete, "/transfers/{id}", "Deletes a transfer"),
+            Endpoint(Post, "/transfers/{id}/restore", "Undoes that a transfer was deleted"),
             Endpoint(Get, "/recurrences", "Recurring transactions", response = listOfSchema<RecurrenceDto>()),
             Endpoint(
                 Post,

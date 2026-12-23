@@ -8,6 +8,7 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
@@ -152,6 +153,8 @@ class LedgerScreensTest {
                 TransactionRequest("visa", "salary", 1_250, "2026-12-05", "Premio"),
                 ApiJson.decodeFromString(server.sent("POST /api/transactions").single().body),
             )
+            waitForText("Ingreso guardado")
+            onNodeWithTag("undo").assertDoesNotExist()
         }
 
     @Test
@@ -182,7 +185,30 @@ class LedgerScreensTest {
             waitForText("Sí, borrar")
             assertEquals(0, server.sent("DELETE /api/transactions/t1").size)
             click("dialog-submit")
-            waitUntil { server.sent("DELETE /api/transactions/t1").size == 1 }
+            waitForText("Mercadona borrada")
+            assertEquals(1, server.sent("DELETE /api/transactions/t1").size)
+            server.answers["POST /api/transactions/t1/restore"] = { "" }
+            click("undo")
+            waitForText("Deshecho")
+            assertEquals(1, server.sent("POST /api/transactions/t1/restore").size)
+            waitUntil { server.sent("GET /api/transactions").size == 3 }
+            // And it goes away by itself.
+            waitUntil { onAllNodes(hasTestTag("notice")).fetchSemanticsNodes().isEmpty() }
+        }
+
+    @Test
+    fun `if something cannot be undone, the notice says why`() =
+        onComputer {
+            val server = server("/transactions")
+            server.failures["POST /api/transactions/t1/restore"] = ErrorCodes.ACCOUNT_ARCHIVED
+            setContent { App(server.platform) }
+            click("edit-Mercadona")
+            click("dialog-delete")
+            click("dialog-submit")
+            click("undo")
+            waitForText("La cuenta está archivada. Restáurala para usarla.")
+            click("dismiss-notice")
+            onNodeWithTag("notice").assertDoesNotExist()
         }
 
     @Test

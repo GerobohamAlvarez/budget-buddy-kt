@@ -26,6 +26,7 @@ import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionFilterDto
 import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.Notice
 import com.budgetbuddy.frontend.i18n.Formats
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
@@ -182,7 +183,9 @@ private fun ConfirmAll(
         submission,
         onClose,
         {
-            submission.run {
+            val done =
+                Notice(texts.allConfirmed(pending.size)) { pending.forEach { state.api.reopenTransaction(it.id) } }
+            submission.run(done) {
                 while (left.isNotEmpty()) {
                     state.api.payTransaction(left.first().id)
                     left = left.drop(1)
@@ -228,14 +231,20 @@ private fun SettleButtons(
 ) {
     val texts = LocalTexts.current
 
-    fun settle(call: suspend () -> Unit) =
-        submission.run {
-            call()
-            onChange()
-        }
+    fun settle(
+        done: Notice,
+        call: suspend () -> Unit,
+    ) = submission.run(done) {
+        call()
+        onChange()
+    }
     SecondaryButton(
         texts.skip,
-        { settle { state.api.skipTransaction(item.id) } },
+        {
+            settle(Notice(texts.nameSkipped(item.shownName)) { state.api.restoreTransaction(item.id) }) {
+                state.api.skipTransaction(item.id)
+            }
+        },
         modifier
             .testTag("skip-${item.description}")
             .semantics { contentDescription = "${texts.skip} ${item.description}" },
@@ -243,7 +252,11 @@ private fun SettleButtons(
     )
     PrimaryButton(
         texts.confirm,
-        { settle { state.api.payTransaction(item.id) } },
+        {
+            settle(Notice(texts.nameConfirmed(item.shownName)) { state.api.reopenTransaction(item.id) }) {
+                state.api.payTransaction(item.id)
+            }
+        },
         modifier
             .testTag("pay-${item.description}")
             .semantics { contentDescription = "${texts.confirm} ${item.description}" },

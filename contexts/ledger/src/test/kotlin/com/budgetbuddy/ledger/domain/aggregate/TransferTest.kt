@@ -11,6 +11,7 @@ import com.budgetbuddy.ledger.events.TransferDetails
 import com.budgetbuddy.ledger.events.TransferEvent
 import com.budgetbuddy.ledger.events.TransferId
 import com.budgetbuddy.ledger.events.TransferRecorded
+import com.budgetbuddy.ledger.events.TransferRestored
 import com.budgetbuddy.ledger.events.TransferUpdated
 import com.budgetbuddy.sharedkernel.domain.Currency
 import com.budgetbuddy.sharedkernel.domain.Money
@@ -68,5 +69,12 @@ class TransferTest : AggregateTest<Transfer, TransferEvent>(Transfer::rebuild) {
         val deleted = TransferDeleted(id, ana, details)
         given(recorded, deleted).`when` { it.delete() }.thenFailure(TransferError.NotFound)
         given(recorded, deleted).`when` { it.update(details) }.thenFailure(TransferError.NotFound)
+    }
+
+    @Test
+    fun `deleting can be undone`() {
+        val deleted = TransferDeleted(id, ana, details)
+        given(recorded, deleted).`when` { it.restore() }.thenEvents(TransferRestored(id, ana, details))
+        given(recorded).`when` { it.restore() }.thenNoEvents()
     }
 }

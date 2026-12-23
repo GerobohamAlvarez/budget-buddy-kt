@@ -21,3 +21,9 @@ data class DeleteTransferCommand(
     val transferId: TransferId,
     val userId: UserId,
 ) : LedgerCommand<TransferError>
+
+/** Undoes the deletion of a transfer. */
+data class RestoreTransferCommand(
+    val transferId: TransferId,
+    val userId: UserId,
+) : LedgerCommand<TransferError>

@@ -20,6 +20,7 @@ import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.RecurrenceRequest
 import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.Notice
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
@@ -79,7 +80,7 @@ fun RecurrenceDialog(
         val validEnd = endsOn.isBlank() || end != null
         if (category == null || amountMinor == null || start == null || !validEnd || description.isBlank()) return
         val request = RecurrenceRequest(account, category.id, amountMinor, description, frequency, start, end)
-        submission.run {
+        submission.run(Notice(texts.saved)) {
             if (recurrence == null) {
                 state.api.createRecurrence(request)
             } else {

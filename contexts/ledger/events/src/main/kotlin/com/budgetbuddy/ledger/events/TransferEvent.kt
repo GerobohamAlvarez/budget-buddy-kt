@@ -42,6 +42,15 @@ data class TransferDeleted(
     val details: TransferDetails,
 ) : TransferEvent
 
+/** A deleted transfer that is back, as it was. */
+@Serializable
+@SerialName("ledger.TransferRestored.v1")
+data class TransferRestored(
+    @Contextual override val transferId: TransferId,
+    @Contextual override val userId: UserId,
+    val details: TransferDetails,
+) : TransferEvent
+
 @Serializable
 data class TransferDetails(
     @Contextual val fromAccountId: AccountId,

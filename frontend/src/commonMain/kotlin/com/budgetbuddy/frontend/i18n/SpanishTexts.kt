@@ -469,6 +469,22 @@ object SpanishTexts : Texts {
 
     override val tokenCommand = "Para conectar Claude Code"
     override val issuedToday = "Creado hoy"
+    override val undo = "Deshacer"
+    override val undone = "Deshecho"
+    override val dismiss = "Cerrar aviso"
+    override val expenseSaved = "Gasto guardado"
+    override val incomeSaved = "Ingreso guardado"
+    override val transferSaved = "Traspaso guardado"
+
+    override fun nameConfirmed(name: String): String = "$name confirmada"
+
+    override fun nameSkipped(name: String): String = "$name saltada esta vez"
+
+    override fun nameDeleted(name: String): String = "$name borrada"
+
+    override fun allConfirmed(count: Int): String = if (count == 1) "1 confirmada" else "$count confirmadas"
+
+    override val transferDeleted = "Traspaso borrado"
     override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
     override fun inSentence(monthName: String): String = monthName.lowercase()

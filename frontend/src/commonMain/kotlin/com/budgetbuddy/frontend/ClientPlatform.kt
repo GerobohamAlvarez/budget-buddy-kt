@@ -39,4 +39,7 @@ interface ClientPlatform {
 
     /** Today in the user's time zone, as `2026-12-23`. */
     fun today(): String
+
+    /** [instant], in UTC, in the user's time zone, as `2026-12-23T09:41`. */
+    fun localTime(instant: String): String
 }

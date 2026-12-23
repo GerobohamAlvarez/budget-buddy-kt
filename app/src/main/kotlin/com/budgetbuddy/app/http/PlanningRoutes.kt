@@ -30,6 +30,7 @@ import com.budgetbuddy.ledger.application.command.DeleteTransferCommand
 import com.budgetbuddy.ledger.application.command.GenerateDueOccurrencesCommand
 import com.budgetbuddy.ledger.application.command.RecordTransferCommand
 import com.budgetbuddy.ledger.application.command.RecurrenceData
+import com.budgetbuddy.ledger.application.command.RestoreTransferCommand
 import com.budgetbuddy.ledger.application.command.StopRecurrenceCommand
 import com.budgetbuddy.ledger.application.command.UpdateRecurrenceCommand
 import com.budgetbuddy.ledger.application.command.UpdateTransferCommand
@@ -67,6 +68,12 @@ fun Route.transferRoutes(backend: Backend) {
     delete("/transfers/{id}") {
         backend.commandBus
             .dispatch(DeleteTransferCommand(TransferId(call.id), call.userId))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.NoContent)
+    }
+    post("/transfers/{id}/restore") {
+        backend.commandBus
+            .dispatch(RestoreTransferCommand(TransferId(call.id), call.userId))
             .getOrElse { throw it.toApiError() }
         call.respond(HttpStatusCode.NoContent)
     }

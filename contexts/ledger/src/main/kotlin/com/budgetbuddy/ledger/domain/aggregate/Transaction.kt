@@ -10,6 +10,7 @@ import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionOrigin
 import com.budgetbuddy.ledger.events.TransactionRecorded
+import com.budgetbuddy.ledger.events.TransactionRestored
 import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.ledger.events.TransactionUpdated
 import com.budgetbuddy.sharedkernel.domain.AggregateRoot
@@ -18,7 +19,7 @@ import com.budgetbuddy.sharedkernel.domain.UserId
 import com.budgetbuddy.sharedkernel.domain.map
 // kordon:imports
 
-/** An expense or an income. A deleted one stays in the history and accepts no more changes. */
+/** An expense or an income. A deleted one stays in the history and accepts no changes unless it is restored. */
 class Transaction private constructor() : AggregateRoot<TransactionId, TransactionEvent>() {
     override lateinit var id: TransactionId
         private set
@@ -26,7 +27,9 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
         private set
     lateinit var details: TransactionDetails
         private set
+    private lateinit var origin: TransactionOrigin
     private var deleted = false
+    private var wasPending = false
 
     companion object {
         fun record(
@@ -93,12 +96,30 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
         return Outcome.Success(Unit)
     }
 
+    /** Undoes [delete] or [skip]; it does nothing to one that is not deleted. */
+    fun restore(): Outcome<TransactionError, Unit> {
+        if (deleted) record(TransactionRestored(id, userId, details, origin))
+        return Outcome.Success(Unit)
+    }
+
+    /** Undoes [markPaid]: it waits for confirmation again. */
+    fun reopen(): Outcome<TransactionError, Unit> {
+        if (deleted) return Outcome.Failure(TransactionError.NotFound)
+        if (!wasPending) return Outcome.Failure(TransactionError.NotPending)
+        if (details.status == TransactionStatus.PAID) {
+            record(TransactionUpdated(id, userId, details, details.copy(status = TransactionStatus.PENDING)))
+        }
+        return Outcome.Success(Unit)
+    }
+
     override fun apply(event: TransactionEvent) {
         when (event) {
             is TransactionRecorded -> {
                 id = event.transactionId
                 userId = event.userId
                 details = event.details
+                origin = event.origin
+                wasPending = event.details.status == TransactionStatus.PENDING
             }
 
             is TransactionUpdated -> {
@@ -107,6 +128,10 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
 
             is TransactionDeleted -> {
                 deleted = true
+            }
+
+            is TransactionRestored -> {
+                deleted = false
             }
             // kordon:apply
         }

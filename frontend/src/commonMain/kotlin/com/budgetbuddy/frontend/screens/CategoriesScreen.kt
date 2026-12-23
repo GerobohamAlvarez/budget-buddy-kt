@@ -19,6 +19,7 @@ import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.NewCategoryRequest
 import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.Notice
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.CATEGORY_COLORS
@@ -134,7 +135,7 @@ private fun CategoryDialog(
     fun submit() {
         checked = true
         if (name.isBlank()) return
-        submission.run {
+        submission.run(Notice(texts.saved)) {
             if (category == null) {
                 state.api.createCategory(NewCategoryRequest(name, kind, color, icon))
             } else {

@@ -29,7 +29,10 @@ import com.budgetbuddy.ledger.application.command.RecordTransferCommand
 import com.budgetbuddy.ledger.application.command.RecurrenceData
 import com.budgetbuddy.ledger.application.command.RenameAccountCommand
 import com.budgetbuddy.ledger.application.command.RenameCategoryCommand
+import com.budgetbuddy.ledger.application.command.ReopenTransactionCommand
 import com.budgetbuddy.ledger.application.command.RestoreAccountCommand
+import com.budgetbuddy.ledger.application.command.RestoreTransactionCommand
+import com.budgetbuddy.ledger.application.command.RestoreTransferCommand
 import com.budgetbuddy.ledger.application.command.SkipOccurrenceCommand
 import com.budgetbuddy.ledger.application.command.StopRecurrenceCommand
 import com.budgetbuddy.ledger.application.command.TransactionData
@@ -226,6 +229,9 @@ class LedgerContextTest :
             )
             assertSuccess(dispatch(DeleteTransferCommand(id, ana)))
             assertEquals(listOf(10_000L, 10_000L), ask(ListAccountsQuery(ana)).map { it.balanceMinor })
+            assertFailure(TransferError.NotFound, dispatch(RestoreTransferCommand(id, eva)))
+            assertSuccess(dispatch(RestoreTransferCommand(id, ana)))
+            assertEquals(listOf(9_999L, 10_001L), ask(ListAccountsQuery(ana)).map { it.balanceMinor }.sorted())
         }
 
     @Test
@@ -297,6 +303,40 @@ class LedgerContextTest :
             assertEquals(8_000, balance())
             assertFailure(TransactionError.NotPending, dispatch(SkipOccurrenceCommand(occurrence, ana)))
             assertFailure(RecurrenceError.AlreadyExists, dispatch(CreateRecurrenceCommand(rent, ana, rentFrom(now))))
+        }
+
+    @Test
+    fun `what is confirmed, skipped or deleted by mistake goes back as it was`() =
+        test {
+            setUp()
+            assertSuccess(dispatch(CreateRecurrenceCommand(rent, ana, rentFrom(LocalDate.now(infra.clock)))))
+            val occurrence = TransactionId(pending().single())
+            assertSuccess(dispatch(MarkTransactionPaidCommand(occurrence, ana)))
+            assertFailure(TransactionError.NotFound, dispatch(ReopenTransactionCommand(occurrence, eva)))
+            assertSuccess(dispatch(ReopenTransactionCommand(occurrence, ana)))
+            assertEquals(10_000, balance())
+            assertSuccess(dispatch(SkipOccurrenceCommand(occurrence, ana)))
+            assertEquals(emptyList(), pending())
+            assertFailure(TransactionError.NotFound, dispatch(RestoreTransactionCommand(occurrence, eva)))
+            assertSuccess(dispatch(RestoreTransactionCommand(occurrence, ana)))
+            assertEquals(listOf(occurrence.value), pending())
+        }
+
+    @Test
+    fun `a transaction is restored only if its account and its category are still there`() =
+        test {
+            setUp()
+            val lunch = TransactionId("lunch")
+            assertSuccess(dispatch(RecordTransactionCommand(lunch, ana, data(food, 1_000))))
+            assertSuccess(dispatch(DeleteTransactionCommand(lunch, ana)))
+            assertSuccess(dispatch(RecordTransactionCommand(TransactionId("all"), ana, data(food, 10_000))))
+            assertSuccess(dispatch(ArchiveAccountCommand(bank, ana)))
+            assertFailure(TransactionError.AccountArchived, dispatch(RestoreTransactionCommand(lunch, ana)))
+            assertFailure(TransactionError.AccountArchived, dispatch(ReopenTransactionCommand(lunch, ana)))
+            assertSuccess(dispatch(RestoreAccountCommand(bank, ana)))
+            assertSuccess(dispatch(createCategory(home, "Home")))
+            assertSuccess(dispatch(DeleteCategoryCommand(food, ana, home)))
+            assertFailure(TransactionError.CategoryNotFound, dispatch(RestoreTransactionCommand(lunch, ana)))
         }
 
     @Test

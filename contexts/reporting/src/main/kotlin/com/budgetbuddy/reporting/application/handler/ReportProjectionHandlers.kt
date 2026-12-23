@@ -4,6 +4,7 @@ import com.budgetbuddy.ledger.events.AccountOpened
 import com.budgetbuddy.ledger.events.TransactionDeleted
 import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionRecorded
+import com.budgetbuddy.ledger.events.TransactionRestored
 import com.budgetbuddy.ledger.events.TransactionUpdated
 import com.budgetbuddy.reporting.application.port.ReportView
 import com.budgetbuddy.sharedkernel.application.Projection
@@ -29,6 +30,10 @@ class TransactionReportHandler(
 
             is TransactionDeleted -> {
                 view.add(event.userId, event.details, -1)
+            }
+
+            is TransactionRestored -> {
+                view.add(event.userId, event.details, 1)
             }
         }
     }

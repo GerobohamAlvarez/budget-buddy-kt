@@ -1,5 +1,7 @@
 package com.budgetbuddy.frontend
 
+import java.time.LocalDateTime
+
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.MockRequestHandleScope
@@ -63,4 +65,12 @@ class FakePlatform(
     }
 
     override fun today(): String = "2026-12-23"
+
+    /** The user is one hour ahead of UTC. */
+    override fun localTime(instant: String): String =
+        LocalDateTime
+            .parse(instant.removeSuffix("Z"))
+            .plusHours(1)
+            .toString()
+            .take(16)
 }

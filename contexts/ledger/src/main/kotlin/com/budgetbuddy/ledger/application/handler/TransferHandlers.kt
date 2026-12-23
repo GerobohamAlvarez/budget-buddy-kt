@@ -2,6 +2,7 @@ package com.budgetbuddy.ledger.application.handler
 
 import com.budgetbuddy.ledger.application.command.DeleteTransferCommand
 import com.budgetbuddy.ledger.application.command.RecordTransferCommand
+import com.budgetbuddy.ledger.application.command.RestoreTransferCommand
 import com.budgetbuddy.ledger.application.command.UpdateTransferCommand
 import com.budgetbuddy.ledger.domain.aggregate.Transfer
 import com.budgetbuddy.ledger.domain.aggregate.TransferError
@@ -68,6 +69,20 @@ class DeleteTransferHandler(
             transfers.loadOwned(command.transferId, command.userId) ?: return Outcome.Failure(TransferError.NotFound)
         accounts.problemWith(command.userId, transfer.details)?.let { return Outcome.Failure(it) }
         return transfer.delete().map { transfers.save(transfer) }
+    }
+}
+
+class RestoreTransferHandler(
+    private val transfers: TransferRepository,
+    private val accounts: AccountRepository,
+) : CommandHandler<RestoreTransferCommand, TransferError> {
+    override val commandType = RestoreTransferCommand::class
+
+    override suspend fun handle(command: RestoreTransferCommand): Outcome<TransferError, Unit> {
+        val transfer =
+            transfers.loadOwned(command.transferId, command.userId) ?: return Outcome.Failure(TransferError.NotFound)
+        accounts.problemWith(command.userId, transfer.details)?.let { return Outcome.Failure(it) }
+        return transfer.restore().map { transfers.save(transfer) }
     }
 }
 

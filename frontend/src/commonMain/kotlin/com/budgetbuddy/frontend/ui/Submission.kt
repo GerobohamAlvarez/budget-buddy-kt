@@ -13,6 +13,7 @@ import io.ktor.client.request.get
 
 import com.budgetbuddy.api.ApiException
 import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.Notice
 
 /** A form that calls the API: what failed, and whether it is waiting. */
 class Submission(
@@ -27,12 +28,16 @@ class Submission(
     /** Code of the error, to show it next to its field. */
     val code: String? get() = (failure as? ApiException)?.code
 
-    /** Runs [call] unless another one is running. */
-    fun run(call: suspend () -> Unit) {
+    /** Runs [call] unless another one is running, and tells the user [done] if it worked. */
+    fun run(
+        done: Notice? = null,
+        call: suspend () -> Unit,
+    ) {
         if (running) return
         running = true
         scope.launch {
             failure = state.attempt(call)
+            if (failure == null && done != null) state.tell(done)
             running = false
         }
     }

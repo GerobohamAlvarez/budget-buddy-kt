@@ -14,6 +14,7 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.ktor.client.request.delete
+import io.ktor.client.request.get
 import io.ktor.client.request.request
 
 import com.budgetbuddy.api.AccountDto
@@ -23,9 +24,11 @@ import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionRequest
 import com.budgetbuddy.api.TransferRequest
 import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.Notice
 import com.budgetbuddy.frontend.Page
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.i18n.Texts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.i18n.isoDate
 import com.budgetbuddy.frontend.ui.ConfirmDialog
@@ -79,7 +82,7 @@ fun TransactionDialog(
             submission,
             { deleting = false },
         ) {
-            submission.run {
+            submission.run(transaction.deletedNotice(state, texts)) {
                 if (transfers) state.api.deleteTransfer(transaction.id) else state.api.deleteTransaction(transaction.id)
                 onClose(true)
             }
@@ -110,7 +113,13 @@ fun TransactionDialog(
         val account = accountId ?: return
         val target = toAccountId
         if (amountMinor == null || isoDate == null || (if (transfers) target == null else category == null)) return
-        submission.run {
+        val done =
+            when (kind) {
+                TRANSFER -> texts.transferSaved
+                INCOME -> texts.incomeSaved
+                else -> texts.expenseSaved
+            }
+        submission.run(Notice(done)) {
             if (transfers) {
                 saveTransfer(TransferRequest(account, target.orEmpty(), amountMinor, isoDate, description))
             } else {
@@ -206,6 +215,19 @@ fun TransactionDialog(
         )
     }
 }
+
+/** What a notice calls the transaction: its description, or its category if it has none. */
+val TransactionDto.shownName: String get() = description.ifEmpty { category?.name.orEmpty() }
+
+private fun TransactionDto.deletedNotice(
+    state: AppState,
+    texts: Texts,
+): Notice =
+    if (kind == TRANSFER) {
+        Notice(texts.transferDeleted) { state.api.restoreTransfer(id) }
+    } else {
+        Notice(texts.nameDeleted(shownName)) { state.api.restoreTransaction(id) }
+    }
 
 private const val LAST_ACCOUNT = "last-account"
 

@@ -45,6 +45,18 @@ data class SkipOccurrenceCommand(
     val userId: UserId,
 ) : LedgerCommand<TransactionError>
 
+/** Undoes the deletion of a transaction, or that it was skipped. */
+data class RestoreTransactionCommand(
+    val transactionId: TransactionId,
+    val userId: UserId,
+) : LedgerCommand<TransactionError>
+
+/** Undoes the confirmation of a transaction that was pending. */
+data class ReopenTransactionCommand(
+    val transactionId: TransactionId,
+    val userId: UserId,
+) : LedgerCommand<TransactionError>
+
 /** Records them all, or none if one is not valid. */
 data class ImportTransactionsCommand(
     val userId: UserId,

@@ -182,7 +182,7 @@ fun AssistantsPanel(state: AppState) {
             }
             HorizontalDivider(color = LocalPalette.current.track)
             CellText(texts.lastCalls, weight = FontWeight.SemiBold)
-            if (data.calls.isEmpty()) Muted(texts.noCalls) else CallTable(data.calls)
+            if (data.calls.isEmpty()) Muted(texts.noCalls) else CallTable(state, data.calls)
         }
     }
     if (creating) {
@@ -205,10 +205,15 @@ fun AssistantsPanel(state: AppState) {
 private fun Texts.scope(scope: String) = if (scope == "read") scopeRead else scopeWrite
 
 @Composable
-private fun CallTable(calls: List<McpCallDto>) {
+private fun CallTable(
+    state: AppState,
+    calls: List<McpCallDto>,
+) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
-    val time: (McpCallDto) -> String = { "${formats.date(it.calledAt.take(10))} ${it.calledAt.substring(11, 16)}" }
+    val time: (
+        McpCallDto,
+    ) -> String = { state.localTime(it.calledAt).split('T').let { (day, hour) -> "${formats.date(day)} $hour" } }
     val result: (McpCallDto) -> String = { call -> call.errorCode?.let { texts.error(it) } ?: texts.worked }
     if (LocalNarrow.current) {
         calls.forEach { ListRow(it.tool, "${time(it)} · ${it.tokenName}\n${result(it)}", icon = {}) }

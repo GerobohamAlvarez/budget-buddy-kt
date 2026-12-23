@@ -448,6 +448,22 @@ interface Texts {
 
     val tokenCommand: String
     val issuedToday: String
+    val undo: String
+    val undone: String
+    val dismiss: String
+    val expenseSaved: String
+    val incomeSaved: String
+    val transferSaved: String
+
+    fun nameConfirmed(name: String): String
+
+    fun nameSkipped(name: String): String
+
+    fun nameDeleted(name: String): String
+
+    fun allConfirmed(count: Int): String
+
+    val transferDeleted: String
     val dayNames: List<String>
     val monthNames: List<String>
 

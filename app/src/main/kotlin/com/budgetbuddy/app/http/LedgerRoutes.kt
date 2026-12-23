@@ -38,7 +38,9 @@ import com.budgetbuddy.ledger.application.command.OpenAccountCommand
 import com.budgetbuddy.ledger.application.command.RecordTransactionCommand
 import com.budgetbuddy.ledger.application.command.RenameAccountCommand
 import com.budgetbuddy.ledger.application.command.RenameCategoryCommand
+import com.budgetbuddy.ledger.application.command.ReopenTransactionCommand
 import com.budgetbuddy.ledger.application.command.RestoreAccountCommand
+import com.budgetbuddy.ledger.application.command.RestoreTransactionCommand
 import com.budgetbuddy.ledger.application.command.SkipOccurrenceCommand
 import com.budgetbuddy.ledger.application.command.TransactionData
 import com.budgetbuddy.ledger.application.command.UpdateTransactionCommand
@@ -219,6 +221,19 @@ fun Route.occurrenceRoutes(backend: Backend) {
             .getOrElse { throw it.toApiError() }
         call.respond(HttpStatusCode.NoContent)
     }
+    // They undo what the user has just done.
+    post("/transactions/{id}/restore") {
+        backend.commandBus
+            .dispatch(RestoreTransactionCommand(TransactionId(call.id), call.userId))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.NoContent)
+    }
+    post("/transactions/{id}/reopen") {
+        backend.commandBus
+            .dispatch(ReopenTransactionCommand(TransactionId(call.id), call.userId))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.NoContent)
+    }
 }
 
 /** The filters of the query string, the same for the list and for the export. */
@@ -346,7 +361,10 @@ internal fun TransactionError.toApiError(): ApiError =
         }
 
         TransactionError.NotPending -> {
-            conflict("Only pending transactions can be skipped", ErrorCodes.NOT_PENDING)
+            conflict(
+                "Only pending transactions can be skipped, and only those that were can be pending again",
+                ErrorCodes.NOT_PENDING,
+            )
         }
 
         TransactionError.CategoryNotFound -> {

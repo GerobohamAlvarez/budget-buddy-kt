@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 
 import com.budgetbuddy.frontend.i18n.LocalFormats
@@ -26,6 +27,7 @@ import com.budgetbuddy.frontend.ui.AppLayout
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.NARROW_BELOW
+import com.budgetbuddy.frontend.ui.NoticeBar
 
 /** The whole app: the login without a session, and the pages behind it with one. */
 @Composable
@@ -41,6 +43,7 @@ fun App(platform: ClientPlatform) {
                         AppLayout(state) {
                             Loaded(state, state.token, load = { state.loadProfile() }) { CurrentPage(state) }
                         }
+                        NoticeBar(state, Modifier.align(Alignment.BottomCenter))
                     }
                 }
             }

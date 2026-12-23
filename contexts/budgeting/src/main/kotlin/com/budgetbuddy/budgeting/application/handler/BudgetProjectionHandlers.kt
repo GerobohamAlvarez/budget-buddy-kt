@@ -14,6 +14,7 @@ import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.ledger.events.TransactionRecorded
+import com.budgetbuddy.ledger.events.TransactionRestored
 import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.ledger.events.TransactionUpdated
 import com.budgetbuddy.sharedkernel.application.Projection
@@ -82,6 +83,10 @@ class SpendingProjectionHandler(
 
             is TransactionDeleted -> {
                 add(event.userId, event.details, -1)
+            }
+
+            is TransactionRestored -> {
+                add(event.userId, event.details, 1)
             }
         }
     }

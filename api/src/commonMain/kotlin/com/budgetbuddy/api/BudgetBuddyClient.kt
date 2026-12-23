@@ -184,6 +184,16 @@ class BudgetBuddyClient(
         post("/transactions/$id/skip")
     }
 
+    /** Undoes [deleteTransaction] or [skipTransaction]. */
+    suspend fun restoreTransaction(id: String) {
+        post("/transactions/$id/restore")
+    }
+
+    /** Undoes [payTransaction]. */
+    suspend fun reopenTransaction(id: String) {
+        post("/transactions/$id/reopen")
+    }
+
     suspend fun recordTransfer(request: TransferRequest): String =
         send(HttpMethod.Post, "/transfers", request).body<CreatedDto>().id
 
@@ -196,6 +206,11 @@ class BudgetBuddyClient(
 
     suspend fun deleteTransfer(id: String) {
         delete("/transfers/$id")
+    }
+
+    /** Undoes [deleteTransfer]. */
+    suspend fun restoreTransfer(id: String) {
+        post("/transfers/$id/restore")
     }
 
     suspend fun archiveAccount(id: String) {

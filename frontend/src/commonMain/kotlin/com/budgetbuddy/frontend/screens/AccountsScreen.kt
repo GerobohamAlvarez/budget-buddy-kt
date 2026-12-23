@@ -20,6 +20,7 @@ import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.Notice
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.Texts
@@ -240,7 +241,7 @@ private fun NewAccountDialog(
     fun submit() {
         checked = true
         if (name.isBlank() || balanceMinor == null) return
-        submission.run {
+        submission.run(Notice(texts.saved)) {
             state.api.openAccount(NewAccountRequest(name, type, balanceMinor))
             onClose(true)
         }
@@ -287,7 +288,7 @@ private fun EditAccountDialog(
     val submission = rememberSubmission(state)
 
     fun submit() =
-        submission.run {
+        submission.run(Notice(texts.saved)) {
             state.api.renameAccount(account.id, name)
             onClose(true)
         }

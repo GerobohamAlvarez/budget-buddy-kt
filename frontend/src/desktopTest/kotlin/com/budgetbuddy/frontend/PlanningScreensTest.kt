@@ -219,12 +219,19 @@ class PlanningScreensTest {
                     "GET /api/recurrences" to { "[]" },
                     "POST /api/transactions/r1/pay" to { "" },
                     "POST /api/transactions/r1/skip" to { "" },
+                    "POST /api/transactions/r1/reopen" to { "" },
                 )
             setContent { App(server.platform) }
             click("pay-Alquiler")
             waitUntil { server.sent("GET /api/recurrences").size == 2 }
             click("skip-Alquiler")
-            waitUntil { server.sent("POST /api/transactions/r1/skip").size == 1 }
+            waitForText("Alquiler saltada esta vez")
+            assertEquals(1, server.sent("POST /api/transactions/r1/skip").size)
+            click("pay-Alquiler")
+            waitForText("Alquiler confirmada")
+            click("undo")
+            waitForText("Deshecho")
+            assertEquals(1, server.sent("POST /api/transactions/r1/reopen").size)
         }
 
     @Test
@@ -453,6 +460,8 @@ class PlanningScreensTest {
             onNodeWithTag("new-token").performScrollTo()
             waitForTag("token-Portátil")
             waitForText("get_forecast")
+            // In the clock of the user, not in that of the server.
+            onNode(hasText("23/12/2026 11:15")).assertExists()
             click("new-token")
             onNodeWithTag("token-name").performTextReplacement("Mi Claude")
             choose("token-scope", "read_write")

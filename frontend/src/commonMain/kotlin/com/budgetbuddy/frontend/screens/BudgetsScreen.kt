@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.sp
 import com.budgetbuddy.api.BudgetDto
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.Notice
 import com.budgetbuddy.frontend.i18n.Formats
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
@@ -258,7 +259,7 @@ private fun BudgetDialog(
         checked = true
         val category = categoryId ?: return
         if (limitMinor == null) return
-        submission.run {
+        submission.run(Notice(texts.saved)) {
             state.api.setBudget(category, limitMinor)
             onClose(true)
         }

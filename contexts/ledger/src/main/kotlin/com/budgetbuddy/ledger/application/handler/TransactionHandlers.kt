@@ -4,6 +4,8 @@ import com.budgetbuddy.ledger.application.command.DeleteTransactionCommand
 import com.budgetbuddy.ledger.application.command.ImportTransactionsCommand
 import com.budgetbuddy.ledger.application.command.MarkTransactionPaidCommand
 import com.budgetbuddy.ledger.application.command.RecordTransactionCommand
+import com.budgetbuddy.ledger.application.command.ReopenTransactionCommand
+import com.budgetbuddy.ledger.application.command.RestoreTransactionCommand
 import com.budgetbuddy.ledger.application.command.SkipOccurrenceCommand
 import com.budgetbuddy.ledger.application.command.TransactionData
 import com.budgetbuddy.ledger.application.command.UpdateTransactionCommand
@@ -114,6 +116,41 @@ class SkipOccurrenceHandler(
             transactions.loadOwned(command.transactionId, command.userId)
                 ?: return Outcome.Failure(TransactionError.NotFound)
         return transaction.skip().map { transactions.save(transaction) }
+    }
+}
+
+/** What it uses must still be there: the category may have been deleted meanwhile, or the account archived. */
+class RestoreTransactionHandler(
+    private val transactions: TransactionRepository,
+    private val accounts: AccountRepository,
+    private val categories: CategoryRepository,
+) : CommandHandler<RestoreTransactionCommand, TransactionError> {
+    override val commandType = RestoreTransactionCommand::class
+
+    override suspend fun handle(command: RestoreTransactionCommand): Outcome<TransactionError, Unit> {
+        val transaction =
+            transactions.loadOwned(command.transactionId, command.userId)
+                ?: return Outcome.Failure(TransactionError.NotFound)
+        if (accounts.isArchived(transaction.details.accountId)) return Outcome.Failure(TransactionError.AccountArchived)
+        if (categories.loadOwned(transaction.details.categoryId, command.userId) == null) {
+            return Outcome.Failure(TransactionError.CategoryNotFound)
+        }
+        return transaction.restore().map { transactions.save(transaction) }
+    }
+}
+
+class ReopenTransactionHandler(
+    private val transactions: TransactionRepository,
+    private val accounts: AccountRepository,
+) : CommandHandler<ReopenTransactionCommand, TransactionError> {
+    override val commandType = ReopenTransactionCommand::class
+
+    override suspend fun handle(command: ReopenTransactionCommand): Outcome<TransactionError, Unit> {
+        val transaction =
+            transactions.loadOwned(command.transactionId, command.userId)
+                ?: return Outcome.Failure(TransactionError.NotFound)
+        if (accounts.isArchived(transaction.details.accountId)) return Outcome.Failure(TransactionError.AccountArchived)
+        return transaction.reopen().map { transactions.save(transaction) }
     }
 }
 

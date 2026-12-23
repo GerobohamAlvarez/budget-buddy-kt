@@ -12,7 +12,9 @@ import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
+import com.budgetbuddy.ledger.events.TransactionOrigin
 import com.budgetbuddy.ledger.events.TransactionRecorded
+import com.budgetbuddy.ledger.events.TransactionRestored
 import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.ledger.events.TransactionUpdated
 import com.budgetbuddy.sharedkernel.domain.Currency
@@ -76,6 +78,20 @@ class TransactionTest : AggregateTest<Transaction, TransactionEvent>(Transaction
         given(recorded).`when` { it.skip() }.thenFailure(TransactionError.NotPending)
         given(pending, deleted).`when` { it.markPaid() }.thenFailure(TransactionError.NotFound)
         given(pending, deleted).`when` { it.skip() }.thenFailure(TransactionError.NotFound)
+    }
+
+    @Test
+    fun `deleting, skipping and paying can be undone`() {
+        val pending = TransactionRecorded(id, ana, details.copy(status = TransactionStatus.PENDING))
+        val paid = TransactionUpdated(id, ana, pending.details, details)
+        given(recorded, deleted)
+            .`when` { it.restore() }
+            .thenEvents(TransactionRestored(id, ana, details, TransactionOrigin.MANUAL))
+        given(recorded).`when` { it.restore() }.thenNoEvents()
+        given(pending, paid).`when` { it.reopen() }.thenEvents(TransactionUpdated(id, ana, details, pending.details))
+        given(pending).`when` { it.reopen() }.thenNoEvents()
+        given(recorded).`when` { it.reopen() }.thenFailure(TransactionError.NotPending)
+        given(recorded, deleted).`when` { it.reopen() }.thenFailure(TransactionError.NotFound)
     }
 
     @Test

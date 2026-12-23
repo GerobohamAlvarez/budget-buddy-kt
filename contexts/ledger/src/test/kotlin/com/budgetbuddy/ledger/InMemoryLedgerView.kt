@@ -44,6 +44,7 @@ import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.ledger.events.TransactionOrigin
 import com.budgetbuddy.ledger.events.TransactionRecorded
+import com.budgetbuddy.ledger.events.TransactionRestored
 import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.ledger.events.TransactionUpdated
 import com.budgetbuddy.ledger.events.TransferDeleted
@@ -51,6 +52,7 @@ import com.budgetbuddy.ledger.events.TransferDetails
 import com.budgetbuddy.ledger.events.TransferEvent
 import com.budgetbuddy.ledger.events.TransferId
 import com.budgetbuddy.ledger.events.TransferRecorded
+import com.budgetbuddy.ledger.events.TransferRestored
 import com.budgetbuddy.ledger.events.TransferUpdated
 import com.budgetbuddy.sharedkernel.domain.UserId
 
@@ -138,6 +140,10 @@ class InMemoryLedgerView : LedgerView {
             is TransactionDeleted -> {
                 transactions -= event.transactionId
             }
+
+            is TransactionRestored -> {
+                transactions[event.transactionId] = event.userId to event.details
+            }
         }
     }
 
@@ -153,6 +159,7 @@ class InMemoryLedgerView : LedgerView {
         when (event) {
             is TransferRecorded -> transfers[event.transferId] = event.userId to event.details
             is TransferUpdated -> transfers[event.transferId] = event.userId to event.details
+            is TransferRestored -> transfers[event.transferId] = event.userId to event.details
             is TransferDeleted -> transfers -= event.transferId
         }
     }

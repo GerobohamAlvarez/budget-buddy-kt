@@ -471,6 +471,22 @@ object EnglishTexts : Texts {
 
     override val tokenCommand = "To connect Claude Code"
     override val issuedToday = "Created today"
+    override val undo = "Undo"
+    override val undone = "Undone"
+    override val dismiss = "Dismiss notice"
+    override val expenseSaved = "Expense saved"
+    override val incomeSaved = "Income saved"
+    override val transferSaved = "Transfer saved"
+
+    override fun nameConfirmed(name: String): String = "$name confirmed"
+
+    override fun nameSkipped(name: String): String = "$name skipped this time"
+
+    override fun nameDeleted(name: String): String = "$name deleted"
+
+    override fun allConfirmed(count: Int): String = "$count confirmed"
+
+    override val transferDeleted = "Transfer deleted"
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 

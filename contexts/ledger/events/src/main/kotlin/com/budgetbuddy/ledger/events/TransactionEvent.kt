@@ -48,6 +48,16 @@ data class TransactionDeleted(
     val details: TransactionDetails,
 ) : TransactionEvent
 
+/** A deleted or skipped transaction that is back, as it was. */
+@Serializable
+@SerialName("ledger.TransactionRestored.v1")
+data class TransactionRestored(
+    @Contextual override val transactionId: TransactionId,
+    @Contextual override val userId: UserId,
+    val details: TransactionDetails,
+    val origin: TransactionOrigin,
+) : TransactionEvent
+
 /** What a transaction is. [amount] is always positive; [kind] says if it adds or subtracts. */
 @Serializable
 data class TransactionDetails(

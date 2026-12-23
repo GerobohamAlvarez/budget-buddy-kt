@@ -35,12 +35,14 @@ import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.ledger.events.TransactionOrigin
 import com.budgetbuddy.ledger.events.TransactionRecorded
+import com.budgetbuddy.ledger.events.TransactionRestored
 import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.ledger.events.TransactionUpdated
 import com.budgetbuddy.ledger.events.TransferDeleted
 import com.budgetbuddy.ledger.events.TransferDetails
 import com.budgetbuddy.ledger.events.TransferEvent
 import com.budgetbuddy.ledger.events.TransferRecorded
+import com.budgetbuddy.ledger.events.TransferRestored
 import com.budgetbuddy.ledger.events.TransferUpdated
 import com.budgetbuddy.platform.database.Database
 import com.budgetbuddy.sharedkernel.domain.UserId
@@ -122,13 +124,12 @@ class JdbcLedgerView(
         when (event) {
             is TransactionRecorded -> {
                 save(event, event.details)
-                if (event.origin != TransactionOrigin.MANUAL) {
-                    database.execute(
-                        "UPDATE transactions SET origin = ? WHERE transaction_id = ?",
-                        event.origin.name,
-                        event.transactionId.value,
-                    )
-                }
+                saveOrigin(event.transactionId, event.origin)
+            }
+
+            is TransactionRestored -> {
+                save(event, event.details)
+                saveOrigin(event.transactionId, event.origin)
             }
 
             is TransactionUpdated -> {
@@ -139,6 +140,14 @@ class JdbcLedgerView(
                 database.execute("DELETE FROM transactions WHERE transaction_id = ?", event.transactionId.value)
             }
         }
+    }
+
+    private suspend fun saveOrigin(
+        id: TransactionId,
+        origin: TransactionOrigin,
+    ) {
+        if (origin == TransactionOrigin.MANUAL) return
+        database.execute("UPDATE transactions SET origin = ? WHERE transaction_id = ?", origin.name, id.value)
     }
 
     private suspend fun save(
@@ -174,6 +183,10 @@ class JdbcLedgerView(
             }
 
             is TransferUpdated -> {
+                save(event, event.details)
+            }
+
+            is TransferRestored -> {
                 save(event, event.details)
             }
 
