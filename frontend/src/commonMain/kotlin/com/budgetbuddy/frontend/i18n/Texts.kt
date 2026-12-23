@@ -464,6 +464,9 @@ interface Texts {
     fun allConfirmed(count: Int): String
 
     val transferDeleted: String
+
+    fun byRule(text: String): String
+
     val dayNames: List<String>
     val monthNames: List<String>
 

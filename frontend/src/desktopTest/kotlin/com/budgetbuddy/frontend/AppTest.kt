@@ -17,6 +17,8 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.v2.runComposeUiTest
 
+import com.budgetbuddy.api.SessionDto
+
 @OptIn(ExperimentalTestApi::class)
 class AppTest {
     @Test
@@ -63,6 +65,18 @@ class AppTest {
             assertEquals("/budgets", platform.location)
             runOnIdle { platform.goTo("/categories?type=income") }
             onNodeWithTag("nav-categories").assertIsSelected()
+        }
+
+    @Test
+    fun `a session in use is renewed`() =
+        onComputer {
+            val server = FakeServer("/more", "POST /api/me/session" to { json(SessionDto("newer")) })
+            setContent { App(server.platform) }
+            waitUntil { server.platform.storage["bb.token"] == "newer" }
+            waitUntil { server.sent("GET /api/me").isNotEmpty() }
+            click("nav-accounts")
+            waitUntil { server.sent("GET /api/accounts").isNotEmpty() }
+            assertEquals(1, server.sent("POST /api/me/session").size)
         }
 
     @Test

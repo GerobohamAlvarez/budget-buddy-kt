@@ -84,6 +84,7 @@ class PhoneTest {
             click("bar-new")
             waitForTag("amount")
             onNodeWithTag("amount").performTextInput("12,5")
+            choose("category", "food")
             click("dialog-submit")
             waitUntil { server.sent("GET /api/transactions").size == 2 }
             assertEquals(

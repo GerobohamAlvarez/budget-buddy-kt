@@ -293,6 +293,9 @@ class BudgetBuddyClient(
     suspend fun changePassword(request: PasswordRequest): SessionDto =
         send(HttpMethod.Put, "/me/password", request).body()
 
+    /** A newer token for the same session. */
+    suspend fun renewSession(): SessionDto = post("/me/session").body()
+
     suspend fun accessTokens(): List<AccessTokenDto> = get("/me/tokens").body()
 
     suspend fun issueAccessToken(request: NewTokenRequest): IssuedTokenDto =

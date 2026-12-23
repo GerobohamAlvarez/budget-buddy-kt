@@ -24,6 +24,7 @@ import com.budgetbuddy.frontend.Notice
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
+import com.budgetbuddy.frontend.ui.CategoryField
 import com.budgetbuddy.frontend.ui.ConfirmDialog
 import com.budgetbuddy.frontend.ui.DateField
 import com.budgetbuddy.frontend.ui.ErrorBanner
@@ -32,6 +33,7 @@ import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.Segmented
 import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.rememberCategoryChoice
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 /** Schedules a transaction that repeats, or changes or stops [recurrence]. */
@@ -58,7 +60,8 @@ fun RecurrenceDialog(
     var stopping by remember { mutableStateOf(false) }
     val submission = rememberSubmission(state)
     val ofKind = categories.filter { it.kind == kind }
-    val category = ofKind.firstOrNull { it.id == categoryId } ?: ofKind.firstOrNull()
+    val choice = rememberCategoryChoice(state, ofKind, description, categoryId)
+    val category = choice.category
     val amountMinor = formats.readAmount(amount)?.takeIf { it > 0 }
     val start = formats.readDate(startsOn)
     val end = formats.readDate(endsOn)
@@ -98,7 +101,7 @@ fun RecurrenceDialog(
         onDelete = recurrence?.let { { stopping = true } },
         deleteText = texts.stop,
     ) {
-        if (checked && (accountId == null || category == null)) ErrorBanner(texts.needAccountAndCategory)
+        if (checked && (accountId == null || ofKind.isEmpty())) ErrorBanner(texts.needAccountAndCategory)
         Segmented(listOf(EXPENSE to texts.expense, INCOME to texts.income), kind, { kind = it }, "kind")
         LabeledField(
             texts.description,
@@ -131,14 +134,7 @@ fun RecurrenceDialog(
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SelectField(
-                texts.category,
-                ofKind.map { it.id to it.name },
-                category?.id,
-                { categoryId = it },
-                "category",
-                Modifier.weight(1f),
-            )
+            CategoryField(choice, checked, { categoryId = it }, Modifier.weight(1f))
             SelectField(
                 texts.account,
                 usable.map { it.id to it.name },

@@ -3,6 +3,8 @@ package com.budgetbuddy.app.http
 import java.time.DayOfWeek
 
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.auth.jwt.JWTPrincipal
+import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
@@ -104,6 +106,14 @@ fun Route.profileRoutes(backend: Backend) {
 }
 
 fun Route.accessRoutes(backend: Backend) {
+    // The app calls it while the user works, so the session ends only when nobody uses it.
+    post("/me/session") {
+        val current = checkNotNull(call.principal<JWTPrincipal>()).payload
+        val renewed =
+            backend.tokens.renew(current)
+                ?: throw ApiError(HttpStatusCode.Unauthorized, ErrorCodes.UNAUTHORIZED, "Sign in again")
+        call.respond(SessionDto(renewed))
+    }
     put("/me/password") {
         val request = call.receive<PasswordRequest>()
         backend.commandBus

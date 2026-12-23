@@ -485,6 +485,9 @@ object SpanishTexts : Texts {
     override fun allConfirmed(count: Int): String = if (count == 1) "1 confirmada" else "$count confirmadas"
 
     override val transferDeleted = "Traspaso borrado"
+
+    override fun byRule(text: String): String = "Por tu regla «$text»"
+
     override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
     override fun inSentence(monthName: String): String = monthName.lowercase()

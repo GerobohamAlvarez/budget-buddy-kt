@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
 
 /** How a [SelectField] looks. */
@@ -58,11 +59,13 @@ fun <T> SelectField(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     look: SelectLook = SelectLook.FIELD,
+    error: String? = null,
+    placeholder: String = "",
     leading: (@Composable () -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
     var open by remember { mutableStateOf(false) }
-    val current = options.firstOrNull { it.first == selected }?.second.orEmpty()
+    val current = options.firstOrNull { it.first == selected }?.second ?: placeholder
     val field = look == SelectLook.FIELD
     val missing = look == SelectLook.CELL && selected == null
     val shape = if (field) FieldShape else PillShape
@@ -72,6 +75,7 @@ fun <T> SelectField(
         when {
             filled -> palette.onPrimary
             missing -> palette.warning
+            field && options.none { it.first == selected } -> palette.textMuted
             enabled -> palette.text
             else -> palette.textMuted
         }
@@ -89,8 +93,15 @@ fun <T> SelectField(
                             look == SelectLook.CELL -> Color.Transparent
                             else -> palette.control
                         },
-                    ).border(1.5.dp, if (missing) palette.warning else Color.Transparent, shape)
-                    .clickable(enabled, role = Role.DropdownList) { open = true }
+                    ).border(
+                        1.5.dp,
+                        when {
+                            missing -> palette.warning
+                            error != null -> palette.danger
+                            else -> Color.Transparent
+                        },
+                        shape,
+                    ).clickable(enabled, role = Role.DropdownList) { open = true }
                     .testTag(tag)
                     .semantics { contentDescription = "$label: $current" }
                     .padding(horizontal = if (look == SelectLook.CELL && !missing) 0.dp else 16.dp),
@@ -135,5 +146,6 @@ fun <T> SelectField(
                 }
             }
         }
+        error?.let { Text(it, Modifier.testTag("$tag-error"), fontSize = 13.sp, color = palette.danger) }
     }
 }

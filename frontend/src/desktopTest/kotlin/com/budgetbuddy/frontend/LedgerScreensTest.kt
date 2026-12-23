@@ -23,6 +23,7 @@ import com.budgetbuddy.api.DayTotalDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
+import com.budgetbuddy.api.RuleDto
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionPageDto
 import com.budgetbuddy.api.TransactionRequest
@@ -33,7 +34,7 @@ class LedgerScreensTest {
     private val salary = CategoryDto("salary", "Salario", "income", "#1F5AA6")
     private var accounts =
         listOf(AccountDto("bank", "Banco", "bank", 123_450), AccountDto("visa", "Visa", "card", -5_000))
-    private var categories = listOf(food, salary)
+    private var categories = listOf(food, salary, CategoryDto("leisure", "Ocio", "expense", "#1F5AA6"))
     private var transactions =
         listOf(TransactionDto("t1", "bank", "Banco", food, 6_420, "2026-12-22", "Mercadona", "expense"))
 
@@ -147,6 +148,9 @@ class LedgerScreensTest {
             click("kind-income")
             choose("account", "visa")
             onNodeWithTag("description").performTextInput("Premio")
+            // Nothing chooses the category for the user.
+            onNodeWithTag("category-error").assertExists()
+            choose("category", "salary")
             click("dialog-submit")
             waitUntil { server.sent("GET /api/transactions").size == 2 }
             assertEquals(
@@ -169,10 +173,30 @@ class LedgerScreensTest {
             click("date-previous-month")
             click("date-day-30")
             onNodeWithTag("date").assert(hasText("30/11/2026"))
+            choose("category", "food")
             click("dialog-submit")
             waitUntil { server.sent("POST /api/transactions").size == 1 }
             val sent = ApiJson.decodeFromString<TransactionRequest>(server.sent("POST /api/transactions").single().body)
             assertEquals("visa" to "2026-11-30", sent.accountId to sent.date)
+        }
+
+    @Test
+    fun `the rules of the user propose the category`() =
+        onComputer {
+            val server = server("/transactions")
+            val rules = listOf(RuleDto("1", "merca", "salary"), RuleDto("2", "mercadona", "food"))
+            server.answers["GET /api/rules"] = { json(rules + RuleDto("3", "mercado", "leisure")) }
+            setContent { App(server.platform) }
+            click("new-transaction")
+            onNodeWithTag("amount").performTextInput("3")
+            onNodeWithTag("description").performTextInput("MERCADONA 24")
+            waitForText("Por tu regla «mercadona»")
+            choose("category", "leisure")
+            onNodeWithTag("category-rule").assertDoesNotExist()
+            click("dialog-submit")
+            waitForText("Gasto guardado")
+            val sent = server.sent("POST /api/transactions").single().body
+            assertEquals("leisure", ApiJson.decodeFromString<TransactionRequest>(sent).categoryId)
         }
 
     @Test

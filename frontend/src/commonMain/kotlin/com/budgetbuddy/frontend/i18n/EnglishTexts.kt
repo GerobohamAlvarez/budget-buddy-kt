@@ -487,6 +487,9 @@ object EnglishTexts : Texts {
     override fun allConfirmed(count: Int): String = "$count confirmed"
 
     override val transferDeleted = "Transfer deleted"
+
+    override fun byRule(text: String): String = "By your rule “$text”"
+
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 

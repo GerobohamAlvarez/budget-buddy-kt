@@ -43,6 +43,7 @@ import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.Badge
+import com.budgetbuddy.frontend.ui.CategoryChoice
 import com.budgetbuddy.frontend.ui.CategoryDisc
 import com.budgetbuddy.frontend.ui.CellText
 import com.budgetbuddy.frontend.ui.CheckRow

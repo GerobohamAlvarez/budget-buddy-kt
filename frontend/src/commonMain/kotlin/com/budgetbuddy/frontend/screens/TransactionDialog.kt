@@ -31,6 +31,7 @@ import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.Texts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.i18n.isoDate
+import com.budgetbuddy.frontend.ui.CategoryField
 import com.budgetbuddy.frontend.ui.ConfirmDialog
 import com.budgetbuddy.frontend.ui.DateField
 import com.budgetbuddy.frontend.ui.ErrorBanner
@@ -38,6 +39,7 @@ import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.Segmented
 import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.rememberCategoryChoice
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 /** Records a transaction or a transfer, or changes or deletes [transaction]. */
@@ -70,7 +72,8 @@ fun TransactionDialog(
     val submission = rememberSubmission(state)
     val transfers = kind == TRANSFER
     val ofKind = categories.filter { it.kind == kind }
-    val category = ofKind.firstOrNull { it.id == categoryId } ?: ofKind.firstOrNull()
+    val choice = rememberCategoryChoice(state, ofKind, description, categoryId)
+    val category = choice.category
     val amountMinor = formats.readAmount(amount)?.takeIf { it > 0 }
     val isoDate = formats.readDate(date)
 
@@ -137,8 +140,8 @@ fun TransactionDialog(
         fieldCodes = setOf(ErrorCodes.INVALID_DESCRIPTION),
         onDelete = transaction?.let { { deleting = true } },
     ) {
-        if (checked && accountId == null) ErrorBanner(texts.needAccountAndCategory)
-        if (checked && !transfers && category == null) ErrorBanner(texts.errorCategoryMissing)
+        val nothing = accountId == null || (!transfers && ofKind.isEmpty())
+        if (checked && nothing) ErrorBanner(texts.needAccountAndCategory)
         if (checked && transfers && toAccountId == null) ErrorBanner(texts.errorSameAccount)
         // A transfer and a transaction are different things: one cannot become the other.
         val kinds =
@@ -167,6 +170,15 @@ fun TransactionDialog(
                 error = texts.errorDate(formats.date(state.today)).takeIf { checked && isoDate == null },
             )
         }
+        // Before the category, which may come from it.
+        LabeledField(
+            texts.description,
+            description,
+            { description = it },
+            "description",
+            error = texts.errorDescription.takeIf { submission.code == ErrorCodes.INVALID_DESCRIPTION },
+            onSubmit = ::submit,
+        )
         val accountOptions = usable.map { it.id to it.name }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (transfers) {
@@ -187,14 +199,7 @@ fun TransactionDialog(
                     Modifier.weight(1f),
                 )
             } else {
-                SelectField(
-                    texts.category,
-                    ofKind.map { it.id to it.name },
-                    category?.id,
-                    { categoryId = it },
-                    "category",
-                    Modifier.weight(1f),
-                )
+                CategoryField(choice, checked, { categoryId = it }, Modifier.weight(1f))
                 SelectField(
                     texts.account,
                     accountOptions,
@@ -205,14 +210,6 @@ fun TransactionDialog(
                 )
             }
         }
-        LabeledField(
-            texts.description,
-            description,
-            { description = it },
-            "description",
-            error = texts.errorDescription.takeIf { submission.code == ErrorCodes.INVALID_DESCRIPTION },
-            onSubmit = ::submit,
-        )
     }
 }
 

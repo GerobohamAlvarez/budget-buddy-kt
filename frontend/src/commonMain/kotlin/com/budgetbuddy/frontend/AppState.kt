@@ -1,5 +1,8 @@
 package com.budgetbuddy.frontend
 
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 
 import androidx.compose.runtime.getValue
@@ -80,6 +83,9 @@ class AppState(
     var notice: Notice? by mutableStateOf(null)
         private set
 
+    /** Null until this visit renews the session it found. */
+    private var renewedAt: TimeMark? = null
+
     private val visited = mutableMapOf<Page, String>()
 
     /** Today in the calendar of the user, as `2026-12-23`. */
@@ -143,9 +149,7 @@ class AppState(
 
     /** Changes the password; the server ends the other sessions and gives this one a new token. */
     suspend fun changePassword(request: PasswordRequest) {
-        val session = api.changePassword(request)
-        token = session.token
-        platform.write(TOKEN, session.token)
+        keepSession(api.changePassword(request).token)
     }
 
     suspend fun pickFile(): PickedFile? = platform.pickFile()
@@ -179,6 +183,7 @@ class AppState(
      */
     suspend fun attempt(call: suspend () -> Unit): Exception? =
         try {
+            renewSession()
             call()
             null
         } catch (cancelled: CancellationException) {
@@ -191,6 +196,28 @@ class AppState(
             failure
         }
 
+    /** While the user works, a session that would end within the hour goes on. If it fails, it is not a problem yet. */
+    private suspend fun renewSession() {
+        if (token == null || renewedAt.let { it != null && it.elapsedNow() < RENEW_AFTER }) return
+        renewedAt = TimeSource.Monotonic.markNow()
+        val before = token
+        try {
+            val renewed = api.renewSession().token
+            // The user may have signed out, or changed the password, in the meantime.
+            if (token == before) keepSession(renewed)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // The call that follows says what happens.
+        }
+    }
+
+    private fun keepSession(newToken: String) {
+        token = newToken
+        renewedAt = TimeSource.Monotonic.markNow()
+        platform.write(TOKEN, newToken)
+    }
+
     private fun show(path: String) {
         location = path
         if (token != null) visited[page] = path
@@ -199,8 +226,7 @@ class AppState(
     private fun start(newToken: String) {
         sessionExpired = false
         profile = null
-        token = newToken
-        platform.write(TOKEN, newToken)
+        keepSession(newToken)
         open(Page.DASHBOARD)
     }
 
@@ -221,6 +247,7 @@ class AppState(
     }
 
     private companion object {
+        val RENEW_AFTER = 15.minutes
         const val TOKEN = "bb.token"
         const val LANGUAGE = "bb.language"
         const val THEME = "bb.theme"

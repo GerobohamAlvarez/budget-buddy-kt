@@ -85,9 +85,16 @@ class IdentityApiTest : ApiTest() {
         }
 
     @Test
+    fun `a renewed session is still of the same user`() =
+        api {
+            val renewed = signedIn("ana").renewSession()
+            assertEquals("ana", BudgetBuddyClient(client, token = { renewed.token }).profile().name)
+        }
+
+    @Test
     fun `needs a session of an existing user`() =
         api {
-            assertPrivate("GET /me", "PUT /me/profile", "PUT /me/preferences")
+            assertPrivate("GET /me", "POST /me/session", "PUT /me/profile", "PUT /me/preferences")
             val ghost = BudgetBuddyClient(client, token = { backend.tokens.issue(UserId("ghost"), "v1") })
             assertError(HttpStatusCode.Unauthorized, ErrorCodes.UNAUTHORIZED) { ghost.profile() }
         }

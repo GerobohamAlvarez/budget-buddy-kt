@@ -263,6 +263,7 @@ class PlanningScreensTest {
             click("dialog-submit")
             waitForTag("description-error")
             click("kind-income")
+            choose("category", "salary")
             onNodeWithTag("description").performTextInput("Nómina")
             onNodeWithTag("amount").performTextInput("1850")
             choose("frequency", "yearly")

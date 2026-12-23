@@ -108,6 +108,7 @@ private val endpoints =
                 schema<PasswordRequest>(),
                 schema<SessionDto>(),
             ),
+            Endpoint(Post, "/me/session", "Replaces the session token by a newer one", response = schema<SessionDto>()),
             Endpoint(Get, "/me/tokens", "Personal access tokens", response = listOfSchema<AccessTokenDto>()),
             Endpoint(
                 Post,
