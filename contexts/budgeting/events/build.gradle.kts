@@ -19,6 +19,7 @@ kotlin {
 
 dependencies {
     api(project(":shared-kernel"))
+    api(project(":contexts:ledger:events"))
     // The only framework allowed here: events are stored as JSON.
     implementation(libs.kotlinx.serialization.json)
 }
