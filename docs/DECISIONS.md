@@ -14,3 +14,16 @@ Se mantiene Compose Multiplatform `wasmJs` (Compose 1.13.0, Kotlin 2.5.0). Resul
 
 - Un solo build para backend, `api` y `frontend`: comparten catálogo de versiones y el módulo `api`.
 - Builds en paralelo, con caché de salidas y de configuración, y 6 procesos como máximo.
+
+## T0.7 — Front
+
+- Los textos son una interfaz Kotlin (`Texts`) con una implementación por idioma: si falta una traducción no compila.
+- La página actual va en la dirección (`#/transactions?...`): recargar y los botones atrás y adelante funcionan.
+- Inter y Space Grotesk (licencia OFL, en `frontend/licenses`) van dentro de la app: no se pide nada a internet.
+- La maqueta dice «Dashboard» en español; se mantiene.
+
+## T0.8 — Docker
+
+- El backend se empaqueta con `installDist` (scripts y jars) en vez de un fat jar: evita un plugin más y el
+  problema de fusionar ficheros `META-INF/services`. Se arranca igual, con un solo contenedor.
+- Los puertos se publican solo en `127.0.0.1`: es una app local.

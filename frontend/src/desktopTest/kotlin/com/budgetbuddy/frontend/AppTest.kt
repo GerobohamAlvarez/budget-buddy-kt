@@ -1,0 +1,52 @@
+package com.budgetbuddy.frontend
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.v2.runComposeUiTest
+
+@OptIn(ExperimentalTestApi::class)
+class AppTest {
+    @Test
+    fun `shows the login without a session, in the chosen language`() =
+        runComposeUiTest {
+            val platform = FakePlatform()
+            setContent { App(platform) }
+            onNodeWithText("Inicia sesión").assertIsDisplayed()
+            onNodeWithTag("language-en").performScrollTo().performClick()
+            onNodeWithText("Password").assertExists()
+            assertEquals("en", platform.storage["bb.language"])
+        }
+
+    @Test
+    fun `navigates with the sidebar and with the address`() =
+        runComposeUiTest {
+            val platform = FakePlatform("bb.token" to "t")
+            platform.location = "/accounts"
+            setContent { App(platform) }
+            onNodeWithTag("nav-accounts").assertIsSelected()
+            onNodeWithTag("nav-budgets").performClick()
+            onNodeWithTag("nav-budgets").assertIsSelected()
+            assertEquals("/budgets", platform.location)
+            runOnIdle { platform.goTo("/categories?type=income") }
+            onNodeWithTag("nav-categories").assertIsSelected()
+        }
+
+    @Test
+    fun `signing out forgets the token`() =
+        runComposeUiTest {
+            val platform = FakePlatform("bb.token" to "t")
+            setContent { App(platform) }
+            onNodeWithTag("logout").performScrollTo().performClick()
+            onNodeWithText("Inicia sesión").assertExists()
+            assertNull(platform.storage["bb.token"])
+        }
+}

@@ -1,0 +1,46 @@
+name: budget-buddy
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: budgetbuddy
+      POSTGRES_USER: budgetbuddy
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U budgetbuddy"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      target: backend
+    environment:
+      JWT_SECRET: ${JWT_SECRET:?copy .env.example to .env}
+      DATABASE_URL: jdbc:postgresql://db:5432/budgetbuddy
+      DATABASE_USER: budgetbuddy
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      target: frontend
+    ports:
+      - "127.0.0.1:8081:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db-data:

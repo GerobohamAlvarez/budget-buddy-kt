@@ -5,5 +5,5 @@ import androidx.compose.ui.window.ComposeViewport
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
-    ComposeViewport("app") { SpikeLogin() }
+    ComposeViewport("app") { App(BrowserPlatform) }
 }
