@@ -17,7 +17,6 @@ import org.jetbrains.compose.resources.Font
 
 import com.budgetbuddy.frontend.resources.Res
 import com.budgetbuddy.frontend.resources.inter
-import com.budgetbuddy.frontend.resources.space_grotesk
 
 enum class ThemeMode(
     val code: String,
@@ -32,73 +31,61 @@ enum class ThemeMode(
     }
 }
 
-/** Colours of the design. The sidebar and the gold of the logo are the same in both themes. */
+/** Colours of the design: neutral surfaces, so the only strong colours are those of the data. */
 data class Palette(
+    val dark: Boolean,
     val background: Color,
     val surface: Color,
-    val surfaceAlt: Color,
-    val border: Color,
-    val inputBorder: Color,
+    /** Fields, secondary buttons and what is selected. */
+    val control: Color,
+    /** Dividers and the empty part of a bar. */
+    val track: Color,
     val text: Color,
     val textMuted: Color,
-    val accent: Color,
-    val expense: Color,
+    /** The main button, and what goes on it. */
+    val primary: Color,
+    val onPrimary: Color,
+    val positive: Color,
+    val warning: Color,
     val danger: Color,
-    val dangerSurface: Color,
-    val warningText: Color,
-    val warningSurface: Color,
-    val warningBorder: Color,
-    val successSurface: Color,
-    val successBorder: Color,
-) {
-    val sidebar: Color get() = Color(0xFF0B1F3A)
-    val sidebarText: Color get() = Color(0xFFE5E7EB)
-    val brand: Color get() = Color(0xFF1F5AA6)
-    val gold: Color get() = Color(0xFFE0A030)
-}
+    val info: Color,
+)
 
-private val LightPalette =
+internal val LightPalette =
     Palette(
-        background = Color(0xFFF3F6F9),
-        surface = Color.White,
-        surfaceAlt = Color(0xFFF9FAFB),
-        border = Color(0xFFE5E7EB),
-        inputBorder = Color(0xFFD1D5DB),
-        text = Color(0xFF0B1F3A),
-        textMuted = Color(0xFF4B5563),
-        accent = Color(0xFF1F5AA6),
-        expense = Color(0xFFB54708),
-        danger = Color(0xFFB91C1C),
-        dangerSurface = Color(0xFFFEF2F2),
-        warningText = Color(0xFF7C2D12),
-        warningSurface = Color(0xFFFFF7ED),
-        warningBorder = Color(0xFFFDBA74),
-        successSurface = Color(0xFFF0FDF4),
-        successBorder = Color(0xFF86EFAC),
+        dark = false,
+        background = Color.White,
+        surface = Color(0xFFF5F5F6),
+        control = Color(0xFFE6E6EA),
+        track = Color(0xFFDEDEE3),
+        text = Color.Black,
+        textMuted = Color(0xFF55555C),
+        primary = Color.Black,
+        onPrimary = Color.White,
+        positive = Color(0xFF08682F),
+        warning = Color(0xFF8A4B00),
+        danger = Color(0xFFC4281B),
+        info = Color(0xFF2347A6),
     )
 
-private val DarkPalette =
+internal val DarkPalette =
     Palette(
-        background = Color(0xFF07111F),
-        surface = Color(0xFF101D30),
-        surfaceAlt = Color(0xFF16263D),
-        border = Color(0xFF24364F),
-        inputBorder = Color(0xFF3A4F6D),
-        text = Color(0xFFF1F5F9),
-        textMuted = Color(0xFFA9B7C9),
-        accent = Color(0xFF7FB2F0),
-        expense = Color(0xFFF5A15B),
-        danger = Color(0xFFFCA5A5),
-        dangerSurface = Color(0xFF3B1518),
-        warningText = Color(0xFFFED7AA),
-        warningSurface = Color(0xFF3A2413),
-        warningBorder = Color(0xFF9A5B23),
-        successSurface = Color(0xFF10301F),
-        successBorder = Color(0xFF2F7D4F),
+        dark = true,
+        background = Color.Black,
+        surface = Color(0xFF141416),
+        control = Color(0xFF232327),
+        track = Color(0xFF2B2B2F),
+        text = Color.White,
+        textMuted = Color(0xFFA6A6AC),
+        primary = Color.White,
+        onPrimary = Color.Black,
+        positive = Color(0xFF3DDC84),
+        warning = Color(0xFFFFB938),
+        danger = Color(0xFFFF6B5E),
+        info = Color(0xFF7FA6FF),
     )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
-val LocalHeadingFont = staticCompositionLocalOf<FontFamily> { FontFamily.Default }
 
 @Composable
 fun BudgetBuddyTheme(
@@ -109,20 +96,19 @@ fun BudgetBuddyTheme(
     val palette = if (dark) DarkPalette else LightPalette
     val base = if (dark) darkColorScheme() else lightColorScheme()
     val body = FontFamily(WEIGHTS.map { Font(Res.font.inter, it, variationSettings = variation(it)) })
-    val heading = FontFamily(WEIGHTS.map { Font(Res.font.space_grotesk, it, variationSettings = variation(it)) })
     val colors =
         base.copy(
-            primary = palette.brand,
-            onPrimary = Color.White,
+            primary = palette.primary,
+            onPrimary = palette.onPrimary,
             background = palette.background,
             onBackground = palette.text,
             surface = palette.surface,
             onSurface = palette.text,
             onSurfaceVariant = palette.textMuted,
-            outline = palette.inputBorder,
+            outline = palette.track,
             error = palette.danger,
         )
-    CompositionLocalProvider(LocalPalette provides palette, LocalHeadingFont provides heading) {
+    CompositionLocalProvider(LocalPalette provides palette) {
         MaterialTheme(colors, typography = typography(body), content = content)
     }
 }

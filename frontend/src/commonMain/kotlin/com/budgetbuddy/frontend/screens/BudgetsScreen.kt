@@ -6,9 +6,7 @@ import kotlinx.coroutines.coroutineScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -18,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,26 +25,33 @@ import androidx.compose.ui.unit.sp
 import com.budgetbuddy.api.BudgetDto
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.i18n.Formats
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.Texts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
-import com.budgetbuddy.frontend.ui.Badge
+import com.budgetbuddy.frontend.ui.CardGrid
+import com.budgetbuddy.frontend.ui.CategoryDisc
+import com.budgetbuddy.frontend.ui.CellText
 import com.budgetbuddy.frontend.ui.EmptyState
 import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.Heading
 import com.budgetbuddy.frontend.ui.LabeledField
-import com.budgetbuddy.frontend.ui.LinkButton
+import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.ProgressBar
+import com.budgetbuddy.frontend.ui.RowAction
+import com.budgetbuddy.frontend.ui.RowAmount
+import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
-import com.budgetbuddy.frontend.ui.Swatch
 import com.budgetbuddy.frontend.ui.Tone
+import com.budgetbuddy.frontend.ui.actsAs
+import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val CARDS_PER_ROW = 3
@@ -67,7 +74,7 @@ fun BudgetsScreen(state: AppState) {
         if (changed) version++
     }
     PageHeader(texts.budgets, texts.budgetsSubtitle(LocalFormats.current.month(state.today.take(7)))) {
-        PrimaryButton("+ ${texts.newBudget}", { creating = true }, Modifier.testTag("new-budget"))
+        PrimaryButton(texts.newBudget, { creating = true }, Modifier.testTag("new-budget"))
     }
     Loaded(
         state,
@@ -84,12 +91,7 @@ fun BudgetsScreen(state: AppState) {
             Panel { EmptyState(texts.noBudgetsYet, texts.noBudgetsNote) }
         } else {
             Totals(data.budgets)
-            data.budgets.chunked(CARDS_PER_ROW).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    row.forEach { BudgetCard(it, { edited = it }, Modifier.weight(1f)) }
-                    repeat(CARDS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
+            CardGrid(data.budgets, CARDS_PER_ROW) { budget, card -> BudgetCard(budget, { edited = budget }, card) }
         }
         Muted(texts.budgetsNote, size = 13.sp)
         if (creating) {
@@ -110,8 +112,8 @@ private fun Totals(budgets: List<BudgetDto>) {
             val totals = listOf(texts.budgeted to limit, texts.spent to spent, texts.available to limit - spent)
             totals.forEach { (name, value) ->
                 Column(Modifier.weight(1f)) {
-                    Muted(name, size = 13.sp)
-                    Heading(LocalFormats.current.money(value), Modifier.testTag("total-$name"), size = 24.sp)
+                    Muted(name)
+                    Heading(LocalFormats.current.money(value), Modifier.testTag("total-$name"), size = 26.sp)
                 }
             }
         }
@@ -126,32 +128,63 @@ private fun BudgetCard(
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
-    val palette = LocalPalette.current
     val name = budget.category.name
     Panel(modifier.testTag("budget-$name")) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Swatch(budget.category.color)
-            Text(name, Modifier.weight(1f), palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Badge(texts.level(budget), budget.tone(), Modifier.testTag("level-$name"))
-        }
-        BudgetProgress(budget)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val left = budget.limitMinor - budget.spentMinor
-            Text(
-                if (left < 0) texts.over(formats.money(-left)) else texts.left(formats.money(left)),
-                Modifier.weight(1f),
-                color = if (left < 0) palette.danger else palette.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
+        ListRow(name, "", icon = { CategoryDisc(budget.category) }) {
+            SecondaryButton(
+                texts.edit,
+                onEdit,
+                Modifier.testTag("edit-$name").semantics { contentDescription = "${texts.edit} $name" },
             )
-            LinkButton(texts.edit, onEdit, "edit-$name", description = "${texts.edit} $name")
+        }
+        Column {
+            Heading(formats.money(budget.spentMinor), size = 26.sp)
+            Muted("${texts.ofLimit(formats.money(budget.limitMinor))} · ${texts.percent(budget.percentage)}")
+        }
+        BudgetBar(budget)
+        CellText(
+            texts.leftOf(budget, formats),
+            Modifier.testTag("left-$name"),
+            color = budget.tone().color(),
+            weight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/** A budget in a list: what is spent, the bar and what is left. */
+@Composable
+fun BudgetRow(
+    budget: BudgetDto,
+    action: RowAction? = null,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    val tone = budget.tone()
+    Row(
+        Modifier.actsAs(action),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        CategoryDisc(budget.category)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row {
+                CellText(budget.category.name, Modifier.weight(1f), weight = FontWeight.SemiBold, size = 16.sp)
+                RowAmount(formats.money(budget.spentMinor))
+            }
+            BudgetBar(budget)
+            Row {
+                Muted(texts.ofLimit(formats.money(budget.limitMinor)), Modifier.weight(1f))
+                Muted(
+                    texts.leftOf(budget, formats),
+                    color = if (tone == Tone.GOOD) LocalPalette.current.textMuted else tone.color(),
+                )
+            }
         }
     }
 }
 
-/** What is spent of the limit, in figures and as a bar. */
 @Composable
-fun BudgetProgress(budget: BudgetDto) {
+private fun BudgetBar(budget: BudgetDto) {
     val formats = LocalFormats.current
     val figures =
         LocalTexts.current.spentOf(
@@ -159,20 +192,18 @@ fun BudgetProgress(budget: BudgetDto) {
             formats.money(budget.limitMinor),
             budget.percentage,
         )
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Muted(figures, size = 13.sp)
-        ProgressBar(budget.percentage, budget.tone(), "${budget.category.name}: $figures")
-    }
+    ProgressBar(budget.percentage, budget.tone(), "${budget.category.name}: $figures")
 }
 
-private fun Texts.level(budget: BudgetDto): String =
-    when (budget.level) {
-        "exceeded" -> levelExceeded
-        "warning" -> levelWarning
-        else -> levelOnTrack
-    }
+private fun Texts.leftOf(
+    budget: BudgetDto,
+    formats: Formats,
+): String {
+    val left = budget.limitMinor - budget.spentMinor
+    return if (left < 0) over(formats.money(-left)) else left(formats.money(left))
+}
 
-private fun BudgetDto.tone(): Tone =
+fun BudgetDto.tone(): Tone =
     when (level) {
         "exceeded" -> Tone.BAD
         "warning" -> Tone.WARNING

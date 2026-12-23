@@ -2,10 +2,7 @@ package com.budgetbuddy.frontend.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -17,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.ktor.client.request.delete
 
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.ErrorCodes
@@ -24,38 +22,33 @@ import com.budgetbuddy.api.NewCategoryRequest
 import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
+import com.budgetbuddy.frontend.theme.CATEGORY_COLORS
 import com.budgetbuddy.frontend.theme.LocalPalette
+import com.budgetbuddy.frontend.theme.categoryColor
+import com.budgetbuddy.frontend.ui.CategoryDisc
+import com.budgetbuddy.frontend.ui.Chevron
 import com.budgetbuddy.frontend.ui.ColorPicker
+import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.FormDialog
+import com.budgetbuddy.frontend.ui.Glyph
+import com.budgetbuddy.frontend.ui.IconPicker
 import com.budgetbuddy.frontend.ui.LabeledField
-import com.budgetbuddy.frontend.ui.LinkButton
+import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
+import com.budgetbuddy.frontend.ui.RowAction
 import com.budgetbuddy.frontend.ui.Segmented
 import com.budgetbuddy.frontend.ui.SelectField
-import com.budgetbuddy.frontend.ui.Swatch
+import com.budgetbuddy.frontend.ui.SideBySide
+import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 const val EXPENSE = "expense"
 const val INCOME = "income"
 const val TRANSFER = "transfer"
-
-private val COLORS =
-    listOf(
-        "#1F5AA6",
-        "#B54708",
-        "#2E9BC9",
-        "#7C3AED",
-        "#BE185D",
-        "#15803D",
-        "#E0A030",
-        "#0F766E",
-        "#B91C1C",
-        "#6B7280",
-    )
 
 @Composable
 fun CategoriesScreen(state: AppState) {
@@ -64,7 +57,6 @@ fun CategoriesScreen(state: AppState) {
     var creating by remember { mutableStateOf(false) }
     var edited by remember { mutableStateOf<CategoryDto?>(null) }
     var deleted by remember { mutableStateOf<Pair<CategoryDto, List<CategoryDto>>?>(null) }
-    var kind by remember { mutableStateOf("") }
 
     fun close(changed: Boolean) {
         creating = false
@@ -73,22 +65,14 @@ fun CategoriesScreen(state: AppState) {
         if (changed) version++
     }
     PageHeader(texts.categories, texts.categoriesSubtitle) {
-        PrimaryButton("+ ${texts.newCategory}", { creating = true }, Modifier.testTag("new-category"))
+        PrimaryButton(texts.newCategory, { creating = true }, Modifier.testTag("new-category"))
     }
-    Segmented(
-        listOf("" to texts.all, EXPENSE to texts.expenses, INCOME to texts.incomes),
-        kind,
-        { kind = it },
-        "filter-kind",
-    )
     Loaded(state, version, load = { state.api.categories() }) { categories ->
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            listOf(EXPENSE to texts.expenses, INCOME to texts.incomes)
-                .filter { kind.isEmpty() || kind == it.first }
-                .forEach { (value, title) ->
-                    CategoryPanel(title, categories.filter { it.kind == value }, { edited = it }, Modifier.weight(1f))
-                }
-        }
+        val (incomes, expenses) = categories.partition { it.kind == INCOME }
+        SideBySide(
+            1f to { CategoryPanel(texts.expenses, expenses, { category -> edited = category }, it) },
+            1f to { CategoryPanel(texts.incomes, incomes, { category -> edited = category }, it) },
+        )
         edited?.let {
             CategoryDialog(state, it, it.kind, ::close) {
                 deleted = it to categories
@@ -96,7 +80,7 @@ fun CategoriesScreen(state: AppState) {
             }
         }
     }
-    if (creating) CategoryDialog(state, null, kind.ifEmpty { EXPENSE }, ::close)
+    if (creating) CategoryDialog(state, null, EXPENSE, ::close)
     deleted?.let { DeleteCategoryDialog(state, it.first, it.second, ::close) }
 }
 
@@ -108,26 +92,15 @@ private fun CategoryPanel(
     modifier: Modifier,
 ) {
     val texts = LocalTexts.current
-    val palette = LocalPalette.current
-    Panel(modifier, title) {
+    Panel(modifier, title, spacing = 4.dp) {
         if (categories.isEmpty()) Muted(texts.noCategories)
         categories.forEach { category ->
-            HorizontalDivider(color = palette.border)
-            Row(
-                Modifier.padding(vertical = 2.dp).testTag("category-${category.name}"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Swatch(category.color)
-                Text(category.name, Modifier.weight(1f), palette.text, fontSize = 15.sp)
-                Muted(texts.transactionCount(category.transactionCount), size = 13.sp)
-                LinkButton(
-                    texts.edit,
-                    { onEdit(category) },
-                    "edit-${category.name}",
-                    description = "${texts.edit} ${category.name}",
-                )
-            }
+            ListRow(
+                category.name,
+                texts.transactionCount(category.transactionCount).replaceFirstChar { it.uppercase() },
+                action = RowAction("edit-${category.name}", "${texts.edit} ${category.name}") { onEdit(category) },
+                icon = { CategoryDisc(category) },
+            ) { Chevron() }
         }
     }
 }
@@ -144,20 +117,24 @@ private fun CategoryDialog(
     val texts = LocalTexts.current
     var kind by remember { mutableStateOf(initialKind) }
     var name by remember { mutableStateOf(category?.name.orEmpty()) }
-    var color by remember { mutableStateOf(category?.color ?: COLORS.first()) }
+    var color by remember { mutableStateOf(category?.color ?: CATEGORY_COLORS.first()) }
+    var icon by remember { mutableStateOf(category?.icon ?: "other") }
     var checked by remember { mutableStateOf(false) }
     val submission = rememberSubmission(state)
     val nameCodes = setOf(ErrorCodes.INVALID_NAME, ErrorCodes.CATEGORY_NAME_TAKEN)
+
+    val shownColor = categoryColor(color, LocalPalette.current)
 
     fun submit() {
         checked = true
         if (name.isBlank()) return
         submission.run {
             if (category == null) {
-                state.api.createCategory(NewCategoryRequest(name, kind, color))
+                state.api.createCategory(NewCategoryRequest(name, kind, color, icon))
             } else {
                 if (name != category.name) state.api.renameCategory(category.id, name)
                 if (color != category.color) state.api.changeCategoryColor(category.id, color)
+                if (icon != category.icon) state.api.changeCategoryIcon(category.id, icon)
             }
             onClose(true)
         }
@@ -173,17 +150,21 @@ private fun CategoryDialog(
         if (category == null) {
             Segmented(listOf(EXPENSE to texts.expense, INCOME to texts.income), kind, { kind = it }, "category-kind")
         }
-        LabeledField(
-            texts.name,
-            name,
-            { name = it },
-            "category-name",
-            error =
-                texts.required.takeIf { checked && name.isBlank() }
-                    ?: submission.code?.takeIf { it in nameCodes }?.let { texts.error(it) },
-            onSubmit = ::submit,
-        )
-        ColorPicker(texts.color, (COLORS + color).distinct(), color) { color = it }
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Disc(Glyph.ofCategories[icon] ?: Glyph.DOTS, shownColor, 56.dp)
+            LabeledField(
+                texts.name,
+                name,
+                { name = it },
+                "category-name",
+                error =
+                    texts.required.takeIf { checked && name.isBlank() }
+                        ?: submission.code?.takeIf { it in nameCodes }?.let { texts.error(it) },
+                onSubmit = ::submit,
+            )
+        }
+        ColorPicker(texts.color, (CATEGORY_COLORS + color).distinct(), color) { color = it }
+        IconPicker(texts.icon, texts.iconNames, icon, shownColor) { icon = it }
     }
 }
 
@@ -202,7 +183,7 @@ private fun DeleteCategoryDialog(
     }
     val submission = rememberSubmission(state)
     FormDialog(
-        "${texts.deleteCategory}: ${category.name}",
+        texts.deleteCategoryQuestion(category.name),
         submission,
         { onClose(false) },
         {
@@ -211,10 +192,10 @@ private fun DeleteCategoryDialog(
                 onClose(true)
             }
         },
-        texts.yesDelete,
+        if (replacement == null) texts.delete else texts.moveAndDelete,
         danger = true,
     ) {
-        Muted(texts.transactionCount(category.transactionCount))
+        if (category.transactionCount > 0) Muted(texts.deleteCategoryMoves(category.transactionCount))
         SelectField(
             texts.moveTo,
             listOf<Pair<String?, String>>(null to texts.notChosen) + others.map { it.id to it.name },

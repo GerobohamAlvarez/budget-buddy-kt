@@ -3,22 +3,25 @@ package com.budgetbuddy.frontend.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -30,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.ktor.client.request.get
 
 import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.Page
@@ -51,9 +55,9 @@ fun AppLayout(
                     .weight(1f)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 28.dp, vertical = 32.dp)
+                    .padding(start = 12.dp, end = 28.dp, top = 28.dp, bottom = 40.dp)
                     .widthIn(max = 1160.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
                 content = content,
             )
         }
@@ -65,50 +69,68 @@ private fun Sidebar(state: AppState) {
     val texts = LocalTexts.current
     Column(
         Modifier
-            .width(248.dp)
+            .width(232.dp)
             .fillMaxHeight()
-            .background(LocalPalette.current.sidebar)
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 24.dp)
+            .padding(horizontal = 16.dp, vertical = 28.dp)
             .semantics { contentDescription = texts.navigation },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp)) { Brand(34.dp, 21.sp) }
+        Box(Modifier.padding(start = 14.dp, bottom = 24.dp)) { Brand() }
         Page.entries.filter { it != Page.PROFILE }.forEach { NavItem(state, it) }
-        Spacer(Modifier.heightIn(min = 24.dp))
+        Spacer(Modifier.height(16.dp))
         NavItem(state, Page.PROFILE)
-        NavText(texts.logout, selected = false, tag = "logout", onClick = state::signOut)
+        NavText(texts.logout, Glyph.LOG_OUT, selected = false, tag = "logout", onClick = state::signOut)
     }
 }
+
+/** The icon of each page in the menu. */
+val Page.glyph: Glyph
+    get() =
+        when (this) {
+            Page.DASHBOARD -> Glyph.DASHBOARD
+            Page.TRANSACTIONS -> Glyph.TRANSACTIONS
+            Page.ACCOUNTS -> Glyph.BANK
+            Page.CATEGORIES -> Glyph.TAG
+            Page.RECURRING -> Glyph.REPEAT
+            Page.BUDGETS -> Glyph.PIE
+            Page.IMPORT -> Glyph.FILE
+            Page.PROFILE -> Glyph.USER
+        }
 
 @Composable
 private fun NavItem(
     state: AppState,
     page: Page,
 ) {
-    NavText(page.title(LocalTexts.current), state.page == page, "nav-${page.name.lowercase()}") { state.open(page) }
+    val title = page.title(LocalTexts.current)
+    NavText(title, page.glyph, state.page == page, "nav-${page.name.lowercase()}") { state.open(page) }
 }
 
 @Composable
 private fun NavText(
     text: String,
+    glyph: Glyph,
     selected: Boolean,
     tag: String,
     onClick: () -> Unit,
 ) {
     val palette = LocalPalette.current
-    Text(
-        text,
+    val color = if (selected) palette.text else palette.textMuted
+    Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(if (selected) palette.brand else Color.Transparent)
+            .clip(PillShape)
+            .background(if (selected) palette.control else Color.Transparent)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { this.selected = selected }
             .testTag(tag)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        color = if (selected) Color.White else palette.sidebarText,
-        fontSize = 15.sp,
-        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-    )
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        GlyphIcon(glyph, 20.dp, color)
+        Text(text, color = color, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
 }

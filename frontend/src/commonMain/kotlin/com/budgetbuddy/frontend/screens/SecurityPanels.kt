@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -22,6 +21,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,17 +42,22 @@ import com.budgetbuddy.frontend.ui.Badge
 import com.budgetbuddy.frontend.ui.CellText
 import com.budgetbuddy.frontend.ui.ConfirmDialog
 import com.budgetbuddy.frontend.ui.DataTable
+import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.ErrorBanner
+import com.budgetbuddy.frontend.ui.FieldShape
 import com.budgetbuddy.frontend.ui.FormDialog
+import com.budgetbuddy.frontend.ui.Glyph
 import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.LinkButton
+import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.Panel
-import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.TableColumn
+import com.budgetbuddy.frontend.ui.Tone
+import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 @Composable
@@ -97,7 +103,7 @@ fun PasswordPanel(
         }
         Muted(texts.passwordNote, size = 13.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            PrimaryButton(
+            SecondaryButton(
                 texts.changePassword,
                 ::save,
                 Modifier.testTag("change-password"),
@@ -122,11 +128,11 @@ fun AssistantsPanel(state: AppState) {
     var creating by remember { mutableStateOf(false) }
     var revoked by remember { mutableStateOf<AccessTokenDto?>(null) }
     val submission = rememberSubmission(state)
-    Panel(Modifier.fillMaxWidth(), texts.assistants) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Muted(texts.assistantsNote, Modifier.weight(1f))
-            SecondaryButton("+ ${texts.newToken}", { creating = true }, Modifier.testTag("new-token"))
-        }
+    Panel(
+        title = texts.assistants,
+        action = { SecondaryButton(texts.newToken, { creating = true }, Modifier.testTag("new-token")) },
+    ) {
+        Muted(texts.assistantsNote)
         Loaded(
             state,
             version,
@@ -140,24 +146,26 @@ fun AssistantsPanel(state: AppState) {
         ) { data ->
             if (data.tokens.isEmpty()) Muted(texts.noTokens)
             data.tokens.forEach { token ->
-                Row(
+                ListRow(
+                    token.name,
+                    texts.issuedDay(formats.day(token.issuedOn, state.today)),
                     Modifier.testTag("token-${token.name}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    icon = { Disc(Glyph.CHAT, LocalPalette.current.info) },
+                    badge = {
+                        Badge(texts.scope(token.scope), if (token.scope == "read") Tone.NEUTRAL else Tone.INFO)
+                    },
                 ) {
-                    CellText(token.name, Modifier.weight(1f), weight = FontWeight.SemiBold)
-                    Badge(texts.scope(token.scope))
-                    Muted("${texts.issuedOn}: ${formats.date(token.issuedOn)}", size = 13.sp)
-                    LinkButton(
+                    SecondaryButton(
                         texts.revoke,
                         { revoked = token },
-                        "revoke-${token.name}",
-                        description = "${texts.revoke} ${token.name}",
+                        Modifier
+                            .testTag("revoke-${token.name}")
+                            .semantics { contentDescription = "${texts.revoke} ${token.name}" },
                         danger = true,
                     )
                 }
             }
-            HorizontalDivider(color = LocalPalette.current.border)
+            HorizontalDivider(color = LocalPalette.current.track)
             CellText(texts.lastCalls, weight = FontWeight.SemiBold)
             if (data.calls.isEmpty()) Muted(texts.noCalls) else CallTable(data.calls)
         }
@@ -254,7 +262,7 @@ private fun NewTokenDialog(
                             text,
                             Modifier
                                 .fillMaxWidth()
-                                .background(palette.surfaceAlt, RoundedCornerShape(8.dp))
+                                .background(palette.control, FieldShape)
                                 .padding(12.dp)
                                 .testTag("issued-$tag"),
                             color = palette.text,

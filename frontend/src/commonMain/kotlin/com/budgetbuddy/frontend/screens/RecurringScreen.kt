@@ -6,20 +6,18 @@ import kotlinx.coroutines.coroutineScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import io.ktor.client.request.get
 
 import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.CategoryDto
@@ -27,23 +25,29 @@ import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionFilterDto
 import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.i18n.Formats
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.Texts
 import com.budgetbuddy.frontend.i18n.dayOfWeek
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
-import com.budgetbuddy.frontend.ui.CellText
-import com.budgetbuddy.frontend.ui.DataTable
+import com.budgetbuddy.frontend.ui.Badge
+import com.budgetbuddy.frontend.ui.CategoryDisc
+import com.budgetbuddy.frontend.ui.Chevron
 import com.budgetbuddy.frontend.ui.EmptyState
 import com.budgetbuddy.frontend.ui.ErrorBanner
-import com.budgetbuddy.frontend.ui.LinkButton
+import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
-import com.budgetbuddy.frontend.ui.TableColumn
+import com.budgetbuddy.frontend.ui.RowAction
+import com.budgetbuddy.frontend.ui.RowAmount
+import com.budgetbuddy.frontend.ui.SecondaryButton
+import com.budgetbuddy.frontend.ui.Submission
+import com.budgetbuddy.frontend.ui.Tone
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val MAX_PENDING = 100
@@ -71,18 +75,25 @@ fun RecurringScreen(state: AppState) {
         if (saved) version++
     }
     PageHeader(texts.recurring, texts.recurringSubtitle) {
-        PrimaryButton("+ ${texts.newRecurrence}", { creating = true }, Modifier.testTag("new-recurrence"))
+        PrimaryButton(texts.newRecurrence, { creating = true }, Modifier.testTag("new-recurrence"))
     }
     Loaded(state, version, load = { state.loadRecurring() }) { data ->
         if (data.pending.isNotEmpty()) PendingPanel(state, data.pending, { changed = it }) { version++ }
-        Panel(title = texts.scheduled.takeIf { data.recurrences.isNotEmpty() }) {
+        Panel(title = texts.scheduled.takeIf { data.recurrences.isNotEmpty() }, spacing = 4.dp) {
             if (data.recurrences.isEmpty()) {
                 EmptyState(texts.noRecurrences, texts.noRecurrencesNote)
             } else {
-                RecurrenceTable(data) { edited = it }
+                data.recurrences.forEach { item ->
+                    RecurrenceRow(item, data.categories, state.today) { edited = item }
+                }
             }
         }
-        if (data.paid.isNotEmpty()) Panel(title = texts.paidThisMonth) { TransactionTable(data.paid) }
+        if (data.paid.isNotEmpty()) {
+            val formats = LocalFormats.current
+            Panel(title = texts.paidThisMonth, spacing = 4.dp) {
+                data.paid.forEach { TransactionRow(it, "${formats.day(it.date, state.today)} · ${it.place()}") }
+            }
+        }
         if (creating) RecurrenceDialog(state, null, data.accounts, data.categories, ::close)
         edited?.let { RecurrenceDialog(state, it, data.accounts, data.categories, ::close) }
         changed?.let { TransactionDialog(state, it, data.accounts, data.categories, ::close) }
@@ -114,130 +125,122 @@ private fun PendingPanel(
     onChange: () -> Unit,
 ) {
     val texts = LocalTexts.current
-    val palette = LocalPalette.current
     val submission = rememberSubmission(state)
+    Panel(title = texts.toConfirm, spacing = 6.dp) {
+        Muted(texts.toConfirmNote)
+        submission.failure?.let { ErrorBanner(texts.error(it)) }
+        pending.forEach { item ->
+            val action = RowAction("change-${item.description}", "${texts.edit} ${item.description}") { onEdit(item) }
+            ListRow(
+                item.description,
+                item.place(),
+                action = action,
+                icon = { CategoryDisc(item.category) },
+                badge = { Badge(texts.due(item, state.today, LocalFormats.current), Tone.WARNING) },
+            ) {
+                RowAmount(LocalFormats.current.money(item.signedMinor, signed = true))
+                SettleButtons(state, item, submission, Modifier, onChange)
+            }
+        }
+    }
+}
+
+/** A pending transaction in a narrow space: the buttons go below. */
+@Composable
+fun PendingCard(
+    state: AppState,
+    item: TransactionDto,
+    submission: Submission,
+    onChange: () -> Unit,
+    action: RowAction? = null,
+) {
+    val formats = LocalFormats.current
+    Column(Modifier.testTag("pending-${item.description}"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        ListRow(
+            item.description,
+            LocalTexts.current.due(item, state.today, formats),
+            action = action,
+            icon = { CategoryDisc(item.category) },
+        ) { RowAmount(formats.money(item.signedMinor, signed = true)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SettleButtons(state, item, submission, Modifier.weight(1f), onChange)
+        }
+    }
+}
+
+@Composable
+private fun SettleButtons(
+    state: AppState,
+    item: TransactionDto,
+    submission: Submission,
+    modifier: Modifier,
+    onChange: () -> Unit,
+) {
+    val texts = LocalTexts.current
 
     fun settle(call: suspend () -> Unit) =
         submission.run {
             call()
             onChange()
         }
-    Panel(title = texts.toConfirm) {
-        Muted(texts.toConfirmNote)
-        submission.failure?.let { ErrorBanner(texts.error(it)) }
-        pending.forEach { item ->
-            HorizontalDivider(color = palette.border)
-            Row(
-                Modifier.testTag("pending-${item.description}"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    CellText(item.description, weight = FontWeight.SemiBold)
-                    Muted("${LocalFormats.current.date(item.date)} · ${item.accountName}", size = 13.sp)
-                }
-                Amount(item)
-                LinkButton(
-                    texts.skip,
-                    { settle { state.api.skipTransaction(item.id) } },
-                    "skip-${item.description}",
-                    description = "${texts.skip} ${item.description}",
-                )
-                LinkButton(
-                    texts.edit,
-                    { onEdit(item) },
-                    "change-${item.description}",
-                    description = "${texts.edit} ${item.description}",
-                )
-                PrimaryButton(
-                    texts.confirm,
-                    { settle { state.api.payTransaction(item.id) } },
-                    Modifier.testTag("pay-${item.description}"),
-                    enabled = !submission.running,
-                )
-            }
-        }
-    }
+    SecondaryButton(
+        texts.skip,
+        { settle { state.api.skipTransaction(item.id) } },
+        modifier
+            .testTag("skip-${item.description}")
+            .semantics { contentDescription = "${texts.skip} ${item.description}" },
+        enabled = !submission.running,
+    )
+    PrimaryButton(
+        texts.confirm,
+        { settle { state.api.payTransaction(item.id) } },
+        modifier
+            .testTag("pay-${item.description}")
+            .semantics { contentDescription = "${texts.confirm} ${item.description}" },
+        enabled = !submission.running,
+    )
 }
 
+private val TransactionDto.signedMinor: Long get() = if (kind == INCOME) amountMinor else -amountMinor
+
+private fun Texts.due(
+    item: TransactionDto,
+    today: String,
+    formats: Formats,
+): String = if (item.date == today) dueToday else dueOn(formats.day(item.date, today))
+
 @Composable
-private fun RecurrenceTable(
-    data: RecurringData,
-    onEdit: (RecurrenceDto) -> Unit,
+private fun RecurrenceRow(
+    item: RecurrenceDto,
+    categories: List<CategoryDto>,
+    today: String,
+    onEdit: () -> Unit,
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
-    val palette = LocalPalette.current
-    val columns =
-        listOf(
-            TableColumn(texts.description, 1.9f),
-            TableColumn(texts.frequency, 2f),
-            TableColumn(texts.account, 1.4f),
-            TableColumn(texts.category, 1.4f),
-            TableColumn(texts.amount, 1.4f, alignEnd = true),
-            TableColumn(texts.nextDate, 1.5f, alignEnd = true),
-            TableColumn("", 1.1f, alignEnd = true),
+    val category = categories.firstOrNull { it.id == item.categoryId }
+    val income = item.kind == INCOME
+    val next = item.nextDate?.let { texts.nextOn(formats.day(it, today)) } ?: texts.ended
+    ListRow(
+        item.description,
+        listOfNotNull(category?.name, texts.frequencyOf(item), next).joinToString(" · "),
+        action = RowAction("edit-${item.description}", "${texts.edit} ${item.description}", onEdit),
+        icon = { CategoryDisc(category) },
+    ) {
+        RowAmount(
+            formats.money(if (income) item.amountMinor else -item.amountMinor, signed = true),
+            if (income) LocalPalette.current.positive else LocalPalette.current.text,
         )
-    DataTable(columns, data.recurrences, { "recurrence-${it.description}" }) { item, column ->
-        when (column) {
-            0 -> {
-                CellText(item.description, weight = FontWeight.SemiBold)
-            }
-
-            1 -> {
-                CellText(texts.frequencyOf(item))
-            }
-
-            2 -> {
-                CellText(
-                    data.accounts
-                        .firstOrNull { it.id == item.accountId }
-                        ?.name
-                        .orEmpty(),
-                )
-            }
-
-            3 -> {
-                CellText(
-                    data.categories
-                        .firstOrNull { it.id == item.categoryId }
-                        ?.name
-                        .orEmpty(),
-                )
-            }
-
-            4 -> {
-                val income = item.kind == INCOME
-                CellText(
-                    formats.money(if (income) item.amountMinor else -item.amountMinor, signed = true),
-                    color = if (income) palette.accent else palette.expense,
-                    weight = FontWeight.SemiBold,
-                    lines = 1,
-                )
-            }
-
-            5 -> {
-                CellText(item.nextDate?.let(formats::date) ?: texts.ended, lines = 1)
-            }
-
-            else -> {
-                LinkButton(
-                    texts.edit,
-                    { onEdit(item) },
-                    "edit-${item.description}",
-                    description = "${texts.edit} ${item.description}",
-                )
-            }
-        }
+        Chevron()
     }
 }
 
-/** `Mensual · día 5`. */
+/** `Cada mes, el día 5`. */
 private fun Texts.frequencyOf(recurrence: RecurrenceDto): String {
     val (_, month, day) = recurrence.startsOn.split('-').map { it.toInt() }
     return when (recurrence.frequency) {
         "weekly" -> weeklyOn(dayNames[dayOfWeek(recurrence.startsOn)])
-        "yearly" -> yearlyOn(day, inSentence(monthNames[month - 1]))
+        "yearly" -> yearlyOn(day, monthNames[month - 1])
         else -> monthlyOn(day)
     }
 }

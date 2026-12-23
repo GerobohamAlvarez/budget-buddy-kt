@@ -15,6 +15,7 @@ import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.ApiJson
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.CreatedDto
+import com.budgetbuddy.api.DayTotalDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
@@ -41,8 +42,17 @@ class LedgerScreensTest {
             "POST /api/categories" to { json(CreatedDto("new")) },
             "PUT /api/categories/food/name" to { "" },
             "PUT /api/categories/food/color" to { "" },
+            "PUT /api/categories/food/icon" to { "" },
             "GET /api/transactions" to {
-                json(TransactionPageDto(transactions, transactions.size, 0, transactions.sumOf { it.amountMinor }))
+                json(
+                    TransactionPageDto(
+                        transactions,
+                        transactions.size,
+                        0,
+                        transactions.sumOf { it.amountMinor },
+                        listOf(DayTotalDto("2026-12-22", -6_420)),
+                    ),
+                )
             },
             "POST /api/transactions" to { json(CreatedDto("new")) },
             "PUT /api/transactions/t1" to { "" },
@@ -90,10 +100,11 @@ class LedgerScreensTest {
             click("category-kind-income")
             onNodeWithTag("category-name").performTextInput("Salario")
             click("color-#15803D")
+            click("icon-work")
             click("dialog-submit")
             waitForText("Ya tienes una categoría con ese nombre.")
             assertEquals(
-                NewCategoryRequest("Salario", "income", "#15803D"),
+                NewCategoryRequest("Salario", "income", "#15803D", "work"),
                 ApiJson.decodeFromString(server.sent("POST /api/categories").single().body),
             )
         }
@@ -105,9 +116,11 @@ class LedgerScreensTest {
             setContent { App(server.platform) }
             click("edit-Comida")
             click("color-#15803D")
+            click("icon-food")
             click("dialog-submit")
             waitUntil { server.sent("GET /api/categories").size == 2 }
             assertEquals(1, server.sent("PUT /api/categories/food/color").size)
+            assertEquals(1, server.sent("PUT /api/categories/food/icon").size)
             assertEquals(0, server.sent("PUT /api/categories/food/name").size)
         }
 
@@ -116,6 +129,9 @@ class LedgerScreensTest {
         runComposeUiTest {
             val server = server("/transactions")
             setContent { App(server.platform) }
+            waitForText("1 transacción · Ingresos 0,00 € · Gastos 64,20 €")
+            waitForText("22 de diciembre")
+            onNodeWithTag("day-2026-12-22").assertTextEquals("−64,20 €")
             click("new-transaction")
             onNodeWithTag("amount").performTextInput("abc")
             onNodeWithTag("date").performTextReplacement("31/02/2026")

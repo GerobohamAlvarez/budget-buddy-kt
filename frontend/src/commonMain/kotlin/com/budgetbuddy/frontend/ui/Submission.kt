@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import io.ktor.client.request.get
 
 import com.budgetbuddy.api.ApiException
 import com.budgetbuddy.frontend.AppState

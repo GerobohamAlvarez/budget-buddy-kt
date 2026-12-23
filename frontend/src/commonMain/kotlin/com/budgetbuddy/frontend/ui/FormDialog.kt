@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.ktor.client.request.delete
 
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
@@ -60,7 +61,7 @@ fun FormDialog(
                 .padding(24.dp)
                 .widthIn(max = 540.dp)
                 .fillMaxWidth()
-                .background(LocalPalette.current.surface, RoundedCornerShape(16.dp))
+                .background(LocalPalette.current.surface, RoundedCornerShape(24.dp))
                 .semantics { contentDescription = title }
                 .onPreviewKeyEvent {
                     val submits = it.key == Key.Enter && (it.isCtrlPressed || it.isMetaPressed)
@@ -70,7 +71,7 @@ fun FormDialog(
                 .padding(28.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Heading(title, size = 20.sp)
+            Heading(title, size = 24.sp)
             submission.failure?.takeIf { submission.code !in fieldCodes }?.let { ErrorBanner(texts.error(it)) }
             content()
             if (!danger) Muted(texts.dialogKeys, size = 13.sp)

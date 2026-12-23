@@ -4,10 +4,11 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,9 +20,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.ktor.client.request.request
 
 import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.ApiException
@@ -38,21 +41,27 @@ import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.Badge
+import com.budgetbuddy.frontend.ui.CategoryDisc
 import com.budgetbuddy.frontend.ui.CellText
 import com.budgetbuddy.frontend.ui.CheckRow
 import com.budgetbuddy.frontend.ui.DataTable
+import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.EmptyState
 import com.budgetbuddy.frontend.ui.ErrorBanner
+import com.budgetbuddy.frontend.ui.Glyph
 import com.budgetbuddy.frontend.ui.LinkButton
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
+import com.budgetbuddy.frontend.ui.RowAmount
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.SelectLook
 import com.budgetbuddy.frontend.ui.TableColumn
 import com.budgetbuddy.frontend.ui.Tone
+import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val ROWS_PER_PAGE = 50
@@ -123,6 +132,15 @@ private fun Statement(
         submission.run { read(state.rememberedColumns(account, picked)) }
     }
 
+    fun pick() =
+        submission.run {
+            state.pickFile()?.let { picked ->
+                file = picked
+                preview = null
+                read(state.rememberedColumns(accountId, picked))
+            }
+        }
+
     fun map(changed: StatementPreviewDto) {
         val picked = file ?: return
         submission.run {
@@ -164,7 +182,7 @@ private fun Statement(
     }
     submission.failure?.let { ErrorBanner(texts.error(it)) }
     Panel(Modifier.fillMaxWidth(), texts.stepFile) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
             SelectField(
                 texts.account,
                 options.accounts.map { it.id to it.name },
@@ -173,21 +191,25 @@ private fun Statement(
                 "import-account",
                 Modifier.width(280.dp),
             )
-            SecondaryButton(
-                if (file == null) texts.chooseFile else texts.otherFile,
-                {
-                    submission.run {
-                        state.pickFile()?.let { picked ->
-                            file = picked
-                            preview = null
-                            read(state.rememberedColumns(accountId, picked))
-                        }
-                    }
-                },
-                Modifier.testTag("choose-file").padding(bottom = 6.dp),
-                enabled = !submission.running,
-            )
-            Muted(file?.name ?: texts.fileNote, Modifier.weight(1f).padding(bottom = 16.dp).testTag("file-name"))
+            Row(
+                Modifier.weight(1f).padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Disc(Glyph.FILE, LocalPalette.current.info)
+                CellText(
+                    file?.name ?: texts.fileNote,
+                    Modifier.weight(1f).testTag("file-name"),
+                    weight = if (file == null) FontWeight.Normal else FontWeight.SemiBold,
+                    size = 15.sp,
+                )
+                SecondaryButton(
+                    if (file == null) texts.chooseFile else texts.otherFile,
+                    ::pick,
+                    Modifier.testTag("choose-file"),
+                    enabled = !submission.running,
+                )
+            }
         }
     }
     preview?.let { current ->
@@ -285,7 +307,6 @@ private fun ReviewPanel(
 ) {
     val texts = LocalTexts.current
     var createRules by remember { mutableStateOf(true) }
-    var checked by remember { mutableStateOf(false) }
     var page by remember { mutableIntStateOf(0) }
     val pages = (draft.rows.size - 1) / ROWS_PER_PAGE + 1
     val shown =
@@ -302,18 +323,22 @@ private fun ReviewPanel(
                 SecondaryButton(texts.next, { page++ }, Modifier.testTag("next-page"), enabled = page < pages - 1)
             }
         }
-        if (checked && draft.missing > 0) ErrorBanner(texts.categorizeFirst(draft.missing))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            CheckRow(texts.createRules, createRules, { createRules = it }, "create-rules")
-            Spacer(Modifier.weight(1f))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(Modifier.weight(1f)) {
+                CheckRow(texts.createRules, createRules, { createRules = it }, "create-rules")
+                if (draft.missing > 0) {
+                    Muted(
+                        texts.categorizeFirst(draft.missing),
+                        Modifier.testTag("missing"),
+                        color = LocalPalette.current.warning,
+                    )
+                }
+            }
             PrimaryButton(
                 texts.importRows(draft.selected),
-                {
-                    checked = true
-                    if (draft.missing == 0) onImport(createRules)
-                },
+                { onImport(createRules) },
                 Modifier.testTag("import"),
-                enabled = !running && draft.selected > 0,
+                enabled = !running && draft.selected > 0 && draft.missing == 0,
             )
         }
     }
@@ -331,74 +356,82 @@ private fun ReviewTable(
     val palette = LocalPalette.current
     val columns =
         listOf(
-            TableColumn("", 0.6f),
-            TableColumn(texts.date, 1.35f),
-            TableColumn(texts.description, 2.4f),
-            TableColumn(texts.amount, 1.45f, alignEnd = true),
-            TableColumn(texts.category, 1.9f),
-            TableColumn(texts.origin, 1.8f),
+            TableColumn("", 0.5f),
+            TableColumn(texts.date, 1.2f),
+            TableColumn(texts.description, 2.3f),
+            TableColumn(texts.category, 2.2f),
+            TableColumn(texts.status, 1.5f),
+            TableColumn(texts.amount, 1.5f, alignEnd = true),
         )
     DataTable(columns, shown, { "row-$it" }) { index, column ->
         val item = draft.rows[index]
-        val amount = item.row.amountMinor
+        val color = if (item.included) palette.text else palette.textMuted
         when (column) {
-            0 -> {
-                CheckRow(
-                    "",
-                    item.included,
-                    { onChange(draft.include(index, it)) },
-                    "include-$index",
-                    enabled = item.readable,
-                )
-            }
-
-            1 -> {
-                CellText(item.row.date?.let(formats::date) ?: "—", lines = 1)
-            }
-
-            2 -> {
-                CellText(item.row.description)
-            }
-
-            3 -> {
-                CellText(
-                    amount?.let { formats.money(it, signed = true) } ?: "—",
-                    color = if ((amount ?: 0) < 0) palette.expense else palette.accent,
-                    weight = FontWeight.SemiBold,
-                    lines = 1,
-                )
-            }
-
-            4 -> {
-                if (item.readable) {
-                    SelectField(
-                        "${texts.category} ${item.row.description}",
-                        listOf<Pair<String?, String>>(null to texts.noCategory) +
-                            categories.filter { it.kind == item.kind }.map { it.id to it.name },
-                        item.categoryId,
-                        { onChange(draft.categorize(index, it)) },
-                        "category-$index",
-                        compact = true,
-                    )
-                }
-            }
-
-            else -> {
-                Origin(item)
-            }
+            0 -> IncludeCheck(draft, index, onChange)
+            1 -> CellText(item.row.date?.let(formats::date) ?: "—", color = palette.textMuted, lines = 1)
+            2 -> CellText(item.row.description, color = color, weight = FontWeight.SemiBold)
+            3 -> CategoryChoice(draft, index, categories, onChange)
+            4 -> RowState(item)
+            else -> DraftAmount(item)
         }
     }
 }
 
 @Composable
-private fun Origin(item: DraftRow) {
+private fun IncludeCheck(
+    draft: ImportDraft,
+    index: Int,
+    onChange: (ImportDraft) -> Unit,
+) {
+    val item = draft.rows[index]
+    CheckRow("", item.included, { onChange(draft.include(index, it)) }, "include-$index", enabled = item.readable)
+}
+
+@Composable
+private fun CategoryChoice(
+    draft: ImportDraft,
+    index: Int,
+    categories: List<CategoryDto>,
+    onChange: (ImportDraft) -> Unit,
+) {
     val texts = LocalTexts.current
-    val rule = item.row.ruleText
+    val item = draft.rows[index]
+    if (!item.readable) return
+    SelectField(
+        "${texts.category} ${item.row.description}",
+        listOf<Pair<String?, String>>(null to texts.chooseCategory) +
+            categories.filter { it.kind == item.kind }.map { it.id to it.name },
+        item.categoryId,
+        { onChange(draft.categorize(index, it)) },
+        "category-$index",
+        look = SelectLook.CELL,
+        leading = { CategoryDisc(categories.firstOrNull { it.id == item.categoryId }, 32.dp) },
+    )
+}
+
+@Composable
+private fun DraftAmount(item: DraftRow) {
+    val palette = LocalPalette.current
+    val amount = item.row.amountMinor
+    RowAmount(
+        amount?.let { LocalFormats.current.money(it, signed = true) } ?: "—",
+        when {
+            !item.included -> palette.textMuted
+            (amount ?: 0) > 0 -> palette.positive
+            else -> palette.text
+        },
+    )
+}
+
+/** Where its category comes from, or why it is not imported. */
+@Composable
+private fun RowState(item: DraftRow) {
+    val texts = LocalTexts.current
     when {
         !item.readable -> Badge(texts.unreadableRow, Tone.BAD)
-        item.row.duplicated -> Badge(texts.duplicated, Tone.WARNING)
+        item.row.duplicated -> Badge(texts.duplicated)
+        item.categoryId == null -> Badge(texts.noCategory, Tone.WARNING)
         item.chosenByUser -> Badge(texts.byYou, Tone.GOOD)
-        rule != null && item.categoryId != null -> Badge(texts.byRule(rule), Tone.GOOD)
-        else -> Badge(texts.toReview)
+        else -> Badge(texts.ruled, Tone.GOOD)
     }
 }

@@ -10,12 +10,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.ktor.client.request.delete
 
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.ErrorCodes
@@ -25,13 +24,15 @@ import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
-import com.budgetbuddy.frontend.ui.CellText
+import com.budgetbuddy.frontend.ui.CategoryDisc
 import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.LinkButton
+import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 /** The rules that categorize what is imported: adds and deletes them. */
@@ -66,13 +67,13 @@ fun RulesDialog(
         Loaded(state, version, load = { state.api.rules() }) { rules ->
             if (rules.isEmpty()) Muted(texts.noRules)
             rules.forEach { rule ->
-                Row(
+                val category = categories.firstOrNull { it.id == rule.categoryId }
+                ListRow(
+                    rule.text,
+                    category?.name.orEmpty(),
                     Modifier.testTag("rule-${rule.text}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    icon = { CategoryDisc(category) },
                 ) {
-                    CellText(rule.text, Modifier.weight(1f), weight = FontWeight.SemiBold)
-                    CellText(categories.firstOrNull { it.id == rule.categoryId }?.name.orEmpty(), Modifier.weight(1f))
                     LinkButton(
                         texts.delete,
                         { remove(rule) },
@@ -83,7 +84,7 @@ fun RulesDialog(
                 }
             }
         }
-        HorizontalDivider(color = LocalPalette.current.border)
+        HorizontalDivider(color = LocalPalette.current.track)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LabeledField(
                 texts.ruleText,

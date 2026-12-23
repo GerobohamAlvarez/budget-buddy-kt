@@ -6,19 +6,16 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,9 +26,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.ktor.http.parseQueryString
@@ -50,28 +52,46 @@ import com.budgetbuddy.frontend.Page
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.Texts
+import com.budgetbuddy.frontend.i18n.error
+import com.budgetbuddy.frontend.i18n.lastDayOf
 import com.budgetbuddy.frontend.i18n.plusMonths
 import com.budgetbuddy.frontend.theme.LocalPalette
+import com.budgetbuddy.frontend.theme.categoryColor
+import com.budgetbuddy.frontend.ui.AreaChart
 import com.budgetbuddy.frontend.ui.BarChart
 import com.budgetbuddy.frontend.ui.BarGroup
+import com.budgetbuddy.frontend.ui.CategoryDisc
 import com.budgetbuddy.frontend.ui.CellText
+import com.budgetbuddy.frontend.ui.Chevron
+import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.Donut
 import com.budgetbuddy.frontend.ui.DonutSlice
-import com.budgetbuddy.frontend.ui.EmptyState
+import com.budgetbuddy.frontend.ui.ErrorBanner
+import com.budgetbuddy.frontend.ui.FieldShape
+import com.budgetbuddy.frontend.ui.Glyph
 import com.budgetbuddy.frontend.ui.Heading
-import com.budgetbuddy.frontend.ui.LineChart
-import com.budgetbuddy.frontend.ui.LineSeries
 import com.budgetbuddy.frontend.ui.LinkButton
+import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.MonthSwitch
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
+import com.budgetbuddy.frontend.ui.Pills
 import com.budgetbuddy.frontend.ui.PrimaryButton
-import com.budgetbuddy.frontend.ui.colorOf
+import com.budgetbuddy.frontend.ui.RowAmount
+import com.budgetbuddy.frontend.ui.SecondaryButton
+import com.budgetbuddy.frontend.ui.SideBySide
+import com.budgetbuddy.frontend.ui.Tone
+import com.budgetbuddy.frontend.ui.color
+import com.budgetbuddy.frontend.ui.glyph
+import com.budgetbuddy.frontend.ui.rememberSubmission
 
-private const val LATEST = 5
+private const val LATEST = 4
+private const val MOST_PENDING = 2
 private const val MAX_SLICES = 6
+private const val HALF_YEAR = 7
+private const val BAR_MONTHS = 6
 
 private class DashboardData(
     val summary: MonthlySummaryDto,
@@ -79,6 +99,7 @@ private class DashboardData(
     val evolution: List<EvolutionMonthDto>,
     val forecast: ForecastDto?,
     val latest: List<TransactionDto>,
+    val pending: List<TransactionDto>,
     val accounts: List<AccountDto>,
     val categories: List<CategoryDto>,
 )
@@ -89,28 +110,22 @@ fun DashboardScreen(state: AppState) {
     val month = parseQueryString(state.location.substringAfter('?', ""))["month"] ?: state.today.take(7)
     var version by remember { mutableIntStateOf(0) }
     var creating by remember { mutableStateOf(false) }
-    PageHeader(texts.dashboard, texts.dashboardSubtitle) {
-        MonthSwitch(month) { state.goTo("${Page.DASHBOARD.path}?month=$it") }
-        PrimaryButton("+ ${texts.newTransaction}", { creating = true }, Modifier.testTag("new-transaction"))
-    }
-    Loaded(state, month, version, load = { state.loadDashboard(month) }) { data ->
-        if (data.accounts.isEmpty()) {
-            Panel {
-                EmptyState(texts.welcome, texts.welcomeNote) {
-                    PrimaryButton(texts.newAccount, { state.open(Page.ACCOUNTS) }, Modifier.testTag("go-accounts"))
-                }
-            }
-        } else {
-            BudgetWarning(data.budgets)
-            SummaryCards(data.summary)
-            ForecastPanel(state, data.forecast)
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SpendingPanel(data.summary.spending, Modifier.weight(1f))
-                BudgetsPanel(state, data.budgets, Modifier.weight(1f))
-            }
-            EvolutionPanel(data.evolution)
-            LatestPanel(state, month, data.latest)
+    var starting by remember { mutableStateOf(false) }
+    if (starting) {
+        PageHeader(texts.hello(state.profile?.name.orEmpty()), texts.helloNote)
+    } else {
+        PageHeader(texts.dashboard, texts.dashboardSubtitle) {
+            MonthSwitch(month) { state.goTo("${Page.DASHBOARD.path}?month=$it") }
+            PrimaryButton(texts.newTransaction, { creating = true }, Modifier.testTag("new-transaction"))
         }
+    }
+    Loaded(
+        state,
+        month,
+        version,
+        load = { state.loadDashboard(month).also { starting = it.accounts.isEmpty() } },
+    ) { data ->
+        if (data.accounts.isEmpty()) FirstSteps(state) else Overview(state, month, data) { version++ }
         if (creating) {
             TransactionDialog(state, null, data.accounts, data.categories) { changed ->
                 creating = false
@@ -127,6 +142,7 @@ private suspend fun AppState.loadDashboard(month: String): DashboardData =
         val evolution = async { api.evolution(month) }
         val forecast = async { api.forecast() }
         val latest = async { api.transactions(TransactionFilterDto(month), LATEST) }
+        val pending = async { api.transactions(TransactionFilterDto(status = "pending"), MOST_PENDING) }
         val accounts = async { api.accounts() }
         val categories = async { api.categories() }
         DashboardData(
@@ -135,36 +151,236 @@ private suspend fun AppState.loadDashboard(month: String): DashboardData =
             evolution.await(),
             forecast.await(),
             latest.await().items,
+            pending.await().items,
             accounts.await(),
             categories.await(),
         )
     }
 
 @Composable
-private fun BudgetWarning(budgets: List<BudgetDto>) {
-    val texts = LocalTexts.current
-    val palette = LocalPalette.current
-
-    fun names(level: String) = budgets.filter { it.level == level }.joinToString { it.category.name }
-    val messages =
-        listOfNotNull(
-            names("exceeded").ifEmpty { null }?.let(texts::budgetsExceeded),
-            names("warning").ifEmpty { null }?.let(texts::budgetsNear),
-        )
-    if (messages.isEmpty()) return
-    val shape = RoundedCornerShape(10.dp)
-    Text(
-        messages.joinToString(" "),
-        Modifier
-            .fillMaxWidth()
-            .background(palette.warningSurface, shape)
-            .border(1.dp, palette.warningBorder, shape)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .testTag("budget-warning"),
-        color = palette.warningText,
-        fontSize = 14.sp,
-        fontWeight = FontWeight.Medium,
+private fun Overview(
+    state: AppState,
+    month: String,
+    data: DashboardData,
+    onChange: () -> Unit,
+) {
+    SideBySide(
+        2.5f to { MoneyPanel(state, month, data, it) },
+        1f to { modifier ->
+            Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                PendingSummary(state, data.pending, onChange)
+                Alerts(state, data.budgets)
+                ForecastPanel(data.forecast, Modifier.weight(1f))
+            }
+        },
+        sameHeight = true,
     )
+    SummaryCards(data.summary)
+    SideBySide(
+        1f to { SpendingPanel(data.summary.spending, it) },
+        1f to { BudgetsPanel(state, data.budgets, it) },
+        sameHeight = true,
+    )
+    SideBySide(
+        1f to { BarsPanel(data.evolution, it) },
+        1f to { LatestPanel(state, month, data.latest, it) },
+        sameHeight = true,
+    )
+}
+
+/** What to do in an app that has nothing yet. */
+@Composable
+private fun FirstSteps(state: AppState) {
+    val texts = LocalTexts.current
+    Panel {
+        Step(1, texts.stepAccount, texts.stepAccountNote) {
+            PrimaryButton(texts.createAccount, { state.open(Page.ACCOUNTS) }, Modifier.testTag("go-accounts"))
+        }
+        Step(2, texts.stepImport, texts.stepImportNote) {
+            SecondaryButton(texts.import, { state.open(Page.IMPORT) }, Modifier.testTag("go-import"))
+        }
+        Step(3, texts.stepBudget, texts.stepBudgetNote) {
+            SecondaryButton(texts.createBudget, { state.open(Page.BUDGETS) }, Modifier.testTag("go-budgets"))
+        }
+    }
+    Panel(title = texts.yourMoney) {
+        HorizontalDivider(Modifier.padding(top = 90.dp), color = LocalPalette.current.track)
+        Muted(texts.chartNote)
+    }
+}
+
+@Composable
+private fun Step(
+    number: Int,
+    title: String,
+    note: String,
+    button: @Composable () -> Unit,
+) {
+    ListRow(title, note, icon = { NumberDisc(number) }) { button() }
+}
+
+@Composable
+private fun NumberDisc(number: Int) {
+    Box(
+        Modifier.size(44.dp).background(LocalPalette.current.control, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) { CellText(number.toString(), weight = FontWeight.Bold, size = 16.sp) }
+}
+
+private enum class Range { HALF_YEAR, YEAR, FORECAST }
+
+/** The net worth at the end of the month in sight, and how it got there. */
+@Composable
+private fun MoneyPanel(
+    state: AppState,
+    month: String,
+    data: DashboardData,
+    modifier: Modifier,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    val palette = LocalPalette.current
+    val current = state.today.take(7)
+    var range by remember { mutableStateOf(Range.HALF_YEAR) }
+    var pointed by remember(range, month) { mutableStateOf<Int?>(null) }
+    val forecast = data.forecast
+    val shown =
+        if (range == Range.FORECAST && forecast != null) {
+            forecast.history.filter { it.month < current }.map { it.month to it.balanceMinor } +
+                (current to forecast.todayMinor)
+        } else {
+            // Before the first account there is nothing to draw.
+            val used = data.evolution.dropWhile { it.netWorthMinor == 0L && it != data.evolution.last() }
+            used.takeLast(if (range == Range.YEAR) used.size else HALF_YEAR).map { it.month to it.netWorthMinor }
+        }
+
+    fun dayOf(shownMonth: String): String =
+        if (shownMonth == current) texts.today else formats.day(lastDayOf(shownMonth), state.today)
+    val (atMonth, atMinor) = shown.getOrNull(pointed ?: shown.lastIndex) ?: shown.last()
+    val saved = data.summary.current.run { incomeMinor - expenseMinor }
+    Panel(modifier, texts.yourMoney, spacing = 8.dp) {
+        Column {
+            Muted(dayOf(atMonth), size = 16.sp)
+            Heading(formats.money(atMinor), Modifier.testTag("net-worth"), size = 46.sp)
+            Text(
+                texts.inTheMonth(formats.money(saved, signed = true)),
+                Modifier.testTag("month-change"),
+                color = if (saved < 0) palette.danger else palette.positive,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        val ahead =
+            forecast?.takeIf { range == Range.FORECAST }?.let {
+                it.targetMinor to
+                    monthsBetween(
+                        current,
+                        it.targetMonth,
+                    )
+            }
+        AreaChart(
+            shown.map { it.second },
+            palette.positive,
+            "${texts.yourMoney}: " + shown.joinToString { "${dayOf(it.first)} ${formats.money(it.second)}" },
+            Modifier.weight(1f).padding(top = 8.dp),
+            ahead,
+        ) { pointed = it }
+        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Muted(dayOf(shown.first().first))
+            Muted(ahead?.let { formats.month(forecast.targetMonth) } ?: dayOf(shown.last().first))
+        }
+        Pills(
+            listOfNotNull(
+                Range.HALF_YEAR to texts.sixMonths,
+                Range.YEAR to texts.oneYear,
+                (Range.FORECAST to texts.outlook).takeIf { forecast != null },
+            ),
+            range,
+            { range = it },
+            "range",
+        )
+    }
+}
+
+private fun monthsBetween(
+    from: String,
+    to: String,
+): Int = generateSequence(from) { plusMonths(it, 1) }.takeWhile { it < to }.count()
+
+/** The first transactions that wait for the user, to settle them here. */
+@Composable
+private fun PendingSummary(
+    state: AppState,
+    pending: List<TransactionDto>,
+    onChange: () -> Unit,
+) {
+    val texts = LocalTexts.current
+    if (pending.isEmpty()) return
+    val submission = rememberSubmission(state)
+    Panel(title = texts.waiting) {
+        submission.failure?.let { ErrorBanner(texts.error(it)) }
+        pending.forEach { PendingCard(state, it, submission, onChange) }
+    }
+}
+
+/** The budgets that are near their limit or over it. */
+@Composable
+private fun Alerts(
+    state: AppState,
+    budgets: List<BudgetDto>,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    val alerts = budgets.filter { it.tone() != Tone.GOOD }.sortedByDescending { it.percentage }.take(LATEST)
+    if (alerts.isEmpty()) return
+    Panel(title = texts.alerts, spacing = 4.dp) {
+        alerts.forEach { budget ->
+            val name = budget.category.name
+            val over = budget.spentMinor - budget.limitMinor
+            val what = if (over > 0) texts.exceededBy(formats.money(over)) else texts.reached(budget.percentage)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(FieldShape)
+                    .clickable(role = Role.Button) { state.open(Page.BUDGETS) }
+                    .testTag("alert-$name")
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Box(Modifier.size(10.dp).background(budget.tone().color(), CircleShape))
+                Text(
+                    buildAnnotatedString {
+                        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(name) }
+                        append(" $what")
+                    },
+                    Modifier.weight(1f),
+                    color = LocalPalette.current.text,
+                    fontSize = 15.sp,
+                )
+                Chevron()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ForecastPanel(
+    forecast: ForecastDto?,
+    modifier: Modifier,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    Panel(modifier, forecast?.let { texts.endOfYear(it.targetMonth.take(4)) } ?: texts.outlook, spacing = 8.dp) {
+        if (forecast == null) {
+            Muted(texts.noForecast, Modifier.testTag("no-forecast"))
+        } else {
+            val target = texts.about(formats.roughMoney(forecast.targetMinor))
+            Heading(target, Modifier.testTag("forecast"), size = 25.sp)
+            val monthly = formats.roughMoney(forecast.monthlySavingMinor.absoluteValue)
+            Muted(if (forecast.monthlySavingMinor < 0) texts.spendingPace(monthly) else texts.savingPace(monthly))
+        }
+    }
 }
 
 @Composable
@@ -174,41 +390,22 @@ private fun SummaryCards(summary: MonthlySummaryDto) {
     val current = summary.current
     val previous = summary.previous
     val balance = current.incomeMinor - current.expenseMinor
-    val pending = summary.pending
     val rate =
         when {
             current.incomeMinor == 0L && current.expenseMinor == 0L -> texts.noMovement
             balance < 0 -> texts.overspent
             else -> texts.savingsRate((balance * 100 / current.incomeMinor).toInt())
         }
-    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        val card = Modifier.weight(1f).fillMaxHeight()
-        SummaryCard(
-            texts.incomes,
-            current.incomeMinor,
-            texts.change(current.incomeMinor, previous.incomeMinor, previous.month),
-            "income",
-            palette.accent,
-            card,
-        )
-        SummaryCard(
-            texts.expenses,
-            current.expenseMinor,
-            texts.change(current.expenseMinor, previous.expenseMinor, previous.month),
-            "expense",
-            palette.expense,
-            card,
-        )
-        SummaryCard(texts.balance, balance, rate, "balance", palette.text, card)
-        SummaryCard(
-            texts.pendingOfMonth,
-            pending.incomeMinor - pending.expenseMinor,
-            if (pending.count == 0) texts.nothingPending else texts.pendingCount(pending.count),
-            "pending",
-            palette.textMuted,
-            card,
-        )
-    }
+    val income = texts.change(current.incomeMinor, previous.incomeMinor, previous.month)
+    val expense = texts.change(current.expenseMinor, previous.expenseMinor, previous.month)
+    SideBySide(
+        1f to {
+            SummaryCard(texts.incomes, current.incomeMinor, income, "income", Glyph.DOWN, it, palette.positive)
+        },
+        1f to { SummaryCard(texts.expenses, current.expenseMinor, expense, "expense", Glyph.UP, it) },
+        1f to { SummaryCard(texts.balance, balance, rate, "balance", Glyph.TREND, it) },
+        sameHeight = true,
+    )
 }
 
 /** `+4 % frente a noviembre`. */
@@ -220,16 +417,8 @@ private fun Texts.change(
     val month = inSentence(monthNames[previousMonth.takeLast(2).toInt() - 1])
     if (previous == 0L) return nothingBefore(month)
     val change = ((current - previous) * 100.0 / previous).roundToInt()
-    val sign =
-        when {
-            change > 0 -> "+"
-            change < 0 -> "−"
-            else -> ""
-        }
-    return comparedTo(
-        sign + percent(change.absoluteValue),
-        month,
-    )
+    if (change == 0) return sameAs(month)
+    return comparedTo((if (change > 0) "+" else "−") + percent(change.absoluteValue), month)
 }
 
 @Composable
@@ -238,88 +427,43 @@ private fun SummaryCard(
     amountMinor: Long,
     note: String,
     tag: String,
-    color: Color,
+    glyph: Glyph,
     modifier: Modifier,
+    color: Color? = null,
 ) {
     Panel(modifier) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Muted(title, size = 14.sp)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Disc(glyph, color, 40.dp)
+            CellText(title, color = LocalPalette.current.textMuted, weight = FontWeight.SemiBold, size = 16.sp)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Heading(
                 LocalFormats.current.money(amountMinor),
                 Modifier.testTag("summary-$tag"),
-                size = 24.sp,
-                color = color,
+                size = 26.sp,
+                color = color ?: LocalPalette.current.text,
             )
-            Muted(note, size = 13.sp)
+            Muted(note)
         }
     }
 }
 
+/** A part of the spending of the month: a category, or the smallest ones together. */
+private class Slice(
+    val name: String,
+    val amountMinor: Long,
+    val color: Color,
+    val category: CategoryDto?,
+)
+
 @Composable
-private fun ForecastPanel(
-    state: AppState,
-    forecast: ForecastDto?,
-) {
-    val texts = LocalTexts.current
-    val formats = LocalFormats.current
+private fun slicesOf(spending: List<CategorySpendingDto>): List<Slice> {
     val palette = LocalPalette.current
-    Panel(Modifier.fillMaxWidth(), texts.forecast) {
-        if (forecast == null) {
-            Muted(texts.noForecast, Modifier.testTag("no-forecast"))
-            return@Panel
-        }
-        val target = texts.about(formats.roughMoney(forecast.targetMinor))
-        val on = texts.inYourAccounts(formats.date("${forecast.targetMonth}-31"))
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Heading(target, Modifier.testTag("forecast"), size = 28.sp)
-            Muted(on, Modifier.padding(bottom = 3.dp))
-        }
-        Muted(texts.forecastNote(forecast.history.size, formats.roughMoney(forecast.monthlySavingMinor)))
-        val current = state.today.take(7)
-        val past = forecast.history.filter { it.month < current }
-        val months =
-            past.map { it.month } +
-                generateSequence(current) { plusMonths(it, 1) }.takeWhile { it <= forecast.targetMonth }
-        val every = (months.size + 8) / 9
-        val labels =
-            months.mapIndexed { index, month ->
-                when {
-                    month == current -> texts.today
-                    (index - past.size) % every == 0 -> formats.shortMonth(month)
-                    else -> ""
-                }
-            }
-        val ahead = months.size - past.size - 1
-        val empty = List(past.size) { null }
-        LineChart(
-            labels,
-            listOf(
-                LineSeries(
-                    palette.accent,
-                    empty + forecast.todayMinor + List(ahead) { i -> forecast.targetMinor.takeIf { i == ahead - 1 } },
-                    dashed = true,
-                ),
-                LineSeries(palette.text, past.map { it.balanceMinor } + forecast.todayMinor),
-            ),
-            "${texts.forecast}: $target, $on",
-            formats::roughMoney,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Legend(palette.text, texts.actual)
-            Legend(palette.accent, texts.projected)
-        }
-    }
-}
-
-@Composable
-private fun Legend(
-    color: Color,
-    text: String,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(10.dp).background(color, RoundedCornerShape(3.dp)))
-        Muted(text, size = 13.sp)
-    }
+    val shown = if (spending.size > MAX_SLICES) spending.take(MAX_SLICES - 1) else spending
+    val rest = spending.drop(shown.size).sumOf { it.amountMinor }
+    return shown.map {
+        Slice(it.category.name, it.amountMinor, categoryColor(it.category.color, palette), it.category)
+    } + listOfNotNull(Slice(LocalTexts.current.others, rest, palette.track, null).takeIf { rest > 0 })
 }
 
 @Composable
@@ -329,44 +473,58 @@ private fun SpendingPanel(
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
-    val palette = LocalPalette.current
     Panel(modifier, texts.spendingByCategory) {
         if (spending.isEmpty()) {
             Muted(texts.noSpending, Modifier.testTag("no-spending"))
             return@Panel
         }
-        val shown = if (spending.size > MAX_SLICES) spending.take(MAX_SLICES - 1) else spending
-        val rest = spending.drop(shown.size).sumOf { it.amountMinor }
-        val slices =
-            shown.map { Triple(it.category.name, colorOf(it.category.color), it.amountMinor) } +
-                listOfNotNull(Triple(texts.others, palette.textMuted, rest).takeIf { rest > 0 })
+        val slices = slicesOf(spending)
         val total = spending.sumOf { it.amountMinor }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Donut(
-                slices.map { DonutSlice(it.second, it.third) },
-                "${texts.spendingByCategory}: " + slices.joinToString { "${it.first} ${formats.money(it.third)}" },
-                Modifier.size(150.dp),
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                slices.forEach { (name, color, amount) ->
-                    Row(
-                        Modifier.testTag("spending-$name"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Box(Modifier.size(12.dp).background(color, RoundedCornerShape(4.dp)))
-                        CellText(name, Modifier.weight(1f))
-                        CellText(formats.money(amount), weight = FontWeight.SemiBold)
-                        Muted(
-                            texts.percent((amount * 100.0 / total).roundToInt()),
-                            Modifier.widthIn(min = 38.dp),
-                            13.sp,
-                        )
-                    }
+        val ring: @Composable () -> Unit = {
+            Box(contentAlignment = Alignment.Center) {
+                Donut(
+                    slices.map { DonutSlice(it.color, it.amountMinor) },
+                    "${texts.spendingByCategory}: " +
+                        slices.joinToString { "${it.name} ${formats.money(it.amountMinor)}" },
+                    Modifier.size(164.dp),
+                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CellText(formats.roughMoney(total), weight = FontWeight.Bold, size = 18.sp, lines = 1)
+                    Muted(texts.spentInTotal)
                 }
             }
         }
+        val legend: @Composable (Modifier) -> Unit = {
+            Column(it) { slices.forEach { slice -> SliceRow(slice, total) } }
+        }
+        Row(
+            Modifier.weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            ring()
+            legend(Modifier.weight(1f))
+        }
     }
+}
+
+@Composable
+private fun SliceRow(
+    slice: Slice,
+    total: Long,
+) {
+    ListRow(
+        slice.name,
+        "",
+        Modifier.testTag("spending-${slice.name}"),
+        icon = { if (slice.category == null) Disc(Glyph.DOTS, size = 40.dp) else CategoryDisc(slice.category, 40.dp) },
+        below = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.size(10.dp).background(slice.color, CircleShape))
+                Muted(LocalTexts.current.percent((slice.amountMinor * 100.0 / total).roundToInt()))
+            }
+        },
+    ) { RowAmount(LocalFormats.current.money(slice.amountMinor)) }
 }
 
 @Composable
@@ -376,77 +534,60 @@ private fun BudgetsPanel(
     modifier: Modifier,
 ) {
     val texts = LocalTexts.current
-    Panel(modifier, texts.budgets) {
+    Panel(
+        modifier,
+        texts.budgets,
+        { LinkButton(texts.manageBudgets, { state.open(Page.BUDGETS) }, "go-budgets") },
+        spacing = 18.dp,
+    ) {
         if (budgets.isEmpty()) Muted(texts.noBudgetsYet)
-        budgets.sortedByDescending { it.percentage }.take(LATEST).forEach {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                CellText(it.category.name, weight = FontWeight.SemiBold)
-                BudgetProgress(it)
-            }
-        }
-        LinkButton(texts.manageBudgets, { state.open(Page.BUDGETS) }, "go-budgets")
+        budgets.sortedByDescending { it.percentage }.take(LATEST).forEach { BudgetRow(it) }
     }
 }
 
 @Composable
-private fun EvolutionPanel(evolution: List<EvolutionMonthDto>) {
+private fun BarsPanel(
+    evolution: List<EvolutionMonthDto>,
+    modifier: Modifier,
+) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
     val palette = LocalPalette.current
-    val last = evolution.last()
-    Panel(Modifier.fillMaxWidth(), texts.lastMonths) {
+    val shown = evolution.takeLast(BAR_MONTHS)
+    Panel(modifier, texts.incomeAndExpenses, {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Legend(palette.positive, texts.incomes)
+            Legend(palette.text, texts.expenses)
+        }
+    }) {
         BarChart(
-            evolution.map { BarGroup(formats.shortMonth(it.month), it.incomeMinor, it.expenseMinor) },
-            palette.accent,
-            palette.gold,
-            "${texts.lastMonths}: " +
-                evolution.joinToString {
+            shown.map { BarGroup(formats.monthName(it.month), it.incomeMinor, it.expenseMinor) },
+            palette.positive,
+            palette.text,
+            "${texts.incomeAndExpenses}: " +
+                shown.joinToString {
                     "${formats.month(it.month)} +${formats.money(it.incomeMinor)} −${formats.money(it.expenseMinor)}"
                 },
-            formats::roughMoney,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Legend(palette.accent, texts.incomes)
-            Legend(palette.gold, texts.expenses)
-        }
-        HorizontalDivider(color = palette.border)
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            Trend(
-                texts.savedInPeriod,
-                evolution.map { it.month to it.savedMinor },
-                last.savedMinor,
-                "saved",
-                Modifier.weight(1f),
-            )
-            Trend(
-                texts.netWorth,
-                evolution.map { it.month to it.netWorthMinor },
-                last.netWorthMinor,
-                "worth",
-                Modifier.weight(1f),
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Muted(texts.balanceOfYear)
+            CellText(
+                formats.money(evolution.last().savedMinor, signed = true),
+                Modifier.testTag("evolution-saved"),
+                weight = FontWeight.SemiBold,
             )
         }
     }
 }
 
 @Composable
-private fun Trend(
-    title: String,
-    values: List<Pair<String, Long>>,
-    lastMinor: Long,
-    tag: String,
-    modifier: Modifier,
+private fun Legend(
+    color: Color,
+    text: String,
 ) {
-    val formats = LocalFormats.current
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Muted(title, size = 13.sp)
-        Heading(formats.money(lastMinor), Modifier.testTag("evolution-$tag"), size = 20.sp)
-        LineChart(
-            values.mapIndexed { index, (month, _) -> if (index % 3 == 2) formats.shortMonth(month) else "" },
-            listOf(LineSeries(LocalPalette.current.accent, values.map { it.second })),
-            "$title: ${formats.money(lastMinor)}",
-            formats::roughMoney,
-        )
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(10.dp).background(color, CircleShape))
+        Muted(text)
     }
 }
 
@@ -455,10 +596,17 @@ private fun LatestPanel(
     state: AppState,
     month: String,
     latest: List<TransactionDto>,
+    modifier: Modifier,
 ) {
     val texts = LocalTexts.current
-    Panel(Modifier.fillMaxWidth(), texts.latestTransactions) {
-        if (latest.isEmpty()) Muted(texts.noMovement) else TransactionTable(latest)
-        LinkButton(texts.seeAll, { state.goTo(TransactionQuery(month).toPath()) }, "see-all")
+    val formats = LocalFormats.current
+    Panel(
+        modifier,
+        texts.latestTransactions,
+        { LinkButton(texts.seeAll, { state.goTo(TransactionQuery(month).toPath()) }, "see-all") },
+        spacing = 4.dp,
+    ) {
+        if (latest.isEmpty()) Muted(texts.noMovement)
+        latest.forEach { TransactionRow(it, "${formats.day(it.date, state.today)} · ${it.place(short = true)}") }
     }
 }

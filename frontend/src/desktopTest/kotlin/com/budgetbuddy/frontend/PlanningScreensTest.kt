@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
@@ -145,13 +146,20 @@ class PlanningScreensTest {
             setContent { App(server.platform) }
             text("summary-income", "2.000,00 €")
             text("summary-balance", "660,00 €")
-            text("summary-pending", "−700,00 €")
+            text("net-worth", "1.234,50 €")
+            text("month-change", "+660,00 € en el mes")
             text("forecast", "unos 2.400 €")
-            text("evolution-saved", "6,00 €")
-            text("budget-warning", "Has superado el presupuesto de Casa. Has gastado más del 80 % en Comida.")
+            text("evolution-saved", "+6,00 €")
+            waitForText("Casa se ha pasado en 100,00 €")
+            waitForText("Comida va por el 87 %")
+            waitForText("Si sigues ahorrando unos 100 € al mes. Es una estimación.")
             waitForText("+25 % frente a noviembre")
             waitForText("Sin datos de noviembre")
             waitForText("Ahorras el 33 % de lo que ingresas")
+            onNodeWithTag("range-FORECAST").performScrollTo()
+            click("range-FORECAST")
+            waitForText("Diciembre 2027")
+            onNodeWithTag("previous-month").performScrollTo()
             click("previous-month")
             waitUntil { "month=2026-11" in server.sent("GET /api/reports/summary").last().query }
             text("month", "Noviembre 2026")
@@ -206,7 +214,7 @@ class PlanningScreensTest {
                     "DELETE /api/recurrences/g" to { "" },
                 )
             setContent { App(server.platform) }
-            waitForText("Semanal · lunes")
+            waitForText("Comida · Cada semana, el lunes · Próxima: 28 de diciembre")
             click("new-recurrence")
             click("dialog-submit")
             waitForTag("description-error")
@@ -235,8 +243,8 @@ class PlanningScreensTest {
             val server = server("/budgets", "PUT /api/budgets/travel" to { "" }, "DELETE /api/budgets/food" to { "" })
             server.answers["GET /api/categories"] = { json(listOf(food, home, travel)) }
             setContent { App(server.platform) }
-            text("level-Comida", "Más del 80 %")
-            text("level-Casa", "Superado")
+            text("left-Comida", "Quedan 63,13 €")
+            text("left-Casa", "Te pasas en 100,00 €")
             text("total-Disponible", "−36,87 €")
             click("new-budget")
             click("dialog-submit")
@@ -335,9 +343,8 @@ class PlanningScreensTest {
             setContent { App(server.platform) }
             click("choose-file")
             text("import-counts", "5 filas · 1 duplicadas · 2 sin categoría")
-            onNodeWithTag("import").performScrollTo()
-            click("import")
-            waitForTag("error")
+            onNodeWithTag("import").performScrollTo().assertIsNotEnabled()
+            waitForText("Elige las 2 categorías que faltan para poder importar.")
             onNodeWithTag("category-1").performScrollTo()
             choose("category-1", "home")
             waitForText("5 filas · 1 duplicadas · 0 sin categoría")

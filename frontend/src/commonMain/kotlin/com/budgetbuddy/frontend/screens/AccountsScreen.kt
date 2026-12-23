@@ -1,22 +1,18 @@
 package com.budgetbuddy.frontend.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -29,21 +25,29 @@ import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.Texts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
+import com.budgetbuddy.frontend.theme.categoryColor
+import com.budgetbuddy.frontend.ui.CardGrid
+import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.EmptyState
 import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.FormDialog
+import com.budgetbuddy.frontend.ui.Glyph
 import com.budgetbuddy.frontend.ui.Heading
 import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.LinkButton
+import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
+import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.color
+import com.budgetbuddy.frontend.ui.glyph
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
-private const val CARDS_PER_ROW = 3
+private const val CARDS_PER_ROW = 2
 
 @Composable
 fun AccountsScreen(state: AppState) {
@@ -58,7 +62,7 @@ fun AccountsScreen(state: AppState) {
         if (changed) version++
     }
     PageHeader(texts.accounts, texts.accountsSubtitle) {
-        PrimaryButton("+ ${texts.newAccount}", { creating = true }, Modifier.testTag("new-account"))
+        PrimaryButton(texts.newAccount, { creating = true }, Modifier.testTag("new-account"))
     }
     Loaded(state, version, load = { state.api.accounts() }) { accounts ->
         if (accounts.isEmpty()) {
@@ -66,14 +70,7 @@ fun AccountsScreen(state: AppState) {
         } else {
             val (archived, active) = accounts.partition { it.archived }
             NetWorth(accounts)
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                active.chunked(CARDS_PER_ROW).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        row.forEach { AccountCard(state, it, { edited = it }, Modifier.weight(1f)) }
-                        repeat(CARDS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
+            CardGrid(active, CARDS_PER_ROW) { account, card -> AccountCard(state, account, { edited = account }, card) }
             if (archived.isNotEmpty()) ArchivedPanel(state, archived) { version++ }
         }
     }
@@ -83,15 +80,9 @@ fun AccountsScreen(state: AppState) {
 
 @Composable
 private fun NetWorth(accounts: List<AccountDto>) {
-    val texts = LocalTexts.current
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Muted(texts.netWorth, size = 13.sp)
-                Heading(LocalFormats.current.money(accounts.sumOf { it.balanceMinor }), Modifier.testTag("net-worth"))
-            }
-            Muted(texts.netWorthNote)
-        }
+    Panel(spacing = 2.dp) {
+        Muted(LocalTexts.current.netWorth)
+        Heading(LocalFormats.current.money(accounts.sumOf { it.balanceMinor }), Modifier.testTag("net-worth"))
     }
 }
 
@@ -103,25 +94,45 @@ private fun ArchivedPanel(
 ) {
     val texts = LocalTexts.current
     val submission = rememberSubmission(state)
+
+    fun restore(account: AccountDto) =
+        submission.run {
+            state.api.restoreAccount(account.id)
+            onChange()
+        }
     Panel(title = texts.archived) {
         submission.failure?.let { ErrorBanner(texts.error(it)) }
         accounts.forEach { account ->
-            Row(Modifier.testTag("archived-${account.name}"), verticalAlignment = Alignment.CenterVertically) {
-                Text(account.name, Modifier.weight(1f), LocalPalette.current.text, fontSize = 15.sp)
-                LinkButton(
+            ListRow(
+                account.name,
+                texts.accountType(account.type),
+                Modifier.testTag("archived-${account.name}"),
+                icon = { Disc(Glyph.ARCHIVE) },
+            ) {
+                SecondaryButton(
                     texts.restore,
-                    {
-                        submission.run {
-                            state.api.restoreAccount(account.id)
-                            onChange()
-                        }
-                    },
-                    "restore-${account.name}",
-                    description = "${texts.restore} ${account.name}",
+                    { restore(account) },
+                    Modifier
+                        .testTag("restore-${account.name}")
+                        .semantics { contentDescription = "${texts.restore} ${account.name}" },
+                    enabled = !submission.running,
                 )
             }
         }
     }
+}
+
+@Composable
+private fun AccountDisc(account: AccountDto) {
+    val (glyph, color) =
+        when (account.type) {
+            "card" -> Glyph.CARD to "#1F5AA6"
+            "cash" -> Glyph.CASH to "#15803D"
+            "savings" -> Glyph.SAVINGS to "#0F766E"
+            "investment" -> Glyph.TREND to "#7C3AED"
+            else -> Glyph.BANK to "#2E9BC9"
+        }
+    Disc(glyph, categoryColor(color, LocalPalette.current))
 }
 
 @Composable
@@ -134,21 +145,26 @@ private fun AccountCard(
     val texts = LocalTexts.current
     val palette = LocalPalette.current
     Panel(modifier.testTag("account-${account.name}")) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(account.name, Modifier.weight(1f), palette.text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-            LinkButton(texts.edit, onEdit, "edit-${account.name}", description = "${texts.edit} ${account.name}")
+        ListRow(account.name, texts.accountType(account.type), icon = { AccountDisc(account) }) {
+            SecondaryButton(
+                texts.edit,
+                onEdit,
+                Modifier
+                    .testTag("edit-${account.name}")
+                    .semantics { contentDescription = "${texts.edit} ${account.name}" },
+            )
         }
-        Muted(texts.accountType(account.type), size = 13.sp)
         Heading(
             LocalFormats.current.money(account.balanceMinor),
             Modifier.testTag("balance-${account.name}"),
             size = 26.sp,
-            color = if (account.balanceMinor < 0) palette.expense else palette.text,
+            color = if (account.balanceMinor < 0) palette.danger else palette.text,
         )
         LinkButton(
             texts.seeTransactions,
             { state.goTo(TransactionQuery(month = null, accountId = account.id).toPath()) },
             "transactions-${account.name}",
+            Modifier.offset(x = (-8).dp),
             description = "${texts.seeTransactions}: ${account.name}",
         )
     }

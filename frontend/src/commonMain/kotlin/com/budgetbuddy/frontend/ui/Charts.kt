@@ -1,29 +1,36 @@
 package com.budgetbuddy.frontend.ui
 
-import kotlin.math.ceil
 import kotlin.math.floor
-import kotlin.math.log10
-import kotlin.math.pow
+import kotlin.math.roundToInt
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -31,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import com.budgetbuddy.frontend.theme.LocalPalette
+import com.budgetbuddy.frontend.theme.tint
 
 class DonutSlice(
     val color: Color,
@@ -46,7 +54,7 @@ fun Donut(
 ) {
     val total = slices.sumOf { it.value }.coerceAtLeast(1)
     Canvas(modifier.semantics { contentDescription = description }) {
-        val thickness = size.minDimension * 0.2f
+        val thickness = size.minDimension * 0.14f
         val gap = if (slices.size > 1) 1.6f else 0f
         var start = -90f
         slices.forEach { slice ->
@@ -78,133 +86,130 @@ fun BarChart(
     firstColor: Color,
     secondColor: Color,
     description: String,
-    axisText: (Long) -> String,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalPalette.current
     val measurer = rememberTextMeasurer()
-    val style = axisStyle()
-    val top = groups.maxOfOrNull { maxOf(it.first, it.second) } ?: 0
-    Canvas(modifier.fillMaxWidth().height(220.dp).semantics { contentDescription = description }) {
-        val scale = Scale(0, top)
-        val plot = plotArea(measurer, style, scale, axisText)
-        drawAxis(measurer, style, plot, scale, axisText, palette.border)
-        val slot = plot.width / groups.size.coerceAtLeast(1)
-        val bar = (slot * 0.3f).coerceAtMost(22.dp.toPx())
+    val style = labelStyle()
+    val top = groups.maxOfOrNull { maxOf(it.first, it.second) }?.coerceAtLeast(1) ?: 1
+    Canvas(modifier.fillMaxWidth().height(200.dp).semantics { contentDescription = description }) {
+        val bottom = size.height - 28.dp.toPx()
+        val slot = size.width / groups.size.coerceAtLeast(1)
+        val bar = (slot * 0.26f).coerceAtMost(18.dp.toPx())
+        val gap = 2.dp.toPx()
         groups.forEachIndexed { index, group ->
-            val center = plot.left + slot * (index + 0.5f)
-            listOf(group.first to firstColor, group.second to secondColor).forEachIndexed { side, (value, color) ->
-                val y = scale.y(value, plot)
-                val x = center + if (side == 0) -bar - 1.dp.toPx() else 1.dp.toPx()
-                drawRoundRect(color, Offset(x, y), Size(bar, plot.bottom - y), CornerRadius(3.dp.toPx()))
-            }
-            drawLabel(measurer, style, group.label, center, plot.bottom)
-        }
-    }
-}
+            val center = slot * (index + 0.5f)
 
-/** Line over the labels of a chart: a null value has no point. */
-class LineSeries(
-    val color: Color,
-    val values: List<Long?>,
-    val dashed: Boolean = false,
-)
-
-/** @param labels of the horizontal axis; an empty one is not drawn. */
-@Composable
-fun LineChart(
-    labels: List<String>,
-    series: List<LineSeries>,
-    description: String,
-    axisText: (Long) -> String,
-    modifier: Modifier = Modifier,
-) {
-    val palette = LocalPalette.current
-    val measurer = rememberTextMeasurer()
-    val style = axisStyle()
-    val values = series.flatMap { it.values }.filterNotNull()
-    Canvas(modifier.fillMaxWidth().height(220.dp).semantics { contentDescription = description }) {
-        val scale = Scale(minOf(0, values.minOrNull() ?: 0), maxOf(0, values.maxOrNull() ?: 0))
-        val plot = plotArea(measurer, style, scale, axisText)
-        drawAxis(measurer, style, plot, scale, axisText, palette.border)
-        val step = plot.width / (labels.size - 1).coerceAtLeast(1)
-        labels.forEachIndexed {
-            index,
-            label,
-            ->
-            drawLabel(measurer, style, label, plot.left + step * index, plot.bottom)
-        }
-        series.forEach { line ->
-            val points =
-                line.values.mapIndexedNotNull { index, value ->
-                    value?.let { Offset(plot.left + step * index, scale.y(it, plot)) }
+            fun draw(
+                value: Long,
+                color: Color,
+                x: Float,
+            ) {
+                val height = bottom * value / top
+                if (value > 0) {
+                    drawRoundRect(color, Offset(x, bottom - height), Size(bar, height), CornerRadius(4.dp.toPx()))
                 }
-            val dash = if (line.dashed) PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 5.dp.toPx())) else null
-            points.zipWithNext().forEach { (from, to) ->
-                drawLine(line.color, from, to, 2.5.dp.toPx(), StrokeCap.Round, dash)
             }
-            points.lastOrNull()?.let { drawCircle(line.color, 4.dp.toPx(), it) }
+            draw(group.first, firstColor, center - bar - gap)
+            draw(group.second, secondColor, center + gap)
+            val text = measurer.measure(group.label, style)
+            drawText(text, topLeft = Offset(center - text.size.width / 2, bottom + 9.dp.toPx()))
         }
     }
 }
 
+/**
+ * Line over an area, without axes: the figure above the chart says what each point is.
+ *
+ * @param ahead where a dashed line goes from the last value, and in how many steps.
+ * @param onPoint the value under the pointer, or null when it leaves.
+ */
 @Composable
-private fun axisStyle(): TextStyle =
-    MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, color = LocalPalette.current.textMuted)
-
-/** Values of the vertical axis: from [bottom] to [top] in round steps. */
-private class Scale(
-    low: Long,
-    high: Long,
+fun AreaChart(
+    values: List<Long>,
+    color: Color,
+    description: String,
+    modifier: Modifier = Modifier,
+    ahead: Pair<Long, Int>? = null,
+    onPoint: (Int?) -> Unit = {},
 ) {
-    val step: Long = roundStep((high - low).coerceAtLeast(400) / 4.0)
-    val bottom: Long = floor(low / step.toDouble()).toLong() * step
-    val top: Long = (ceil(high / step.toDouble()).toLong() * step).coerceAtLeast(bottom + step)
-    val marks: List<Long> get() = (0..((top - bottom) / step)).map { bottom + it * step }
+    val steps = (values.size - 1 + (ahead?.second ?: 0)).coerceAtLeast(1)
+    var pointed by remember(values) { mutableStateOf<Int?>(null) }
+    val report by rememberUpdatedState(onPoint)
+    val inset = 8.dp
 
-    fun y(
-        value: Long,
-        plot: Rect,
-    ): Float = plot.bottom - (value - bottom).toFloat() / (top - bottom) * plot.height
+    fun point(index: Int?) {
+        if (index == pointed) return
+        pointed = index
+        report(index)
+    }
+    Canvas(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = 180.dp)
+            .semantics { contentDescription = description }
+            .pointerInput(values, steps) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val width = size.width - inset.toPx()
+                        val nearest =
+                            (
+                                event.changes
+                                    .first()
+                                    .position.x / width * steps
+                            ).roundToInt()
+                        val leaves = event.type == PointerEventType.Exit || event.type == PointerEventType.Release
+                        point(nearest.coerceIn(0, values.size - 1).takeIf { !leaves })
+                    }
+                }
+            },
+    ) {
+        val all = values + listOfNotNull(ahead?.first)
+        val low = all.min()
+        val range = (all.max() - low).coerceAtLeast(1)
+        val top = 14.dp.toPx()
+        val floor = size.height - 26.dp.toPx()
+        val step = (size.width - inset.toPx()) / steps
 
-    private fun roundStep(raw: Double): Long {
-        val magnitude = 10.0.pow(floor(log10(raw)))
-        return (listOf(1.0, 2.0, 2.5, 5.0, 10.0).first { it * magnitude >= raw * 0.999 } * magnitude).toLong()
+        fun at(
+            index: Int,
+            value: Long,
+        ) = Offset(
+            step * index,
+            if (all.max() ==
+                low
+            ) {
+                size.height / 2
+            } else {
+                floor - (floor - top) * (value - low) / range
+            },
+        )
+        val points = values.mapIndexed(::at)
+        val line =
+            Path().apply {
+                points.forEachIndexed { index, (x, y) -> if (index == 0) moveTo(x, y) else lineTo(x, y) }
+            }
+        val area =
+            Path().apply {
+                addPath(line)
+                lineTo(points.last().x, size.height)
+                lineTo(points.first().x, size.height)
+                close()
+            }
+        drawPath(area, color.tint())
+        drawPath(line, color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        ahead?.let { (value, count) ->
+            val dashes = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 7.dp.toPx()))
+            val end = at(values.size - 1 + count, value)
+            drawLine(color, points.last(), end, 3.dp.toPx(), StrokeCap.Round, dashes)
+            drawCircle(color, 5.dp.toPx(), end)
+        }
+        val marked = points[(pointed ?: points.lastIndex).coerceAtMost(points.lastIndex)]
+        drawCircle(color.copy(alpha = 0.35f), 11.dp.toPx(), marked)
+        drawCircle(color, 6.dp.toPx(), marked)
     }
 }
 
-private fun DrawScope.plotArea(
-    measurer: TextMeasurer,
-    style: TextStyle,
-    scale: Scale,
-    axisText: (Long) -> String,
-): Rect {
-    val widest = scale.marks.maxOf { measurer.measure(axisText(it), style).size.width }
-    return Rect(widest + 12.dp.toPx(), 8.dp.toPx(), size.width - 24.dp.toPx(), size.height - 26.dp.toPx())
-}
-
-private fun DrawScope.drawAxis(
-    measurer: TextMeasurer,
-    style: TextStyle,
-    plot: Rect,
-    scale: Scale,
-    axisText: (Long) -> String,
-    lineColor: Color,
-) = scale.marks.forEach { mark ->
-    val y = scale.y(mark, plot)
-    drawLine(lineColor, Offset(plot.left, y), Offset(plot.right, y), 1.dp.toPx())
-    val text = measurer.measure(axisText(mark), style)
-    drawText(text, topLeft = Offset(plot.left - text.size.width - 8.dp.toPx(), y - text.size.height / 2))
-}
-
-private fun DrawScope.drawLabel(
-    measurer: TextMeasurer,
-    style: TextStyle,
-    label: String,
-    center: Float,
-    bottom: Float,
-) {
-    if (label.isEmpty()) return
-    val text = measurer.measure(label, style)
-    drawText(text, topLeft = Offset(center - text.size.width / 2, bottom + 7.dp.toPx()))
-}
+@Composable
+private fun labelStyle(): TextStyle =
+    MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp, color = LocalPalette.current.textMuted)

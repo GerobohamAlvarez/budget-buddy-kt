@@ -20,6 +20,12 @@ fun plusMonths(
     return "${months / 12}-${(months % 12 + 1).twoDigits()}"
 }
 
+/** The last day of `2026-12`, as `2026-12-31`. */
+fun lastDayOf(isoMonth: String): String {
+    val (year, month) = isoMonth.split('-').map { it.toInt() }
+    return "$isoMonth-${daysIn(year, month).twoDigits()}"
+}
+
 /** 0 for Monday, 6 for Sunday (Zeller's congruence). */
 fun dayOfWeek(isoDate: String): Int {
     val (year, month, day) = isoDate.split('-').map { it.toInt() }

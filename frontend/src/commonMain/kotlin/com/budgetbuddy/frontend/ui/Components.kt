@@ -1,28 +1,38 @@
 package com.budgetbuddy.frontend.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,67 +40,59 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-import com.budgetbuddy.frontend.theme.LocalHeadingFont
+import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
+import com.budgetbuddy.frontend.theme.tint
 
-private val FieldShape = RoundedCornerShape(10.dp)
+val PillShape = RoundedCornerShape(24.dp)
+val FieldShape = RoundedCornerShape(14.dp)
+private val PanelShape = RoundedCornerShape(24.dp)
 
-/** The logo with the name, for dark backgrounds. */
+/** The logo with the name. */
 @Composable
 fun Brand(
-    size: Dp,
-    fontSize: TextUnit,
+    size: Dp = 26.dp,
+    fontSize: TextUnit = 20.sp,
 ) {
     val palette = LocalPalette.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Canvas(Modifier.size(size)) {
-            val unit = this.size.width / 32f
+            val unit = this.size.width / 26f
 
             fun bar(
                 x: Float,
-                y: Float,
                 height: Float,
                 color: Color,
             ) = drawRoundRect(
                 color,
-                Offset(x * unit, y * unit),
-                Size(4.5f * unit, height * unit),
+                Offset(x * unit, (24f - height) * unit),
+                Size(6f * unit, height * unit),
                 CornerRadius(1.5f * unit),
             )
-            drawRoundRect(palette.brand, cornerRadius = CornerRadius(9f * unit))
-            bar(7.5f, 17f, 8f, Color.White)
-            bar(13.75f, 12.5f, 12.5f, Color.White)
-            bar(20f, 7f, 18f, palette.gold)
+            bar(1f, 9f, palette.text)
+            bar(10f, 14f, palette.text)
+            bar(19f, 22f, palette.warning)
         }
-        Text(
-            buildAnnotatedString {
-                append("Budget")
-                withStyle(SpanStyle(color = palette.gold)) { append("Buddy") }
-            },
-            color = Color.White,
-            fontSize = fontSize,
-            fontWeight = FontWeight.Bold,
-            fontFamily = LocalHeadingFont.current,
-        )
+        Heading("Budget Buddy", size = fontSize)
     }
 }
 
@@ -98,7 +100,7 @@ fun Brand(
 fun Heading(
     text: String,
     modifier: Modifier = Modifier,
-    size: TextUnit = 32.sp,
+    size: TextUnit = 36.sp,
     color: Color = LocalPalette.current.text,
 ) {
     Text(
@@ -107,8 +109,8 @@ fun Heading(
         color = color,
         fontSize = size,
         lineHeight = size * 1.15f,
+        letterSpacing = (-0.02).em,
         fontWeight = FontWeight.Bold,
-        fontFamily = LocalHeadingFont.current,
     )
 }
 
@@ -117,36 +119,29 @@ fun Muted(
     text: String,
     modifier: Modifier = Modifier,
     size: TextUnit = 14.sp,
+    color: Color = LocalPalette.current.textMuted,
 ) {
-    Text(text, modifier, color = LocalPalette.current.textMuted, fontSize = size, lineHeight = size * 1.5f)
+    Text(text, modifier, color = color, fontSize = size, lineHeight = size * 1.45f)
 }
 
-/** White box that groups a part of a page. */
+/** Box that groups a part of a page, with its [title] and what goes on the right of it. */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
     title: String? = null,
-    padding: Dp = 20.dp,
+    action: @Composable () -> Unit = {},
+    spacing: Dp = 14.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val palette = LocalPalette.current
-    val shape = RoundedCornerShape(14.dp)
     Column(
-        modifier
-            .clip(shape)
-            .background(palette.surface)
-            .border(1.dp, palette.border, shape)
-            .padding(padding),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier.fillMaxWidth().background(LocalPalette.current.surface, PanelShape).padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing),
     ) {
         title?.let {
-            Text(
-                it,
-                Modifier.semantics { heading() },
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold,
-                color = palette.text,
-            )
+            Row(Modifier.heightIn(min = 34.dp), verticalAlignment = Alignment.CenterVertically) {
+                Heading(it, Modifier.weight(1f), size = 21.sp)
+                action()
+            }
         }
         content()
     }
@@ -160,15 +155,15 @@ fun PrimaryButton(
     enabled: Boolean = true,
     danger: Boolean = false,
 ) {
-    val color = if (danger) Color(0xFFB91C1C) else LocalPalette.current.brand
-    Button(
+    val palette = LocalPalette.current
+    PillButton(
+        text,
         onClick,
-        modifier.heightIn(min = 44.dp),
-        enabled = enabled,
-        shape = FieldShape,
-        colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
-        contentPadding = PaddingValues(horizontal = 18.dp),
-    ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
+        modifier,
+        enabled,
+        if (danger) DangerButton else palette.primary,
+        if (danger) Color.White else palette.onPrimary,
+    )
 }
 
 @Composable
@@ -180,21 +175,57 @@ fun SecondaryButton(
     danger: Boolean = false,
 ) {
     val palette = LocalPalette.current
-    OutlinedButton(
+    PillButton(text, onClick, modifier, enabled, palette.control, if (danger) palette.danger else palette.text)
+}
+
+/** White is read on it, in both themes. */
+private val DangerButton = Color(0xFFC4281B)
+
+@Composable
+private fun PillButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
+    background: Color,
+    color: Color,
+) {
+    val palette = LocalPalette.current
+    Button(
         onClick,
         modifier.heightIn(min = 44.dp),
         enabled = enabled,
-        shape = FieldShape,
-        border = BorderStroke(1.dp, palette.inputBorder),
-        contentPadding = PaddingValues(horizontal = 18.dp),
-    ) {
-        Text(
-            text,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (danger) palette.danger else palette.text,
-        )
-    }
+        shape = PillShape,
+        colors =
+            ButtonDefaults.buttonColors(
+                containerColor = background,
+                contentColor = color,
+                disabledContainerColor = palette.control,
+                disabledContentColor = palette.textMuted,
+            ),
+        contentPadding = PaddingValues(horizontal = 20.dp),
+    ) { Text(text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
+}
+
+/** Round button with only an icon; [description] says what it does. */
+@Composable
+fun RoundButton(
+    glyph: Glyph,
+    description: String,
+    tag: String,
+    onClick: () -> Unit,
+    background: Color = LocalPalette.current.control,
+) {
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .background(background)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag(tag)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) { GlyphIcon(glyph, 18.dp) }
 }
 
 /** Text field with its label above. Always single-line, so Tab moves to the next field. */
@@ -212,18 +243,32 @@ fun LabeledField(
     onSubmit: (() -> Unit)? = null,
 ) {
     val palette = LocalPalette.current
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    val outline =
+        when {
+            error != null -> palette.danger
+            focused -> palette.text
+            else -> Color.Transparent
+        }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = palette.text)
-        OutlinedTextField(
+        Muted(label)
+        TextField(
             value,
             onValueChange,
-            Modifier.fillMaxWidth().testTag(tag).semantics { contentDescription = label },
+            Modifier
+                .fillMaxWidth()
+                .border(1.5.dp, outline, FieldShape)
+                .testTag(tag)
+                .semantics { contentDescription = label },
             enabled = enabled,
             singleLine = true,
             isError = error != null,
             shape = FieldShape,
-            placeholder = placeholder?.let { { Text(it, color = palette.textMuted, fontSize = 15.sp) } },
-            textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, color = palette.text),
+            colors = fieldColors(),
+            interactionSource = interactions,
+            placeholder = placeholder?.let { { Muted(it, size = 15.sp) } },
+            textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, fontWeight = FontWeight.Medium),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
             keyboardOptions =
                 KeyboardOptions(
@@ -237,6 +282,68 @@ fun LabeledField(
     }
 }
 
+@Composable
+private fun fieldColors(): TextFieldColors {
+    val palette = LocalPalette.current
+    return TextFieldDefaults.colors(
+        focusedTextColor = palette.text,
+        unfocusedTextColor = palette.text,
+        errorTextColor = palette.text,
+        disabledTextColor = palette.textMuted,
+        focusedContainerColor = palette.control,
+        unfocusedContainerColor = palette.control,
+        errorContainerColor = palette.control,
+        disabledContainerColor = palette.control,
+        cursorColor = palette.text,
+        errorCursorColor = palette.text,
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        errorIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent,
+    )
+}
+
+/** Field without a label in sight, for the search over a list. */
+@Composable
+fun SearchField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    tag: String,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalPalette.current
+    val interactions = remember { MutableInteractionSource() }
+    val focused by interactions.collectIsFocusedAsState()
+    BasicTextField(
+        value,
+        onValueChange,
+        modifier
+            .heightIn(min = 48.dp)
+            .background(palette.control, PillShape)
+            .border(1.5.dp, if (focused) palette.text else Color.Transparent, PillShape)
+            .testTag(tag)
+            .semantics { contentDescription = label },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, color = palette.text),
+        cursorBrush = SolidColor(palette.text),
+        interactionSource = interactions,
+        decorationBox = { field ->
+            Row(
+                Modifier.padding(horizontal = 18.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                GlyphIcon(Glyph.SEARCH, 18.dp)
+                Box(Modifier.weight(1f)) {
+                    if (value.isEmpty()) Muted(label, size = 15.sp)
+                    field()
+                }
+            }
+        },
+    )
+}
+
 /** Error of a whole form or page, announced by screen readers. */
 @Composable
 fun ErrorBanner(
@@ -248,12 +355,11 @@ fun ErrorBanner(
         text,
         modifier
             .fillMaxWidth()
-            .background(palette.dangerSurface, FieldShape)
-            .border(1.dp, palette.danger, FieldShape)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .background(palette.danger.tint(), FieldShape)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
             .testTag("error")
             .semantics { liveRegion = LiveRegionMode.Assertive },
-        color = palette.danger,
+        color = palette.text,
         fontSize = 14.sp,
     )
 }

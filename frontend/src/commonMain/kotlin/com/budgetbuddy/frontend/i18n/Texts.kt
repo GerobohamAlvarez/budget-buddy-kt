@@ -30,14 +30,12 @@ interface Texts {
     val profile: String
     val logout: String
     val claim: String
-    val claimDetail: String
     val localOnly: String
     val signIn: String
     val email: String
     val password: String
     val enter: String
     val language: String
-    val noAccount: String
     val registerLink: String
     val createYourAccount: String
     val haveAccount: String
@@ -82,7 +80,6 @@ interface Texts {
     val edit: String
     val delete: String
     val all: String
-    val anyKind: String
     val expense: String
     val income: String
     val expenses: String
@@ -97,7 +94,6 @@ interface Texts {
     val openingBalance: String
     val openingBalanceNote: String
     val netWorth: String
-    val netWorthNote: String
     val seeTransactions: String
     val noAccounts: String
     val noAccountsNote: String
@@ -113,7 +109,6 @@ interface Texts {
     val noCategories: String
     val category: String
     val account: String
-    val transactionsSubtitle: String
     val newTransaction: String
     val editTransaction: String
     val search: String
@@ -130,7 +125,6 @@ interface Texts {
     val needAccountAndCategory: String
 
     fun transactionTotals(
-        shown: String,
         total: Int,
         income: String,
         expenses: String,
@@ -185,7 +179,6 @@ interface Texts {
     val errorTooManyRows: String
     val dashboardSubtitle: String
     val balance: String
-    val pendingOfMonth: String
 
     fun comparedTo(
         percent: String,
@@ -199,39 +192,19 @@ interface Texts {
     val overspent: String
     val noMovement: String
 
-    fun pendingCount(count: Int): String
-
-    val nothingPending: String
     val forecast: String
 
     fun about(amount: String): String
 
-    fun inYourAccounts(date: String): String
-
-    fun forecastNote(
-        months: Int,
-        amount: String,
-    ): String
-
     val noForecast: String
     val today: String
-    val actual: String
-    val projected: String
     val spendingByCategory: String
     val noSpending: String
     val others: String
     val noBudgetsYet: String
     val manageBudgets: String
-    val lastMonths: String
-    val savedInPeriod: String
     val latestTransactions: String
     val seeAll: String
-    val welcome: String
-    val welcomeNote: String
-
-    fun budgetsExceeded(names: String): String
-
-    fun budgetsNear(names: String): String
 
     fun budgetsSubtitle(month: String): String
 
@@ -241,9 +214,6 @@ interface Texts {
     val spent: String
     val available: String
     val monthlyLimit: String
-    val levelOnTrack: String
-    val levelWarning: String
-    val levelExceeded: String
 
     fun spentOf(
         spent: String,
@@ -309,10 +279,7 @@ interface Texts {
     val chooseColumns: String
     val origin: String
 
-    fun byRule(text: String): String
-
     val duplicated: String
-    val toReview: String
     val unreadableRow: String
     val byYou: String
     val noCategory: String
@@ -367,6 +334,86 @@ interface Texts {
     val result: String
     val worked: String
     val createToken: String
+    val loadFailed: String
+    val yourMoney: String
+
+    fun inTheMonth(amount: String): String
+
+    val sixMonths: String
+    val oneYear: String
+    val outlook: String
+    val alerts: String
+
+    fun exceededBy(amount: String): String
+
+    fun reached(percent: Int): String
+
+    fun endOfYear(year: String): String
+
+    fun savingPace(amount: String): String
+
+    fun spendingPace(amount: String): String
+
+    fun sameAs(month: String): String
+
+    val spentInTotal: String
+    val incomeAndExpenses: String
+    val balanceOfYear: String
+
+    fun ofLimit(amount: String): String
+
+    fun hello(name: String): String
+
+    val helloNote: String
+    val stepAccount: String
+    val stepAccountNote: String
+    val stepImport: String
+    val stepImportNote: String
+    val stepBudget: String
+    val stepBudgetNote: String
+    val createBudget: String
+    val chartNote: String
+
+    fun dayOf(
+        day: Int,
+        month: String,
+    ): String
+
+    fun dayOfYear(
+        day: Int,
+        month: String,
+        year: String,
+    ): String
+
+    val dueToday: String
+
+    fun dueOn(day: String): String
+
+    val icon: String
+
+    fun deleteCategoryQuestion(name: String): String
+
+    fun deleteCategoryMoves(count: Int): String
+
+    val moveAndDelete: String
+
+    fun nextOn(day: String): String
+
+    val ruled: String
+    val chooseCategory: String
+
+    fun issuedDay(day: String): String
+
+    val sample: String
+
+    fun shownOf(
+        shown: String,
+        total: Int,
+    ): String
+
+    /** What each icon of a category shows, by the name it is stored with. */
+    val iconNames: Map<String, String>
+    val waiting: String
     val dayNames: List<String>
     val monthNames: List<String>
 

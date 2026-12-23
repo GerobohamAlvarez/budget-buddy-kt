@@ -10,10 +10,13 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,9 +25,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,16 +38,26 @@ import com.budgetbuddy.api.PreferencesDto
 import com.budgetbuddy.api.RegisterRequest
 import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.i18n.Language
+import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
+import com.budgetbuddy.frontend.theme.categoryColor
+import com.budgetbuddy.frontend.ui.AreaChart
 import com.budgetbuddy.frontend.ui.Brand
+import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.ErrorBanner
+import com.budgetbuddy.frontend.ui.Glyph
 import com.budgetbuddy.frontend.ui.Heading
 import com.budgetbuddy.frontend.ui.LabeledField
+import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Muted
+import com.budgetbuddy.frontend.ui.PillShape
 import com.budgetbuddy.frontend.ui.PrimaryButton
+import com.budgetbuddy.frontend.ui.RowAmount
+import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 /** What a visitor without a session sees: the brand on one side and the form on the other. */
@@ -69,17 +82,45 @@ fun AuthScreen(state: AppState) {
 @Composable
 private fun BrandSide(modifier: Modifier) {
     val texts = LocalTexts.current
-    val palette = LocalPalette.current
     Column(
-        modifier.fillMaxHeight().background(palette.sidebar).padding(56.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+        modifier
+            .fillMaxHeight()
+            .background(LocalPalette.current.surface)
+            .verticalScroll(rememberScrollState())
+            .padding(48.dp),
+        verticalArrangement = Arrangement.spacedBy(36.dp),
     ) {
-        Brand(40.dp, 24.sp)
-        Column(Modifier.widthIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Heading(texts.claim, size = 40.sp, color = Color.White)
-            Text(texts.claimDetail, color = Color(0xFFD1D5DB), fontSize = 16.sp, lineHeight = 26.sp)
-        }
-        Text(texts.localOnly, color = Color(0xFF9CA3AF), fontSize = 13.sp)
+        Brand()
+        Heading(texts.claim, Modifier.widthIn(max = 460.dp), size = 38.sp)
+        Sample()
+        Muted(texts.localOnly)
+    }
+}
+
+/** What the app looks like with data, all of it invented. */
+@Composable
+private fun Sample() {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    val palette = LocalPalette.current
+    val worth = listOf(230_000L, 307_700L, 385_200L, 464_400L, 543_900L, 621_900L, 696_630L)
+    val (food, work) = "#BE185D" to "#15803D"
+    Column(
+        Modifier
+            .widthIn(max = 440.dp)
+            .background(palette.background, PillShape)
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Muted("${texts.yourMoney} · ${texts.sample}")
+        Heading(formats.money(worth.last()), size = 34.sp)
+        AreaChart(worth, palette.positive, texts.sample, Modifier.height(150.dp))
+        ListRow("Mercadona", texts.iconNames["food"].orEmpty(), icon = {
+            Disc(Glyph.CART, categoryColor(food, palette))
+        }) { RowAmount(formats.money(-26_435)) }
+        ListRow(texts.iconNames["work"].orEmpty(), texts.income, icon = {
+            Disc(Glyph.BRIEFCASE, categoryColor(work, palette))
+        }) { RowAmount(formats.money(185_000, signed = true), palette.positive) }
     }
 }
 
@@ -100,7 +141,6 @@ private fun LoginForm(state: AppState) {
     fun missing(value: String) = texts.required.takeIf { checked && value.isBlank() }
     AuthForm {
         Heading(texts.signIn, size = 30.sp)
-        SwitchForm(texts.noAccount, texts.registerLink) { state.goTo(REGISTER) }
         val failure = submission.failure
         if (failure != null) {
             ErrorBanner(texts.error(failure))
@@ -118,6 +158,7 @@ private fun LoginForm(state: AppState) {
             onSubmit = ::submit,
         )
         PrimaryButton(texts.enter, ::submit, Modifier.fillMaxWidth().testTag("submit"), !submission.running)
+        SecondaryButton(texts.registerLink, { state.goTo(REGISTER) }, Modifier.fillMaxWidth().testTag("switch-form"))
         LanguagePicker(state)
     }
 }
@@ -143,7 +184,6 @@ private fun RegisterForm(state: AppState) {
     fun errorOf(vararg codes: String) = submission.code?.takeIf { it in codes }?.let { texts.error(it) }
     AuthForm {
         Heading(texts.createYourAccount, size = 30.sp)
-        SwitchForm(texts.haveAccount, texts.signIn) { state.goTo(LOGIN) }
         submission.failure?.takeIf { submission.code !in FIELD_CODES }?.let { ErrorBanner(texts.error(it)) }
         LabeledField(
             texts.name,
@@ -190,6 +230,7 @@ private fun RegisterForm(state: AppState) {
         }
         Muted(texts.defaultCategoriesNote, size = 13.sp)
         PrimaryButton(texts.createAccount, ::submit, Modifier.fillMaxWidth().testTag("submit"), !submission.running)
+        SecondaryButton(texts.haveAccount, { state.goTo(LOGIN) }, Modifier.fillMaxWidth().testTag("switch-form"))
     }
 }
 
@@ -200,25 +241,6 @@ private fun AuthForm(content: @Composable ColumnScope.() -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
         content = content,
     )
-}
-
-@Composable
-private fun SwitchForm(
-    question: String,
-    link: String,
-    onClick: () -> Unit,
-) {
-    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Muted(question, size = 15.sp)
-        Text(
-            link,
-            Modifier.clickable(role = Role.Button, onClick = onClick).testTag("switch-form"),
-            color = LocalPalette.current.accent,
-            fontSize = 15.sp,
-            lineHeight = 22.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
 }
 
 /** Currencies a user can choose, the same in every language. */
@@ -248,7 +270,7 @@ private fun LanguagePicker(state: AppState) {
                 Modifier
                     .clickable(role = Role.Button) { state.chooseLanguage(language) }
                     .testTag("language-${language.code}"),
-                color = if (selected) palette.accent else palette.textMuted,
+                color = if (selected) palette.text else palette.textMuted,
                 fontSize = 14.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
             )

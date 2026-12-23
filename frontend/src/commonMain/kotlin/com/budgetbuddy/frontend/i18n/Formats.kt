@@ -78,6 +78,24 @@ class Formats(
         return "${language.texts.monthNames[month.toInt() - 1]} $year"
     }
 
+    /** `23 de diciembre` for `2026-12-23`, with the year if it is not that of [today]; and today by its name. */
+    fun day(
+        isoDate: String,
+        today: String,
+    ): String {
+        if (isoDate == today) return language.texts.today
+        val (year, month, day) = isoDate.split('-')
+        val name = language.texts.monthNames[month.toInt() - 1]
+        return if (year == today.take(4)) {
+            language.texts.dayOf(day.toInt(), name)
+        } else {
+            language.texts.dayOfYear(day.toInt(), name, year)
+        }
+    }
+
+    /** `dic` for `2026-12`. */
+    fun monthName(isoMonth: String): String = shortMonth(isoMonth).substringBefore(' ')
+
     /** `dic 26` for `2026-12`, for the axis of a chart. */
     fun shortMonth(isoMonth: String): String {
         val (year, month) = isoMonth.split('-')

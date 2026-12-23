@@ -12,18 +12,15 @@ object EnglishTexts : Texts {
     override val profile = "Profile"
     override val logout = "Sign out"
     override val claim = "Your expenses, income and budgets in one place."
-    override val claimDetail =
-        "Import your bank statements, schedule the bills that repeat and see where your money goes each month."
     override val localOnly = "Runs locally · your data never leaves your computer"
     override val signIn = "Sign in"
     override val email = "Email"
     override val password = "Password"
     override val enter = "Sign in"
     override val language = "Language"
-    override val noAccount = "No account yet?"
-    override val registerLink = "Sign up"
+    override val registerLink = "Create an account"
     override val createYourAccount = "Create your account"
-    override val haveAccount = "Already have an account?"
+    override val haveAccount = "I already have an account"
     override val name = "Name"
     override val baseCurrency = "Base currency"
     override val createAccount = "Create account"
@@ -59,13 +56,12 @@ object EnglishTexts : Texts {
     override val errorConflict = "The data changed meanwhile. Try again."
     override val errorNotFound = "Not found."
     override val errorInvalidRequest = "The data is not valid."
-    override val errorNetwork = "Cannot reach the server."
+    override val errorNetwork = "The app does not answer. Check that it is running and try again."
     override val errorUnexpected = "Something went wrong. Try again."
     override val cancel = "Cancel"
     override val edit = "Edit"
     override val delete = "Delete"
     override val all = "All"
-    override val anyKind = "Income and expenses"
     override val expense = "Expense"
     override val income = "Income"
     override val expenses = "Expenses"
@@ -74,13 +70,12 @@ object EnglishTexts : Texts {
     override val dialogKeys = "Ctrl + Enter saves · Esc closes"
     override val previous = "Previous"
     override val next = "Next"
-    override val accountsSubtitle = "Balance of each account, from its transactions"
+    override val accountsSubtitle = "Balance of each account"
     override val newAccount = "New account"
     override val editAccount = "Edit account"
     override val openingBalance = "Opening balance"
     override val openingBalanceNote = "Negative if you owe money, for example −50.00."
     override val netWorth = "Net worth"
-    override val netWorthNote = "Sum of the balances of your accounts"
     override val seeTransactions = "See transactions"
     override val noAccounts = "You have no accounts yet"
     override val noAccountsNote = "Create the first one: your bank, your card or the cash in your pocket."
@@ -89,14 +84,13 @@ object EnglishTexts : Texts {
     override val typeCard = "Card"
     override val typeSavings = "Savings account"
     override val typeInvestment = "Investment"
-    override val categoriesSubtitle = "What you spend on and where your income comes from"
+    override val categoriesSubtitle = "Click one to change its name, colour or icon"
     override val newCategory = "New category"
     override val editCategory = "Edit category"
     override val color = "Colour"
     override val noCategories = "None yet"
     override val category = "Category"
     override val account = "Account"
-    override val transactionsSubtitle = "All your transactions, with filters that stay as you navigate"
     override val newTransaction = "New transaction"
     override val editTransaction = "Edit transaction"
     override val search = "Search"
@@ -113,11 +107,10 @@ object EnglishTexts : Texts {
     override val needAccountAndCategory = "You need an account and a category first."
 
     override fun transactionTotals(
-        shown: String,
         total: Int,
         income: String,
         expenses: String,
-    ): String = "$shown of $total transactions · Income $income · Expenses $expenses"
+    ): String = "${transactionCount(total)} · Income $income · Expenses $expenses"
 
     override val errorAmount = "Enter an amount above zero, like 12.50."
     override val errorBalance = "Enter an amount, like 1200.00."
@@ -150,7 +143,12 @@ object EnglishTexts : Texts {
     override val moveTo = "Move its transactions to"
     override val deleteCategoryNote = "Its recurring transactions and rules move too, and its budget is removed."
 
-    override fun transactionCount(count: Int): String = "$count transactions"
+    override fun transactionCount(count: Int): String =
+        when (count) {
+            0 -> "no transactions"
+            1 -> "1 transaction"
+            else -> "$count transactions"
+        }
 
     override val errorAccountArchived = "The account is archived. Restore it to use it."
     override val errorAccountBalance = "To archive it, its balance must be zero. Move the money with a transfer first."
@@ -170,7 +168,6 @@ object EnglishTexts : Texts {
     override val errorTooManyRows = "The file has too many rows: import it in parts of up to 5,000."
     override val dashboardSubtitle = "Your finances this month"
     override val balance = "Balance"
-    override val pendingOfMonth = "Pending this month"
 
     override fun comparedTo(
         percent: String,
@@ -184,41 +181,20 @@ object EnglishTexts : Texts {
     override val overspent = "You spend more than your income"
     override val noMovement = "Nothing this month"
 
-    override fun pendingCount(count: Int): String = "$count to confirm · they do not count yet"
-
-    override val nothingPending = "Nothing to confirm"
     override val forecast = "Forecast for the end of the year"
 
     override fun about(amount: String): String = "about $amount"
 
-    override fun inYourAccounts(date: String): String = "in your accounts on $date"
-
-    override fun forecastNote(
-        months: Int,
-        amount: String,
-    ): String =
-        "From your last $months months, your balance changes by about $amount a month. It is an estimate: it does not know about future expenses."
-
     override val noForecast =
         "It takes three closed months with transactions to estimate your balance at the end of the year."
     override val today = "Today"
-    override val actual = "Actual"
-    override val projected = "Projected"
     override val spendingByCategory = "Spending by category"
     override val noSpending = "No expenses this month yet."
     override val others = "Others"
     override val noBudgetsYet = "You have no budgets yet."
     override val manageBudgets = "Manage"
-    override val lastMonths = "Last 12 months"
-    override val savedInPeriod = "Accumulated savings"
     override val latestTransactions = "Latest transactions"
     override val seeAll = "See all"
-    override val welcome = "Start by creating your accounts"
-    override val welcomeNote = "The bank, the card or the cash. Then record your expenses or import a statement."
-
-    override fun budgetsExceeded(names: String): String = "You are over the budget of $names."
-
-    override fun budgetsNear(names: String): String = "You have spent more than 80% in $names."
 
     override fun budgetsSubtitle(month: String): String = "Monthly limit by category · $month"
 
@@ -228,9 +204,6 @@ object EnglishTexts : Texts {
     override val spent = "Spent"
     override val available = "Available"
     override val monthlyLimit = "Monthly limit"
-    override val levelOnTrack = "On track"
-    override val levelWarning = "Over 80%"
-    override val levelExceeded = "Exceeded"
 
     override fun spentOf(
         spent: String,
@@ -242,13 +215,12 @@ object EnglishTexts : Texts {
 
     override fun over(amount: String): String = "$amount over"
 
-    override val budgetsNote =
-        "Budgets are monthly and do not carry over what is left. You are warned at 80% and at 100%."
+    override val budgetsNote = "What is left over does not add up. We warn you at 80% and at 100%."
     override val noBudgetsNote =
         "Set a limit to what you spend each month in a category and we warn you before you go over it."
     override val allBudgeted = "All your expense categories already have a budget."
     override val removeBudget = "Remove"
-    override val recurringSubtitle = "Bills and salaries that repeat; each time they create a pending transaction"
+    override val recurringSubtitle = "Bills and salaries that repeat"
     override val newRecurrence = "New recurring"
     override val editRecurrence = "Edit recurring"
     override val toConfirm = "To confirm"
@@ -263,14 +235,14 @@ object EnglishTexts : Texts {
     override val monthly = "Monthly"
     override val yearly = "Yearly"
 
-    override fun weeklyOn(day: String): String = "Weekly · $day"
+    override fun weeklyOn(day: String): String = "Every week, on $day"
 
-    override fun monthlyOn(day: Int): String = "Monthly · day $day"
+    override fun monthlyOn(day: Int): String = "Every month, on day $day"
 
     override fun yearlyOn(
         day: Int,
         month: String,
-    ): String = "Yearly · $day $month"
+    ): String = "Every year, on ${dayOf(day, month)}"
 
     override val startsOn = "Starts on"
     override val endsOn = "Ends on (optional)"
@@ -282,11 +254,11 @@ object EnglishTexts : Texts {
     override val recurrenceNote = "Changes only affect the dates that have not been created yet."
     override val paidThisMonth = "Paid this month"
     override val importTitle = "Import CSV"
-    override val importSubtitle = "Upload a statement of your bank; the rules categorize it and duplicates are left out"
+    override val importSubtitle = "Upload the statement of your bank"
     override val rules = "Categorization rules"
-    override val stepFile = "1 · File"
-    override val stepColumns = "2 · Columns"
-    override val stepReview = "3 · Review and import"
+    override val stepFile = "1. File"
+    override val stepColumns = "2. Columns"
+    override val stepReview = "3. Review and import"
     override val chooseFile = "Choose file"
     override val otherFile = "Choose another"
     override val fileNote = "A CSV of up to 5,000 rows. The file is not kept."
@@ -298,10 +270,7 @@ object EnglishTexts : Texts {
     override val chooseColumns = "Choose which columns have the date, the description and the amount."
     override val origin = "Source"
 
-    override fun byRule(text: String): String = "Rule “$text”"
-
     override val duplicated = "Duplicate"
-    override val toReview = "Review"
     override val unreadableRow = "Unreadable"
     override val byYou = "Chosen by you"
     override val noCategory = "No category"
@@ -317,7 +286,11 @@ object EnglishTexts : Texts {
     override fun importRows(count: Int): String = "Import $count transactions"
 
     override fun categorizeFirst(count: Int): String =
-        "Choose a category for the $count selected rows without one, or clear them."
+        if (count == 1) {
+            "Choose the missing category to import."
+        } else {
+            "Choose the $count missing categories to import."
+        }
 
     override fun importDone(count: Int): String = "$count transactions have been imported."
 
@@ -333,7 +306,7 @@ object EnglishTexts : Texts {
     override val passwordChanged = "Password changed"
     override val assistants = "Assistants (MCP)"
     override val assistantsNote =
-        "A personal token lets an assistant like Claude read your data. With read and write it also records transactions; it never deletes."
+        "With a token, an assistant like Claude reads your data and, if you want, records transactions. It never deletes."
     override val newToken = "New token"
     override val tokenName = "What it is for"
     override val scope = "Permission"
@@ -358,6 +331,105 @@ object EnglishTexts : Texts {
     override val result = "Result"
     override val worked = "OK"
     override val createToken = "Create token"
+    override val loadFailed = "Your data could not be loaded"
+    override val yourMoney = "Your money"
+
+    override fun inTheMonth(amount: String): String = "$amount in the month"
+
+    override val sixMonths = "6 months"
+    override val oneYear = "1 year"
+    override val outlook = "Forecast"
+    override val alerts = "Alerts"
+
+    override fun exceededBy(amount: String): String = "is over by $amount"
+
+    override fun reached(percent: Int): String = "is at $percent%"
+
+    override fun endOfYear(year: String): String = "By the end of $year"
+
+    override fun savingPace(amount: String): String = "If you keep saving about $amount a month. It is an estimate."
+
+    override fun spendingPace(amount: String): String =
+        "If you keep spending about $amount a month more than you earn. It is an estimate."
+
+    override fun sameAs(month: String): String = "Same as $month"
+
+    override val spentInTotal = "spent"
+    override val incomeAndExpenses = "Income and expenses"
+    override val balanceOfYear = "Balance of 12 months"
+
+    override fun ofLimit(amount: String): String = "of $amount"
+
+    override fun hello(name: String): String = "Hello, $name"
+
+    override val helloNote = "Three steps and you will see your finances here"
+    override val stepAccount = "Create your first account"
+    override val stepAccountNote = "With the balance it has today."
+    override val stepImport = "Bring your transactions"
+    override val stepImportNote = "Import the CSV of your bank or type them."
+    override val stepBudget = "Set a limit to what you spend"
+    override val stepBudgetNote = "We warn you before you go over it."
+    override val createBudget = "Create budget"
+    override val chartNote = "The chart appears with your first account. The forecast, with three closed months."
+
+    override fun dayOf(
+        day: Int,
+        month: String,
+    ): String = "$month $day"
+
+    override fun dayOfYear(
+        day: Int,
+        month: String,
+        year: String,
+    ): String = "${dayOf(day, month)}, $year"
+
+    override val dueToday = "Due today"
+
+    override fun dueOn(day: String): String = "Was due $day"
+
+    override val icon = "Icon"
+
+    override fun deleteCategoryQuestion(name: String): String = "Delete “$name”?"
+
+    override fun deleteCategoryMoves(count: Int): String =
+        "It has ${transactionCount(count)}. Choose the category they go to: none is lost."
+
+    override val moveAndDelete = "Move and delete"
+
+    override fun nextOn(day: String): String = "Next: $day"
+
+    override val ruled = "By a rule"
+    override val chooseCategory = "Choose category"
+
+    override fun issuedDay(day: String): String = "Created on $day"
+
+    override val sample = "Example"
+
+    override fun shownOf(
+        shown: String,
+        total: Int,
+    ): String = "$shown of $total"
+
+    override val iconNames =
+        mapOf(
+            "food" to "Food",
+            "home" to "Home",
+            "leisure" to "Leisure",
+            "clothes" to "Clothes",
+            "transport" to "Transport",
+            "health" to "Health",
+            "work" to "Work",
+            "sport" to "Sport",
+            "energy" to "Energy",
+            "screen" to "Screen",
+            "travel" to "Travel",
+            "gift" to "Gift",
+            "education" to "Book",
+            "car" to "Car",
+            "refund" to "Refund",
+            "other" to "Other",
+        )
+    override val waiting = "To confirm"
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 

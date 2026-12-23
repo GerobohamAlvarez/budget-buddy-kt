@@ -3,7 +3,6 @@ package com.budgetbuddy.frontend.screens
 import kotlinx.coroutines.launch
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -25,25 +24,23 @@ import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.ThemeMode
 import com.budgetbuddy.frontend.ui.ErrorBanner
-import com.budgetbuddy.frontend.ui.Heading
 import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.Muted
+import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.SideBySide
 
 @Composable
 fun ProfileScreen(state: AppState) {
     val texts = LocalTexts.current
     val profile = state.profile ?: return
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Heading(texts.profileTitle)
-        Muted(texts.profileSubtitle)
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        ProfilePanel(state, profile, Modifier.weight(1f))
-        PreferencesPanel(state, profile, Modifier.weight(1f))
-    }
+    PageHeader(texts.profileTitle, texts.profileSubtitle)
+    SideBySide(
+        1f to { ProfilePanel(state, profile, it) },
+        1f to { PreferencesPanel(state, profile, it) },
+    )
     PasswordPanel(state, Modifier.fillMaxWidth())
     AssistantsPanel(state)
 }

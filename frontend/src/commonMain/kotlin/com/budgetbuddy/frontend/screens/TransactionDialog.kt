@@ -2,6 +2,7 @@ package com.budgetbuddy.frontend.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -9,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.ktor.client.request.delete
+import io.ktor.client.request.request
 
 import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.CategoryDto
@@ -20,6 +23,7 @@ import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
+import com.budgetbuddy.frontend.i18n.isoDate
 import com.budgetbuddy.frontend.ui.ConfirmDialog
 import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.FormDialog

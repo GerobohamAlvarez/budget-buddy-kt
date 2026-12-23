@@ -5,10 +5,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -18,8 +20,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 import com.budgetbuddy.api.AccountDto
@@ -34,19 +38,21 @@ import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.i18n.plusMonths
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.Badge
-import com.budgetbuddy.frontend.ui.CellText
-import com.budgetbuddy.frontend.ui.DataTable
+import com.budgetbuddy.frontend.ui.CategoryDisc
 import com.budgetbuddy.frontend.ui.EmptyState
-import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.LinkButton
+import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
+import com.budgetbuddy.frontend.ui.RowAction
+import com.budgetbuddy.frontend.ui.RowAmount
+import com.budgetbuddy.frontend.ui.SearchField
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
-import com.budgetbuddy.frontend.ui.TableColumn
+import com.budgetbuddy.frontend.ui.SelectLook
 import com.budgetbuddy.frontend.ui.Tone
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
@@ -66,15 +72,21 @@ fun TransactionsScreen(state: AppState) {
     var version by remember { mutableIntStateOf(0) }
     var creating by remember { mutableStateOf(false) }
     var edited by remember { mutableStateOf<TransactionDto?>(null) }
+    var totals by remember { mutableStateOf<TransactionPageDto?>(null) }
 
     fun close(changed: Boolean) {
         creating = false
         edited = null
         if (changed) version++
     }
-    PageHeader(texts.transactions, texts.transactionsSubtitle) {
+    val formats = LocalFormats.current
+    val subtitle =
+        totals?.let {
+            texts.transactionTotals(it.total, formats.money(it.incomeMinor), formats.money(it.expenseMinor))
+        }
+    PageHeader(texts.transactions, subtitle.orEmpty()) {
         ExportButton(state, query)
-        PrimaryButton("+ ${texts.newTransaction}", { creating = true }, Modifier.testTag("new-transaction"))
+        PrimaryButton(texts.newTransaction, { creating = true }, Modifier.testTag("new-transaction"))
     }
     Loaded(
         state,
@@ -85,12 +97,12 @@ fun TransactionsScreen(state: AppState) {
                 val accounts = async { state.api.accounts() }
                 val categories = async { state.api.categories() }
                 val page = async { state.api.transactions(query.toFilter(), PAGE_SIZE, query.page * PAGE_SIZE) }
-                TransactionsData(accounts.await(), categories.await(), page.await())
+                TransactionsData(accounts.await(), categories.await(), page.await().also { totals = it })
             }
         },
     ) { data ->
         Filters(state, query, data)
-        Panel(padding = 0.dp) {
+        Panel(spacing = 4.dp) {
             if (data.page.items.isEmpty()) {
                 val missing = data.accounts.isEmpty() || data.categories.isEmpty()
                 EmptyState(
@@ -104,8 +116,8 @@ fun TransactionsScreen(state: AppState) {
                     }
                 }
             } else {
-                TransactionTable(data.page.items) { edited = it }
-                Footer(state, query, data.page)
+                Days(state.today, data.page) { edited = it }
+                if (data.page.total > PAGE_SIZE) Footer(state, query, data.page)
             }
         }
         if (creating) {
@@ -139,54 +151,45 @@ private fun Filters(
                 query.month,
             ) + (1 downTo -24).map { plusMonths(current, it) }
         ).distinct().sortedDescending()
-    Panel(padding = 16.dp) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LabeledField(
-                texts.search,
-                typed,
-                { typed = it },
-                "filter-text",
-                Modifier.weight(1.2f),
-                placeholder = texts.description,
-            )
-            SelectField(
-                texts.month,
-                listOf<Pair<String?, String>>(null to texts.allMonths) + months.map { it to formats.month(it) },
-                query.month,
-                { show(query.copy(month = it)) },
-                "filter-month",
-                Modifier.weight(1f),
-            )
-            SelectField(
-                texts.category,
-                listOf<Pair<String?, String>>(null to texts.all) + data.categories.map { it.id to it.name },
-                query.categoryId,
-                { show(query.copy(categoryId = it)) },
-                "filter-category",
-                Modifier.weight(1f),
-            )
-            SelectField(
-                texts.account,
-                listOf<Pair<String?, String>>(null to texts.all) + data.accounts.map { it.id to it.name },
-                query.accountId,
-                { show(query.copy(accountId = it)) },
-                "filter-account",
-                Modifier.weight(1f),
-            )
-            SelectField(
-                texts.type,
-                listOf(
-                    null to texts.all,
-                    EXPENSE to texts.expenses,
-                    INCOME to texts.incomes,
-                    TRANSFER to texts.transfers,
-                ),
-                query.kind,
-                { show(query.copy(kind = it)) },
-                "filter-type",
-                Modifier.weight(1f),
-            )
-        }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SearchField(texts.search, typed, { typed = it }, "filter-text", Modifier.weight(1f).widthIn(min = 200.dp))
+        SelectField(
+            texts.month,
+            listOf<Pair<String?, String>>(null to texts.allMonths) + months.map { it to formats.month(it) },
+            query.month,
+            { show(query.copy(month = it)) },
+            "filter-month",
+            look = SelectLook.PILL,
+        )
+        SelectField(
+            texts.category,
+            listOf<Pair<String?, String>>(null to texts.all) + data.categories.map { it.id to it.name },
+            query.categoryId,
+            { show(query.copy(categoryId = it)) },
+            "filter-category",
+            look = SelectLook.PILL,
+        )
+        SelectField(
+            texts.account,
+            listOf<Pair<String?, String>>(null to texts.all) + data.accounts.map { it.id to it.name },
+            query.accountId,
+            { show(query.copy(accountId = it)) },
+            "filter-account",
+            look = SelectLook.PILL,
+        )
+        SelectField(
+            texts.type,
+            listOf(
+                null to texts.all,
+                EXPENSE to texts.expenses,
+                INCOME to texts.incomes,
+                TRANSFER to texts.transfers,
+            ),
+            query.kind,
+            { show(query.copy(kind = it)) },
+            "filter-type",
+            look = SelectLook.PILL,
+        )
         if (query != TransactionQuery(month = current, page = query.page)) {
             LinkButton(
                 texts.clearFilters,
@@ -195,79 +198,61 @@ private fun Filters(
                     state.goTo(TransactionQuery(current).toPath())
                 },
                 "clear-filters",
+                Modifier.padding(vertical = 8.dp),
             )
         }
     }
 }
 
+/** The transactions under the day of each one, with what the day adds up to. */
 @Composable
-fun TransactionTable(
-    items: List<TransactionDto>,
-    onEdit: ((TransactionDto) -> Unit)? = null,
+private fun Days(
+    today: String,
+    page: TransactionPageDto,
+    onEdit: (TransactionDto) -> Unit,
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
-    val palette = LocalPalette.current
-    val columns =
-        listOf(
-            TableColumn(texts.date, 1.35f),
-            TableColumn(texts.description, 2.9f),
-            TableColumn(texts.category, 1.5f),
-            TableColumn(texts.account, 1.5f),
-            TableColumn(texts.amount, 1.5f, alignEnd = true),
-        ) + listOfNotNull(onEdit?.let { TableColumn("", 1f, alignEnd = true) })
-    DataTable(columns, items, { "transaction-${it.description}" }) { item, column ->
-        when (column) {
-            0 -> {
-                CellText(formats.date(item.date), lines = 1)
-            }
-
-            1 -> {
-                Description(item)
-            }
-
-            2 -> {
-                CellText(item.category?.name ?: texts.transfer)
-            }
-
-            3 -> {
-                CellText(listOfNotNull(item.accountName, item.toAccountName).joinToString(" → "))
-            }
-
-            4 -> {
-                Amount(item)
-            }
-
-            else -> {
-                LinkButton(
-                    texts.edit,
-                    { onEdit?.invoke(item) },
-                    "edit-${item.description}",
-                    description = "${texts.edit} ${item.description}",
-                )
-            }
+    val totals = page.days.associate { it.date to it.netMinor }
+    page.items.groupBy { it.date }.entries.forEachIndexed { index, (date, items) ->
+        Row(Modifier.fillMaxWidth().padding(top = if (index == 0) 0.dp else 14.dp)) {
+            Muted(formats.day(date, today), Modifier.weight(1f).semantics { heading() })
+            // Without it, that day only has transfers or what is not paid yet.
+            totals[date]?.let { Muted(formats.money(it, signed = true), Modifier.testTag("day-$date")) }
+        }
+        items.forEach { item ->
+            val action = RowAction("edit-${item.description}", "${texts.edit} ${item.description}") { onEdit(item) }
+            TransactionRow(item, item.place(), action)
         }
     }
 }
 
-/** The description, and how the transaction got here if nobody typed it. */
+/** Where the money comes from or goes to: `Ocio · Banco`, or `Banco → Ahorro`. */
+fun TransactionDto.place(short: Boolean = false): String {
+    val category = category ?: return listOfNotNull(accountName, toAccountName).joinToString(" → ")
+    return if (short) category.name else "${category.name} · $accountName"
+}
+
 @Composable
-private fun Description(item: TransactionDto) {
+fun TransactionRow(
+    item: TransactionDto,
+    subtitle: String,
+    action: RowAction? = null,
+) {
     val texts = LocalTexts.current
-    val badges =
-        listOfNotNull(
-            (texts.pending to Tone.WARNING).takeIf { item.status == "pending" },
-            (texts.fromRecurrence to Tone.NEUTRAL).takeIf { item.origin == "recurring" },
-            (texts.imported to Tone.NEUTRAL).takeIf { item.origin == "imported" },
-        )
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        CellText(item.description.ifEmpty { item.category?.name ?: texts.transfer })
-        if (badges.isNotEmpty()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                badges.forEach { (text, tone) -> Badge(text, tone) }
-            }
+    val badge =
+        when {
+            item.status == "pending" -> texts.pending to Tone.WARNING
+            item.origin == "recurring" -> texts.fromRecurrence to Tone.NEUTRAL
+            else -> null
         }
-    }
+    ListRow(
+        item.description.ifEmpty { item.category?.name ?: texts.transfer },
+        subtitle,
+        action = action,
+        icon = { CategoryDisc(item.category) },
+        badge = { badge?.let { (text, tone) -> Badge(text, tone) } },
+    ) { Amount(item) }
 }
 
 @Composable
@@ -285,25 +270,22 @@ private fun ExportButton(
     )
 }
 
-/** Amount with its sign: income adds, expense subtracts and a transfer only moves. */
+/** Amount with its sign: income adds, expense subtracts and a transfer only moves. What is not paid is muted. */
 @Composable
 fun Amount(item: TransactionDto) {
     val palette = LocalPalette.current
     val formats = LocalFormats.current
-    CellText(
+    RowAmount(
         when (item.kind) {
             INCOME -> formats.money(item.amountMinor, signed = true)
             EXPENSE -> formats.money(-item.amountMinor)
             else -> formats.money(item.amountMinor)
         },
-        color =
-            when (item.kind) {
-                INCOME -> palette.accent
-                EXPENSE -> palette.expense
-                else -> palette.textMuted
-            },
-        weight = FontWeight.SemiBold,
-        lines = 1,
+        when {
+            item.kind == TRANSFER || item.status == "pending" -> palette.textMuted
+            item.kind == INCOME -> palette.positive
+            else -> palette.text
+        },
     )
 }
 
@@ -314,35 +296,27 @@ private fun Footer(
     page: TransactionPageDto,
 ) {
     val texts = LocalTexts.current
-    val formats = LocalFormats.current
     val first = query.page * PAGE_SIZE
     Row(
-        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.padding(top = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Muted(
-            texts.transactionTotals(
-                "${first + 1}–${first + page.items.size}",
-                page.total,
-                formats.money(page.incomeMinor),
-                formats.money(page.expenseMinor),
-            ),
-            Modifier.weight(1f).testTag("totals"),
+            texts.shownOf("${first + 1}–${first + page.items.size}", page.total),
+            Modifier.weight(1f).testTag("shown"),
         )
-        if (page.total > PAGE_SIZE) {
-            SecondaryButton(
-                texts.previous,
-                { state.goTo(query.copy(page = query.page - 1).toPath()) },
-                Modifier.testTag("previous-page"),
-                enabled = query.page > 0,
-            )
-            SecondaryButton(
-                texts.next,
-                { state.goTo(query.copy(page = query.page + 1).toPath()) },
-                Modifier.testTag("next-page"),
-                enabled = first + page.items.size < page.total,
-            )
-        }
+        SecondaryButton(
+            texts.previous,
+            { state.goTo(query.copy(page = query.page - 1).toPath()) },
+            Modifier.testTag("previous-page"),
+            enabled = query.page > 0,
+        )
+        SecondaryButton(
+            texts.next,
+            { state.goTo(query.copy(page = query.page + 1).toPath()) },
+            Modifier.testTag("next-page"),
+            enabled = first + page.items.size < page.total,
+        )
     }
 }

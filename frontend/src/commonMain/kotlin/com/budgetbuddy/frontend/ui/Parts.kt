@@ -6,16 +6,23 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
@@ -24,21 +31,28 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.plusMonths
+import com.budgetbuddy.frontend.screens.place
+import com.budgetbuddy.frontend.screens.tone
 import com.budgetbuddy.frontend.theme.LocalPalette
+import com.budgetbuddy.frontend.theme.categoryColor
+import com.budgetbuddy.frontend.theme.tint
 
 /** Title of a page with its explanation, and its [actions] on the right. */
 @Composable
@@ -89,17 +103,133 @@ fun LinkButton(
     Text(
         text,
         modifier
-            .clip(RoundedCornerShape(6.dp))
+            .clip(PillShape)
             .clickable(role = Role.Button, onClick = onClick)
             .testTag(tag)
             .semantics { contentDescription = description }
-            .padding(horizontal = 6.dp, vertical = 4.dp),
-        color = if (danger) palette.danger else palette.accent,
-        fontSize = 14.sp,
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        color = if (danger) palette.danger else palette.text,
+        fontSize = 15.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
     )
 }
+
+/** The [cells] next to each other. With [sameHeight], they cannot have a select inside. */
+@Composable
+fun SideBySide(
+    vararg cells: Pair<Float, @Composable (Modifier) -> Unit>,
+    sameHeight: Boolean = false,
+) {
+    val height = if (sameHeight) Modifier.height(IntrinsicSize.Max) else Modifier
+    Row(height, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        cells.forEach { (weight, cell) ->
+            cell(if (sameHeight) Modifier.weight(weight).fillMaxHeight() else Modifier.weight(weight))
+        }
+    }
+}
+
+/** The [items] as cards of the same width, [perRow] in each row. */
+@Composable
+fun <T> CardGrid(
+    items: List<T>,
+    perRow: Int,
+    card: @Composable (T, Modifier) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        items.chunked(perRow).forEach { row ->
+            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                row.forEach { card(it, Modifier.weight(1f).fillMaxHeight()) }
+                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+/** What a [ListRow] does when it is clicked: [tag] and [description] are those of a button. */
+class RowAction(
+    val tag: String,
+    val description: String,
+    val onClick: () -> Unit,
+)
+
+/** The whole element is a button that does [action], if there is one. */
+@Composable
+fun Modifier.actsAs(action: RowAction?): Modifier =
+    if (action == null) {
+        this
+    } else {
+        clip(FieldShape)
+            .clickable(role = Role.Button, onClick = action.onClick)
+            .testTag(action.tag)
+            .semantics { contentDescription = action.description }
+    }
+
+/** An icon, a title with a line below, and something on the right. The row of every list of the app. */
+@Composable
+fun ListRow(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    action: RowAction? = null,
+    icon: @Composable () -> Unit,
+    badge: @Composable () -> Unit = {},
+    muted: Boolean = false,
+    below: @Composable () -> Unit = {},
+    trailing: @Composable RowScope.() -> Unit = {},
+) {
+    val palette = LocalPalette.current
+    Row(
+        modifier
+            .bleed(10.dp)
+            .fillMaxWidth()
+            .actsAs(action)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        icon()
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                CellText(
+                    title,
+                    Modifier.weight(1f, fill = false),
+                    color = if (muted) palette.textMuted else palette.text,
+                    weight = FontWeight.SemiBold,
+                    size = 16.sp,
+                )
+                badge()
+            }
+            if (subtitle.isNotEmpty()) Muted(subtitle)
+            below()
+        }
+        trailing()
+    }
+}
+
+/** An amount at the end of a row. */
+@Composable
+fun RowAmount(
+    text: String,
+    color: Color = LocalPalette.current.text,
+) = CellText(text, color = color, weight = FontWeight.SemiBold, lines = 1, size = 16.sp)
+
+/** The mark of a row that opens something. */
+@Composable
+fun Chevron() = GlyphIcon(Glyph.NEXT, 18.dp, LocalPalette.current.textMuted)
+
+/** Lets a row be wider than its panel, so its text stays in line with the title and its background does not. */
+private fun Modifier.bleed(by: Dp): Modifier =
+    layout { measurable, constraints ->
+        val extra = by.roundToPx()
+        if (!constraints.hasBoundedWidth) {
+            val free = measurable.measure(constraints)
+            return@layout layout(free.width, free.height) { free.place(0, 0) }
+        }
+        val width = constraints.maxWidth + 2 * extra
+        val row = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
+        layout(row.width - 2 * extra, row.height) { row.place(-extra, 0) }
+    }
 
 /** Choice between a few options, all in sight. */
 @Composable
@@ -111,41 +241,56 @@ fun <T> Segmented(
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalPalette.current
-    Row(
-        modifier.fillMaxWidth().background(palette.border, RoundedCornerShape(10.dp)).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
+    Row(modifier.fillMaxWidth().background(palette.control, PillShape).padding(4.dp)) {
         options.forEach { (value, text) ->
             val current = value == selected
             Text(
                 text,
                 Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (current) palette.surface else Color.Transparent)
+                    .clip(PillShape)
+                    .background(if (current) palette.primary else Color.Transparent)
                     .selectable(current, role = Role.RadioButton) { onSelect(value) }
                     .testTag("$tag-$value")
                     .padding(vertical = 10.dp),
-                color = if (current) palette.text else palette.textMuted,
+                color = if (current) palette.onPrimary else palette.textMuted,
                 fontSize = 14.sp,
-                fontWeight = if (current) FontWeight.SemiBold else FontWeight.Normal,
+                fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
+                maxLines = 1,
             )
         }
     }
 }
 
-/** Square with the colour of a category. */
+/** Choice of what a chart shows: quieter than [Segmented]. */
 @Composable
-fun Swatch(
-    hex: String,
-    size: Dp = 12.dp,
+fun <T> Pills(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    tag: String,
 ) {
-    Box(Modifier.size(size).background(colorOf(hex), RoundedCornerShape(size / 3)))
+    val palette = LocalPalette.current
+    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        options.forEach { (value, text) ->
+            val current = value == selected
+            Text(
+                text,
+                Modifier
+                    .clip(PillShape)
+                    .background(if (current) palette.track else Color.Transparent)
+                    .selectable(current, role = Role.RadioButton) { onSelect(value) }
+                    .testTag("$tag-$value")
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                color = if (current) palette.text else palette.textMuted,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+        }
+    }
 }
-
-/** `#1F5AA6` as a colour. */
-fun colorOf(hex: String): Color = Color(0xFF000000 or hex.removePrefix("#").toLong(16))
 
 /** Choice of one of the [colors], as `#1F5AA6`. */
 @Composable
@@ -156,22 +301,54 @@ fun ColorPicker(
     onSelect: (String) -> Unit,
 ) {
     val palette = LocalPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = palette.text)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            colors.forEach { hex ->
-                val current = hex == selected
-                Box(
-                    Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(2.dp, if (current) palette.text else Color.Transparent, RoundedCornerShape(10.dp))
-                        .selectable(current, role = Role.RadioButton) { onSelect(hex) }
-                        .semantics { contentDescription = "$label $hex" }
-                        .testTag("color-$hex")
-                        .padding(6.dp),
-                ) { Swatch(hex, 26.dp) }
-            }
+    PickerRow(label) {
+        colors.forEach { hex ->
+            val current = hex == selected
+            Box(
+                Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .border(2.dp, if (current) palette.text else Color.Transparent, CircleShape)
+                    .selectable(current, role = Role.RadioButton) { onSelect(hex) }
+                    .semantics { contentDescription = "$label $hex" }
+                    .testTag("color-$hex")
+                    .padding(5.dp)
+                    .background(categoryColor(hex, palette), CircleShape),
+            )
+        }
+    }
+}
+
+/** Choice of the icon of a category, shown in its [color]. */
+@Composable
+fun IconPicker(
+    label: String,
+    names: Map<String, String>,
+    selected: String,
+    color: Color,
+    onSelect: (String) -> Unit,
+) = PickerRow(label) {
+    Glyph.ofCategories.forEach { (icon, glyph) ->
+        val current = icon == selected
+        Box(
+            Modifier
+                .clip(CircleShape)
+                .selectable(current, role = Role.RadioButton) { onSelect(icon) }
+                .semantics { contentDescription = "$label: ${names[icon] ?: icon}" }
+                .testTag("icon-$icon"),
+        ) { Disc(glyph, color.takeIf { current }) }
+    }
+}
+
+@Composable
+private fun PickerRow(
+    label: String,
+    options: @Composable () -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Muted(label)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            options()
         }
     }
 }
@@ -193,22 +370,22 @@ fun <T> DataTable(
 ) {
     val palette = LocalPalette.current
     Column {
-        Row(Modifier.background(palette.surfaceAlt).padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(Modifier.padding(vertical = 10.dp)) {
             columns.forEach {
                 Text(
-                    it.title.uppercase(),
+                    it.title,
                     Modifier.weight(it.weight).padding(end = 12.dp),
                     color = palette.textMuted,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = if (it.alignEnd) TextAlign.End else TextAlign.Start,
                 )
             }
         }
         rows.forEach { row ->
-            HorizontalDivider(color = palette.border)
+            HorizontalDivider(color = palette.track)
             Row(
-                Modifier.testTag(rowTag(row)).padding(horizontal = 16.dp, vertical = 10.dp),
+                Modifier.testTag(rowTag(row)).padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 columns.forEachIndexed { index, column ->
@@ -229,40 +406,49 @@ fun CellText(
     color: Color = LocalPalette.current.text,
     weight: FontWeight = FontWeight.Normal,
     lines: Int = 2,
+    size: TextUnit = 14.sp,
 ) {
     Text(
         text,
         modifier,
         color = color,
-        fontSize = 14.sp,
+        fontSize = size,
         fontWeight = weight,
         maxLines = lines,
         overflow = TextOverflow.Ellipsis,
     )
 }
 
-enum class Tone { NEUTRAL, GOOD, WARNING, BAD }
+enum class Tone { NEUTRAL, GOOD, WARNING, BAD, INFO }
 
-/** Short label that stands out, like the state of a budget. */
+@Composable
+fun Tone.color(): Color {
+    val palette = LocalPalette.current
+    return when (this) {
+        Tone.NEUTRAL -> palette.textMuted
+        Tone.GOOD -> palette.positive
+        Tone.WARNING -> palette.warning
+        Tone.BAD -> palette.danger
+        Tone.INFO -> palette.info
+    }
+}
+
+/** Short label that stands out, like the state of a row. */
 @Composable
 fun Badge(
     text: String,
     tone: Tone = Tone.NEUTRAL,
     modifier: Modifier = Modifier,
 ) {
-    val palette = LocalPalette.current
-    val (background, color) =
-        when (tone) {
-            Tone.NEUTRAL -> palette.surfaceAlt to palette.textMuted
-            Tone.GOOD -> palette.successSurface to palette.text
-            Tone.WARNING -> palette.warningSurface to palette.warningText
-            Tone.BAD -> palette.dangerSurface to palette.danger
-        }
+    val color = tone.color()
     Text(
         text,
-        modifier.background(background, RoundedCornerShape(99.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
+        modifier
+            .background(if (tone == Tone.NEUTRAL) LocalPalette.current.control else color.tint(), PillShape)
+            .padding(horizontal = 10.dp, vertical = 3.dp),
         color = color,
         fontSize = 12.sp,
+        lineHeight = 18.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -276,23 +462,15 @@ fun ProgressBar(
     tone: Tone,
     description: String,
 ) {
-    val palette = LocalPalette.current
-    val color =
-        when (tone) {
-            Tone.BAD -> palette.danger
-            Tone.WARNING -> palette.gold
-            else -> palette.accent
-        }
+    val shape = RoundedCornerShape(3.dp)
     Box(
         Modifier
             .fillMaxWidth()
-            .height(8.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(palette.border)
+            .height(6.dp)
+            .background(LocalPalette.current.track, shape)
             .semantics { contentDescription = description },
     ) {
-        val filled = percentage.coerceIn(0, 100) / 100f
-        Box(Modifier.fillMaxWidth(filled).height(8.dp).background(color, RoundedCornerShape(4.dp)))
+        Box(Modifier.fillMaxWidth(percentage.coerceIn(0, 100) / 100f).height(6.dp).background(tone.color(), shape))
     }
 }
 
@@ -327,11 +505,7 @@ fun MonthSwitch(
     val texts = LocalTexts.current
     val palette = LocalPalette.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SecondaryButton(
-            "‹",
-            { onChange(plusMonths(month, -1)) },
-            Modifier.testTag("previous-month").semantics { contentDescription = texts.previousMonth },
-        )
+        RoundButton(Glyph.PREVIOUS, texts.previousMonth, "previous-month", { onChange(plusMonths(month, -1)) })
         Text(
             LocalFormats.current.month(month),
             Modifier.widthIn(min = 130.dp).testTag("month"),
@@ -340,10 +514,6 @@ fun MonthSwitch(
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
         )
-        SecondaryButton(
-            "›",
-            { onChange(plusMonths(month, 1)) },
-            Modifier.testTag("next-month").semantics { contentDescription = texts.nextMonth },
-        )
+        RoundButton(Glyph.NEXT, texts.nextMonth, "next-month", { onChange(plusMonths(month, 1)) })
     }
 }
