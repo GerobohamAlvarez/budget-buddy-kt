@@ -26,6 +26,8 @@ services:
       DATABASE_URL: jdbc:postgresql://db:5432/budgetbuddy
       DATABASE_USER: budgetbuddy
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      # Decides which day is today.
+      TZ: ${TZ:-Europe/Madrid}
     ports:
       - "127.0.0.1:8080:8080"
     depends_on:

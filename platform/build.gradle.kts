@@ -1,5 +1,7 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.serialization)
+    `java-test-fixtures`
 }
 
 kotlin {
@@ -15,6 +17,13 @@ dependencies {
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.java.jwt)
     implementation(libs.bcrypt)
+    api(libs.kotlinx.serialization.json)
+    implementation(libs.hikari)
+    implementation(libs.flyway.core)
+    runtimeOnly(libs.flyway.postgresql)
+    runtimeOnly(libs.postgresql)
+
+    testFixturesApi(libs.testcontainers.postgresql)
 
     testImplementation(testFixtures(project(":shared-kernel")))
     testImplementation(platform(libs.junit.bom))

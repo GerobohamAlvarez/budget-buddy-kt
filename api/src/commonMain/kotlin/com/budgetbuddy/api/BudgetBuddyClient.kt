@@ -7,8 +7,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.parameter
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -66,7 +68,78 @@ class BudgetBuddyClient(
         send(HttpMethod.Put, "/me/preferences", preferences)
     }
 
-    private suspend fun get(path: String): HttpResponse = http.get("$baseUrl/api$path").orThrow()
+    suspend fun accounts(): List<AccountDto> = get("/accounts").body()
+
+    suspend fun openAccount(request: NewAccountRequest): String =
+        send(HttpMethod.Post, "/accounts", request).body<CreatedDto>().id
+
+    suspend fun renameAccount(
+        id: String,
+        name: String,
+    ) {
+        send(HttpMethod.Put, "/accounts/$id/name", NameRequest(name))
+    }
+
+    /** Categories of [kind], or all of them. */
+    suspend fun categories(kind: String? = null): List<CategoryDto> = get("/categories", "kind" to kind).body()
+
+    suspend fun createCategory(request: NewCategoryRequest): String =
+        send(HttpMethod.Post, "/categories", request).body<CreatedDto>().id
+
+    suspend fun renameCategory(
+        id: String,
+        name: String,
+    ) {
+        send(HttpMethod.Put, "/categories/$id/name", NameRequest(name))
+    }
+
+    suspend fun changeCategoryColor(
+        id: String,
+        color: String,
+    ) {
+        send(HttpMethod.Put, "/categories/$id/color", ColorRequest(color))
+    }
+
+    /** One page of transactions, newest first. */
+    suspend fun transactions(
+        filter: TransactionFilterDto = TransactionFilterDto(),
+        limit: Int = 50,
+        offset: Int = 0,
+    ): TransactionPageDto =
+        get(
+            "/transactions",
+            "month" to filter.month,
+            "account" to filter.accountId,
+            "category" to filter.categoryId,
+            "kind" to filter.kind,
+            "text" to filter.text,
+            "limit" to limit,
+            "offset" to offset,
+        ).body()
+
+    suspend fun recordTransaction(request: TransactionRequest): String =
+        send(HttpMethod.Post, "/transactions", request).body<CreatedDto>().id
+
+    suspend fun updateTransaction(
+        id: String,
+        request: TransactionRequest,
+    ) {
+        send(HttpMethod.Put, "/transactions/$id", request)
+    }
+
+    suspend fun deleteTransaction(id: String) {
+        http.delete("$baseUrl/api/transactions/$id").orThrow()
+    }
+
+    /** Sends the [parameters] that are not null. */
+    private suspend fun get(
+        path: String,
+        vararg parameters: Pair<String, Any?>,
+    ): HttpResponse =
+        http
+            .get("$baseUrl/api$path") {
+                parameters.forEach { (name, value) -> parameter(name, value) }
+            }.orThrow()
 
     private suspend inline fun <reified T> send(
         method: HttpMethod,

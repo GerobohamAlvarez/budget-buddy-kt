@@ -40,6 +40,7 @@ dependencies {
         }
 
     testImplementation(testFixtures(project(":shared-kernel")))
+    testImplementation(testFixtures(project(":platform")))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlin.test)

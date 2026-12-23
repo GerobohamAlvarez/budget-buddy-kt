@@ -26,6 +26,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
 
 import com.budgetbuddy.api.ApiJson
@@ -66,6 +67,9 @@ fun Application.budgetBuddyApi(
             authRoutes(backend)
             authenticate(SESSION_AUTH) {
                 profileRoutes(backend)
+                accountRoutes(backend)
+                categoryRoutes(backend)
+                transactionRoutes(backend)
                 privateRoutes()
             }
         }
@@ -97,7 +101,7 @@ private fun Application.installSessions(backend: Backend) {
 }
 
 private fun Application.installErrors() {
-    val log = environment.log
+    val log = LoggerFactory.getLogger("http")
     install(StatusPages) {
         exception<ApiError> { call, error ->
             call.respond(error.status, ErrorDto(error.code, error.message.orEmpty()))

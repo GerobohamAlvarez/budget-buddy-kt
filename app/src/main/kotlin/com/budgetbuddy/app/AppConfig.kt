@@ -7,7 +7,8 @@ data class AppConfig(
     val port: Int,
     val jwtSecret: String,
     /** Origins other than its own that may call the API from a browser, as `http://localhost:8090`. */
-    val allowedOrigins: List<String>,
+    val allowedOrigins: List<String> = emptyList(),
+    val database: DatabaseConfig? = null,
     val bcryptCost: Int = Bcrypt.DEFAULT_COST,
 ) {
     override fun toString(): String = "AppConfig(port=$port, allowedOrigins=$allowedOrigins)"
@@ -16,13 +17,28 @@ data class AppConfig(
         fun fromEnvironment(env: Map<String, String>): AppConfig =
             AppConfig(
                 port = env["PORT"]?.toInt() ?: 8080,
-                jwtSecret = env["JWT_SECRET"] ?: error("Set the JWT_SECRET environment variable"),
+                jwtSecret = env.required("JWT_SECRET"),
                 allowedOrigins =
                     env["ALLOWED_ORIGINS"]
                         .orEmpty()
                         .split(',')
                         .map { it.trim() }
                         .filter { it.isNotEmpty() },
+                database =
+                    DatabaseConfig(
+                        env.required("DATABASE_URL"),
+                        env.required("DATABASE_USER"),
+                        env.required("DATABASE_PASSWORD"),
+                    ),
             )
     }
 }
+
+class DatabaseConfig(
+    val url: String,
+    val user: String,
+    val password: String,
+)
+
+private fun Map<String, String>.required(name: String): String =
+    get(name)?.takeIf { it.isNotBlank() } ?: error("Set the $name environment variable")

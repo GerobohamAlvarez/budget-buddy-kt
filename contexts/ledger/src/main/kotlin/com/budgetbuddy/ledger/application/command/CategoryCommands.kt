@@ -1,0 +1,26 @@
+package com.budgetbuddy.ledger.application.command
+
+import com.budgetbuddy.ledger.domain.aggregate.CategoryError
+import com.budgetbuddy.ledger.events.CategoryId
+import com.budgetbuddy.ledger.events.TransactionKind
+import com.budgetbuddy.sharedkernel.domain.UserId
+
+data class CreateCategoryCommand(
+    val categoryId: CategoryId,
+    val userId: UserId,
+    val name: String,
+    val kind: TransactionKind,
+    val color: String,
+) : LedgerCommand<CategoryError>
+
+data class RenameCategoryCommand(
+    val categoryId: CategoryId,
+    val userId: UserId,
+    val name: String,
+) : LedgerCommand<CategoryError>
+
+data class ChangeCategoryColorCommand(
+    val categoryId: CategoryId,
+    val userId: UserId,
+    val color: String,
+) : LedgerCommand<CategoryError>

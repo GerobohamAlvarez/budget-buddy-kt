@@ -7,13 +7,16 @@ import com.budgetbuddy.identity.events.PreferencesChanged
 import com.budgetbuddy.identity.events.ProfileUpdated
 import com.budgetbuddy.identity.events.UserEvent
 import com.budgetbuddy.identity.events.UserRegistered
-import com.budgetbuddy.sharedkernel.application.EventHandler
+import com.budgetbuddy.sharedkernel.application.Projection
 
 /** Keeps the [UserDirectory] up to date with every event of a user. */
 class UserDirectoryProjectionHandler(
     private val users: UserDirectory,
-) : EventHandler<UserEvent> {
+) : Projection<UserEvent> {
+    override val name = "identity.users"
     override val eventType = UserEvent::class
+
+    override suspend fun reset() = users.clear()
 
     override suspend fun handle(event: UserEvent) {
         if (event is UserRegistered) {

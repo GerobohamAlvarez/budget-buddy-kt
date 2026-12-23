@@ -1,10 +1,19 @@
 package com.budgetbuddy.frontend
 
+import kotlinx.coroutines.CancellationException
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
+import com.budgetbuddy.api.ApiException
 import com.budgetbuddy.api.BudgetBuddyClient
+import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.LoginRequest
+import com.budgetbuddy.api.PreferencesDto
+import com.budgetbuddy.api.ProfileDto
+import com.budgetbuddy.api.RegisterRequest
+import com.budgetbuddy.api.UpdateProfileRequest
 import com.budgetbuddy.frontend.i18n.Formats
 import com.budgetbuddy.frontend.i18n.Language
 import com.budgetbuddy.frontend.i18n.Texts
@@ -37,26 +46,40 @@ class AppState(
     var token: String? by mutableStateOf(platform.read(TOKEN))
         private set
 
+    /** The signed-in user; null while it loads. */
+    var profile: ProfileDto? by mutableStateOf(null)
+        private set
+
+    /** The last session ended by itself, not because the user signed out. */
+    var sessionExpired: Boolean by mutableStateOf(false)
+        private set
+
     var language: Language by mutableStateOf(Language.of(platform.read(LANGUAGE)))
         private set
 
     var theme: ThemeMode by mutableStateOf(ThemeMode.of(platform.read(THEME)))
         private set
 
-    var page: Page by mutableStateOf(Page.of(platform.location))
+    var location: String by mutableStateOf(platform.location)
         private set
 
-    val formats: Formats get() = Formats(language)
+    val page: Page get() = Page.of(location)
+
+    val preferences: PreferencesDto get() = profile?.preferences ?: PreferencesDto(language = language.code)
+
+    val formats: Formats get() = Formats(language, preferences.dateFormat, preferences.baseCurrency)
 
     val api = BudgetBuddyClient(platform.http, token = { token })
 
     init {
-        platform.onLocationChange { page = Page.of(it) }
+        platform.onLocationChange { location = it }
     }
 
-    fun open(target: Page) {
-        platform.location = target.path
-        page = target
+    fun open(target: Page) = goTo(target.path)
+
+    fun goTo(path: String) {
+        platform.location = path
+        location = path
     }
 
     fun chooseLanguage(choice: Language) {
@@ -64,10 +87,72 @@ class AppState(
         platform.write(LANGUAGE, choice.code)
     }
 
+    suspend fun signIn(request: LoginRequest) = start(api.login(request).token)
+
+    suspend fun register(request: RegisterRequest) = start(api.register(request).token)
+
+    suspend fun loadProfile() = show(api.profile())
+
+    suspend fun rename(name: String) {
+        api.updateProfile(UpdateProfileRequest(name))
+        profile = profile?.copy(name = name.trim())
+    }
+
+    /** Applies [preferences] at once, and puts back the previous ones if the server refuses them. */
+    suspend fun changePreferences(preferences: PreferencesDto) {
+        val before = profile ?: return
+        show(before.copy(preferences = preferences))
+        try {
+            api.changePreferences(preferences)
+        } catch (failure: Exception) {
+            show(before)
+            throw failure
+        }
+    }
+
     fun signOut() {
-        token = null
-        platform.write(TOKEN, null)
+        end()
+        sessionExpired = false
+    }
+
+    /**
+     * Runs a call to the API and returns what failed, or null. A session that is no longer valid ends
+     * here, so every screen goes back to the login.
+     */
+    suspend fun attempt(call: suspend () -> Unit): Exception? =
+        try {
+            call()
+            null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (failure is ApiException && failure.code == ErrorCodes.UNAUTHORIZED && token != null) {
+                end()
+                sessionExpired = true
+            }
+            failure
+        }
+
+    private fun start(newToken: String) {
+        sessionExpired = false
+        profile = null
+        token = newToken
+        platform.write(TOKEN, newToken)
         open(Page.DASHBOARD)
+    }
+
+    private fun end() {
+        token = null
+        profile = null
+        platform.write(TOKEN, null)
+        goTo("/login")
+    }
+
+    private fun show(loaded: ProfileDto) {
+        profile = loaded
+        chooseLanguage(Language.of(loaded.preferences.language))
+        theme = ThemeMode.of(loaded.preferences.theme)
+        platform.write(THEME, theme.code)
     }
 
     private companion object {

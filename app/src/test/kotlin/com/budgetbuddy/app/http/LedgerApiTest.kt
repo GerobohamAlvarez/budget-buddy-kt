@@ -1,0 +1,177 @@
+package com.budgetbuddy.app.http
+
+import java.time.Clock
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+import io.ktor.http.HttpStatusCode
+import org.junit.jupiter.api.Test
+
+import com.budgetbuddy.api.BudgetBuddyClient
+import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.NewAccountRequest
+import com.budgetbuddy.api.NewCategoryRequest
+import com.budgetbuddy.api.TransactionFilterDto
+import com.budgetbuddy.api.TransactionRequest
+import com.budgetbuddy.app.ApiTest
+import com.budgetbuddy.app.Backend
+
+class LedgerApiTest : ApiTest() {
+    private class Ledger(
+        val user: BudgetBuddyClient,
+        val bank: String,
+        val food: String,
+        val salary: String,
+    ) {
+        fun request(
+            minor: Long,
+            date: String = "2026-01-15",
+            category: String = food,
+            description: String = "",
+        ) = TransactionRequest(bank, category, minor, date, description)
+    }
+
+    private suspend fun BudgetBuddyClient.ledger() =
+        Ledger(
+            this,
+            openAccount(NewAccountRequest("Bank", "bank", 10_000)),
+            createCategory(NewCategoryRequest("Food", "expense", "#1F5AA6")),
+            createCategory(NewCategoryRequest("Salary", "income", "#2E7D32")),
+        )
+
+    @Test
+    fun `everything needs a session`() =
+        api {
+            assertPrivate(
+                "GET /accounts",
+                "POST /accounts",
+                "PUT /accounts/x/name",
+                "GET /categories",
+                "POST /categories",
+                "PUT /categories/x/name",
+                "PUT /categories/x/color",
+                "GET /transactions",
+                "POST /transactions",
+                "PUT /transactions/x",
+                "DELETE /transactions/x",
+            )
+        }
+
+    @Test
+    fun `balances and lists follow the transactions`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            val lunch = ana.recordTransaction(ledger.request(1_250, description = "Lunch 100%"))
+            ana.recordTransaction(ledger.request(5_000, "2026-02-01", ledger.salary))
+            assertEquals(13_750, ana.accounts().single().balanceMinor)
+            ana.updateTransaction(lunch, ledger.request(2_000, "2026-01-16", description = "Dinner 100%"))
+            val january = ana.transactions(TransactionFilterDto(month = "2026-01")).items.single()
+            assertEquals(
+                listOf("Dinner 100%", "2026-01-16", "Bank"),
+                january.run { listOf(description, date, accountName) },
+            )
+            assertEquals("Food", january.category.name)
+            ana.deleteTransaction(lunch)
+            assertEquals(15_000, ana.accounts().single().balanceMinor)
+            assertEquals(1, ana.transactions().total)
+        }
+
+    @Test
+    fun `filters and pages`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            (1..5).forEach { ana.recordTransaction(ledger.request(it * 100L, description = "Shop $it")) }
+            ana.recordTransaction(ledger.request(1, "2026-01-31", ledger.salary, "Pay_day"))
+            val page = ana.transactions(limit = 2, offset = 1)
+            assertEquals(6, page.total)
+            assertEquals(listOf("Shop 5", "Shop 4"), page.items.map { it.description })
+            assertEquals(5, ana.transactions(TransactionFilterDto(categoryId = ledger.food)).total)
+            assertEquals(1, ana.transactions(TransactionFilterDto(kind = "income")).total)
+            assertEquals(1, ana.transactions(TransactionFilterDto(text = "PAY_")).total)
+            assertEquals(0, ana.transactions(TransactionFilterDto(text = "%")).total)
+            assertEquals(6, ana.transactions(TransactionFilterDto(accountId = ledger.bank)).total)
+            assertEquals(listOf("Salary"), ana.categories("income").map { it.name })
+        }
+
+    @Test
+    fun `each business error has its code`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            val invalid = HttpStatusCode.UnprocessableEntity
+            assertError(invalid, ErrorCodes.INVALID_NAME) { ana.openAccount(NewAccountRequest(" ", "bank")) }
+            assertError(invalid, ErrorCodes.INVALID_AMOUNT) {
+                ana.openAccount(NewAccountRequest("Big", "bank", Long.MAX_VALUE))
+            }
+            assertError(HttpStatusCode.BadRequest, ErrorCodes.INVALID_REQUEST) {
+                ana.openAccount(NewAccountRequest("Bank", "piggy"))
+            }
+            assertError(invalid, ErrorCodes.INVALID_NAME) { ana.renameCategory(ledger.food, "") }
+            assertError(invalid, ErrorCodes.INVALID_COLOR) { ana.changeCategoryColor(ledger.food, "red") }
+            assertError(HttpStatusCode.Conflict, ErrorCodes.CATEGORY_NAME_TAKEN) {
+                ana.createCategory(NewCategoryRequest("food", "expense", "#000000"))
+            }
+            assertError(invalid, ErrorCodes.INVALID_AMOUNT) { ana.recordTransaction(ledger.request(0)) }
+            assertError(invalid, ErrorCodes.INVALID_DESCRIPTION) {
+                ana.recordTransaction(ledger.request(1, description = "x".repeat(201)))
+            }
+            assertError(invalid, ErrorCodes.CATEGORY_NOT_FOUND) {
+                ana.recordTransaction(ledger.request(1, category = "none"))
+            }
+            assertError(invalid, ErrorCodes.ACCOUNT_NOT_FOUND) {
+                ana.recordTransaction(ledger.request(1).copy(accountId = ""))
+            }
+            for (date in listOf("15/01/2026", "2026-02-30", "+99999-01-01")) {
+                assertError(HttpStatusCode.BadRequest, ErrorCodes.INVALID_REQUEST) {
+                    ana.recordTransaction(ledger.request(1, date))
+                }
+            }
+        }
+
+    @Test
+    fun `what belongs to another user does not exist`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val eva = signedIn("eva")
+            val lunch = ledger.user.recordTransaction(ledger.request(100))
+            val missing = HttpStatusCode.NotFound
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.renameAccount(ledger.bank, "Mine") }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.renameCategory(ledger.food, "Mine") }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.changeCategoryColor(ledger.food, "#000000") }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.updateTransaction(lunch, ledger.request(1)) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.deleteTransaction(lunch) }
+            assertEquals(0, eva.transactions(TransactionFilterDto(accountId = ledger.bank)).total)
+            assertEquals(emptyList(), eva.accounts())
+            assertEquals(1, ledger.user.transactions().total)
+        }
+
+    @Test
+    fun `the first transaction locks the base currency`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            ana.changePreferences(ana.profile().preferences.copy(baseCurrency = "USD"))
+            ana.recordTransaction(ledger.request(100))
+            assertTrue(ana.profile().baseCurrencyLocked)
+            assertError(HttpStatusCode.Conflict, ErrorCodes.BASE_CURRENCY_LOCKED) {
+                ana.changePreferences(ana.profile().preferences.copy(baseCurrency = "EUR"))
+            }
+        }
+
+    @Test
+    fun `read models are rebuilt from the events`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            ana.recordTransaction(ledger.request(100))
+            ana.renameAccount(ledger.bank, "Main")
+            val before = listOf(ana.accounts(), ana.categories(), ana.transactions(), ana.profile())
+            database.execute(
+                "TRUNCATE accounts, categories, transactions, users, users_with_transactions, projections",
+            )
+            Backend(backend.config, database, Clock.systemUTC()).start()
+            assertEquals(before, listOf(ana.accounts(), ana.categories(), ana.transactions(), ana.profile()))
+        }
+}

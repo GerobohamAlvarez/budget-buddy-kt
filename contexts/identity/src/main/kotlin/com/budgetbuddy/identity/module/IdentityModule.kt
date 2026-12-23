@@ -1,6 +1,7 @@
 package com.budgetbuddy.identity.module
 
 import com.budgetbuddy.identity.application.handler.ChangePreferencesHandler
+import com.budgetbuddy.identity.application.handler.FirstTransactionProjectionHandler
 import com.budgetbuddy.identity.application.handler.GetProfileHandler
 import com.budgetbuddy.identity.application.handler.RegisterUserHandler
 import com.budgetbuddy.identity.application.handler.UpdateProfileHandler
@@ -44,6 +45,7 @@ class IdentityModule(
     override val eventHandlers: List<EventHandler<*>> =
         listOf(
             UserDirectoryProjectionHandler(users),
+            FirstTransactionProjectionHandler(users),
             // kordon:event-handlers
         )
 }

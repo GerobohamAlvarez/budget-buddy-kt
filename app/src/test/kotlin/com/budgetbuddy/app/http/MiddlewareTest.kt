@@ -14,6 +14,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 
 import com.budgetbuddy.api.ApiJson
@@ -23,11 +24,16 @@ import com.budgetbuddy.api.ErrorDto
 import com.budgetbuddy.api.HealthDto
 import com.budgetbuddy.app.AppConfig
 import com.budgetbuddy.app.Backend
+import com.budgetbuddy.platform.testing.TestDatabase
 import com.budgetbuddy.sharedkernel.domain.UserId
 
 class MiddlewareTest {
     private val config = AppConfig(0, "test-secret-".repeat(4), listOf("http://localhost:8090"))
-    private val backend = Backend(config, Clock.systemUTC())
+    private val database = TestDatabase.create()
+    private val backend = Backend(config, database, Clock.systemUTC())
+
+    @AfterEach
+    fun closeDatabase() = database.close()
 
     private fun api(test: suspend ApplicationTestBuilder.() -> Unit) =
         testApplication {

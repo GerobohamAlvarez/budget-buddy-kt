@@ -14,4 +14,11 @@ object ErrorCodes {
     const val WEAK_PASSWORD = "weak_password"
     const val INVALID_NAME = "invalid_name"
     const val BASE_CURRENCY_LOCKED = "base_currency_locked"
+
+    const val INVALID_AMOUNT = "invalid_amount"
+    const val INVALID_COLOR = "invalid_color"
+    const val INVALID_DESCRIPTION = "invalid_description"
+    const val CATEGORY_NAME_TAKEN = "category_name_taken"
+    const val ACCOUNT_NOT_FOUND = "account_not_found"
+    const val CATEGORY_NOT_FOUND = "category_not_found"
 }

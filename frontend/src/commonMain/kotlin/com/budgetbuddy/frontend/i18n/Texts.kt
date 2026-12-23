@@ -37,6 +37,47 @@ interface Texts {
     val password: String
     val enter: String
     val language: String
+    val noAccount: String
+    val registerLink: String
+    val createYourAccount: String
+    val haveAccount: String
+    val name: String
+    val baseCurrency: String
+    val createAccount: String
+    val defaultCategoriesNote: String
+    val required: String
+    val loading: String
+    val retry: String
+    val save: String
+    val saved: String
+    val profileTitle: String
+    val profileSubtitle: String
+    val preferences: String
+    val theme: String
+    val themeSystem: String
+    val themeLight: String
+    val themeDark: String
+    val dateFormat: String
+    val dayMonthYear: String
+    val monthDayYear: String
+    val yearMonthDay: String
+    val firstDayOfWeek: String
+    val monday: String
+    val saturday: String
+    val sunday: String
+    val baseCurrencyNote: String
+    val sessionExpired: String
+    val errorInvalidCredentials: String
+    val errorEmailTaken: String
+    val errorInvalidEmail: String
+    val errorWeakPassword: String
+    val errorInvalidName: String
+    val errorCurrencyLocked: String
+    val errorConflict: String
+    val errorNotFound: String
+    val errorInvalidRequest: String
+    val errorNetwork: String
+    val errorUnexpected: String
     val monthNames: List<String>
 }
 

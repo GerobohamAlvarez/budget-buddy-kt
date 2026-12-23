@@ -1,0 +1,57 @@
+package com.budgetbuddy.ledger.events
+
+import java.time.LocalDate
+import kotlinx.serialization.Contextual
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+import com.budgetbuddy.sharedkernel.domain.DomainEvent
+import com.budgetbuddy.sharedkernel.domain.Money
+import com.budgetbuddy.sharedkernel.domain.UserId
+import com.budgetbuddy.sharedkernel.domain.ValueObject
+
+/**
+ * Events of `Transaction`. Each one carries the data before and after the change, so whoever adds up
+ * amounts needs no other source.
+ */
+@Serializable
+sealed interface TransactionEvent : DomainEvent {
+    val transactionId: TransactionId
+    val userId: UserId
+}
+
+@Serializable
+@SerialName("ledger.TransactionRecorded.v1")
+data class TransactionRecorded(
+    @Contextual override val transactionId: TransactionId,
+    @Contextual override val userId: UserId,
+    val details: TransactionDetails,
+) : TransactionEvent
+
+@Serializable
+@SerialName("ledger.TransactionUpdated.v1")
+data class TransactionUpdated(
+    @Contextual override val transactionId: TransactionId,
+    @Contextual override val userId: UserId,
+    val previous: TransactionDetails,
+    val details: TransactionDetails,
+) : TransactionEvent
+
+@Serializable
+@SerialName("ledger.TransactionDeleted.v1")
+data class TransactionDeleted(
+    @Contextual override val transactionId: TransactionId,
+    @Contextual override val userId: UserId,
+    val details: TransactionDetails,
+) : TransactionEvent
+
+/** What a transaction is. [amount] is always positive; [kind] says if it adds or subtracts. */
+@Serializable
+data class TransactionDetails(
+    @Contextual val accountId: AccountId,
+    @Contextual val categoryId: CategoryId,
+    val kind: TransactionKind,
+    @Contextual val amount: Money,
+    @Contextual val date: LocalDate,
+    val description: String,
+) : ValueObject

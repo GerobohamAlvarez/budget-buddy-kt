@@ -10,6 +10,7 @@ import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import org.junit.jupiter.api.AfterEach
 
 import com.budgetbuddy.api.ApiException
 import com.budgetbuddy.api.ApiJson
@@ -18,11 +19,16 @@ import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.ErrorDto
 import com.budgetbuddy.api.RegisterRequest
 import com.budgetbuddy.app.http.budgetBuddyApi
+import com.budgetbuddy.platform.testing.TestDatabase
 
 /** Base of the API tests: the whole backend, used through the client the frontend uses. */
 abstract class ApiTest {
+    protected val database = TestDatabase.create()
     protected val backend =
-        Backend(AppConfig(0, "test-secret-".repeat(4), emptyList(), bcryptCost = 4), Clock.systemUTC())
+        Backend(AppConfig(0, "test-secret-".repeat(4), bcryptCost = 4), database, Clock.systemUTC())
+
+    @AfterEach
+    fun closeDatabase() = database.close()
 
     protected fun api(test: suspend ApplicationTestBuilder.() -> Unit) =
         testApplication {

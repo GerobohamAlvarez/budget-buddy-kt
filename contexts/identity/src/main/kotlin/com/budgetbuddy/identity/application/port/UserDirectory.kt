@@ -23,4 +23,11 @@ interface UserDirectory {
 
     /** Adds the user, or replaces the one with the same id. */
     suspend fun save(user: UserRecord)
+
+    suspend fun clear()
+
+    /** From now on [UserRecord.hasTransactions] is true for the user. [save] does not change it. */
+    suspend fun markWithTransactions(userId: UserId)
+
+    suspend fun clearMarks()
 }

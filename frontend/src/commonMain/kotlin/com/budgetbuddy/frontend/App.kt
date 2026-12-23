@@ -11,10 +11,12 @@ import androidx.compose.ui.Modifier
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.screens.AuthScreen
+import com.budgetbuddy.frontend.screens.ProfileScreen
 import com.budgetbuddy.frontend.theme.BudgetBuddyTheme
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.AppLayout
 import com.budgetbuddy.frontend.ui.Heading
+import com.budgetbuddy.frontend.ui.Loaded
 
 /** The whole app: the login without a session, and the pages behind it with one. */
 @Composable
@@ -26,9 +28,19 @@ fun App(platform: ClientPlatform) {
                 if (state.token == null) {
                     AuthScreen(state)
                 } else {
-                    AppLayout(state) { Heading(state.page.title(LocalTexts.current)) }
+                    AppLayout(state) {
+                        Loaded(state, state.token, load = { state.loadProfile() }) { CurrentPage(state) }
+                    }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CurrentPage(state: AppState) {
+    when (state.page) {
+        Page.PROFILE -> ProfileScreen(state)
+        else -> Heading(state.page.title(LocalTexts.current))
     }
 }

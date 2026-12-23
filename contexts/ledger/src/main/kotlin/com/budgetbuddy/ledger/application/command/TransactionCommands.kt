@@ -1,0 +1,36 @@
+package com.budgetbuddy.ledger.application.command
+
+import java.time.LocalDate
+
+import com.budgetbuddy.ledger.domain.aggregate.TransactionError
+import com.budgetbuddy.ledger.events.AccountId
+import com.budgetbuddy.ledger.events.CategoryId
+import com.budgetbuddy.ledger.events.TransactionId
+import com.budgetbuddy.sharedkernel.domain.Money
+import com.budgetbuddy.sharedkernel.domain.UserId
+
+/** What the user fills in. The kind, expense or income, is the one of the category. */
+data class TransactionData(
+    val accountId: AccountId,
+    val categoryId: CategoryId,
+    val amount: Money,
+    val date: LocalDate,
+    val description: String,
+)
+
+data class RecordTransactionCommand(
+    val transactionId: TransactionId,
+    val userId: UserId,
+    val data: TransactionData,
+) : LedgerCommand<TransactionError>
+
+data class UpdateTransactionCommand(
+    val transactionId: TransactionId,
+    val userId: UserId,
+    val data: TransactionData,
+) : LedgerCommand<TransactionError>
+
+data class DeleteTransactionCommand(
+    val transactionId: TransactionId,
+    val userId: UserId,
+) : LedgerCommand<TransactionError>
