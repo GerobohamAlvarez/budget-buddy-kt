@@ -11,6 +11,7 @@ import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
@@ -113,6 +114,8 @@ class BudgetBuddyClient(
             "category" to filter.categoryId,
             "kind" to filter.kind,
             "text" to filter.text,
+            "status" to filter.status,
+            "origin" to filter.origin,
             "limit" to limit,
             "offset" to offset,
         ).body()
@@ -128,8 +131,141 @@ class BudgetBuddyClient(
     }
 
     suspend fun deleteTransaction(id: String) {
-        http.delete("$baseUrl/api/transactions/$id").orThrow()
+        delete("/transactions/$id")
     }
+
+    /** Every transaction that [filter] accepts, as CSV. */
+    suspend fun exportTransactions(filter: TransactionFilterDto = TransactionFilterDto()): String =
+        get(
+            "/transactions/export",
+            "month" to filter.month,
+            "account" to filter.accountId,
+            "category" to filter.categoryId,
+            "kind" to filter.kind,
+            "text" to filter.text,
+            "status" to filter.status,
+            "origin" to filter.origin,
+        ).bodyAsText()
+
+    /** Confirms a pending transaction: from now on it counts. */
+    suspend fun payTransaction(id: String) {
+        post("/transactions/$id/pay")
+    }
+
+    /** This time the pending transaction does not happen. */
+    suspend fun skipTransaction(id: String) {
+        post("/transactions/$id/skip")
+    }
+
+    suspend fun recordTransfer(request: TransferRequest): String =
+        send(HttpMethod.Post, "/transfers", request).body<CreatedDto>().id
+
+    suspend fun updateTransfer(
+        id: String,
+        request: TransferRequest,
+    ) {
+        send(HttpMethod.Put, "/transfers/$id", request)
+    }
+
+    suspend fun deleteTransfer(id: String) {
+        delete("/transfers/$id")
+    }
+
+    suspend fun archiveAccount(id: String) {
+        post("/accounts/$id/archive")
+    }
+
+    suspend fun restoreAccount(id: String) {
+        post("/accounts/$id/restore")
+    }
+
+    /** What the category has moves to [replacementId], needed only if it has something. */
+    suspend fun deleteCategory(
+        id: String,
+        replacementId: String? = null,
+    ) {
+        http.delete("$baseUrl/api/categories/$id") { parameter("replacement", replacementId) }.orThrow()
+    }
+
+    suspend fun recurrences(): List<RecurrenceDto> = get("/recurrences").body()
+
+    suspend fun createRecurrence(request: RecurrenceRequest): String =
+        send(HttpMethod.Post, "/recurrences", request).body<CreatedDto>().id
+
+    suspend fun updateRecurrence(
+        id: String,
+        request: RecurrenceRequest,
+    ) {
+        send(HttpMethod.Put, "/recurrences/$id", request)
+    }
+
+    suspend fun stopRecurrence(id: String) {
+        delete("/recurrences/$id")
+    }
+
+    /** Generates now what the daily job would. */
+    suspend fun generateOccurrences() {
+        post("/recurrences/generate")
+    }
+
+    suspend fun rules(): List<RuleDto> = get("/rules").body()
+
+    suspend fun createRule(request: RuleRequest): String =
+        send(HttpMethod.Post, "/rules", request).body<CreatedDto>().id
+
+    suspend fun deleteRule(id: String) {
+        delete("/rules/$id")
+    }
+
+    suspend fun previewStatement(request: StatementRequest): StatementPreviewDto =
+        send(HttpMethod.Post, "/imports/preview", request).body()
+
+    suspend fun importTransactions(request: ImportRequest) {
+        send(HttpMethod.Post, "/imports", request)
+    }
+
+    /** Budgets of [month], this one if it is null. */
+    suspend fun budgets(month: String? = null): List<BudgetDto> = get("/budgets", "month" to month).body()
+
+    suspend fun setBudget(
+        categoryId: String,
+        limitMinor: Long,
+    ) {
+        send(HttpMethod.Put, "/budgets/$categoryId", BudgetRequest(limitMinor))
+    }
+
+    suspend fun removeBudget(categoryId: String) {
+        delete("/budgets/$categoryId")
+    }
+
+    suspend fun monthlySummary(month: String? = null): MonthlySummaryDto =
+        get("/reports/summary", "month" to month).body()
+
+    /** The 12 months that end in [month], this one if it is null. */
+    suspend fun evolution(month: String? = null): List<EvolutionMonthDto> =
+        get("/reports/evolution", "month" to month).body()
+
+    suspend fun forecast(): ForecastDto? = get("/reports/forecast").body<ForecastResponse>().forecast
+
+    /** Ends every other session; the new one replaces this. */
+    suspend fun changePassword(request: PasswordRequest): SessionDto =
+        send(HttpMethod.Put, "/me/password", request).body()
+
+    suspend fun accessTokens(): List<AccessTokenDto> = get("/me/tokens").body()
+
+    suspend fun issueAccessToken(request: NewTokenRequest): IssuedTokenDto =
+        send(HttpMethod.Post, "/me/tokens", request).body()
+
+    suspend fun revokeAccessToken(id: String) {
+        delete("/me/tokens/$id")
+    }
+
+    /** The last calls of assistants, newest first. */
+    suspend fun mcpCalls(): List<McpCallDto> = get("/me/mcp-calls").body()
+
+    private suspend fun post(path: String) = http.post("$baseUrl/api$path").orThrow()
+
+    private suspend fun delete(path: String) = http.delete("$baseUrl/api$path").orThrow()
 
     /** Sends the [parameters] that are not null. */
     private suspend fun get(

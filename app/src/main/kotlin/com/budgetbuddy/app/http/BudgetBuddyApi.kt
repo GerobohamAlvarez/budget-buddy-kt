@@ -34,6 +34,9 @@ import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.ErrorDto
 import com.budgetbuddy.api.HealthDto
 import com.budgetbuddy.app.Backend
+import com.budgetbuddy.app.mcp.budgetBuddyMcp
+import com.budgetbuddy.identity.application.query.GetCredentialsVersionQuery
+import com.budgetbuddy.platform.security.JwtTokens
 import com.budgetbuddy.sharedkernel.domain.UserId
 import com.budgetbuddy.sharedkernel.infrastructure.ConcurrencyConflict
 
@@ -60,16 +63,29 @@ fun Application.budgetBuddyApi(
             allowMethod(HttpMethod.Delete)
         }
     }
+    budgetBuddyMcp(backend)
     routing {
         get("/health") { call.respond(HealthDto("ok")) }
         route("/api") {
             get("/health") { call.respond(HealthDto("ok")) }
+            get("/openapi.json") { call.respond(openApi) }
             authRoutes(backend)
             authenticate(SESSION_AUTH) {
                 profileRoutes(backend)
                 accountRoutes(backend)
                 categoryRoutes(backend)
                 transactionRoutes(backend)
+                accessRoutes(backend)
+                accountArchiveRoutes(backend)
+                categoryDeletionRoutes(backend)
+                occurrenceRoutes(backend)
+                transferRoutes(backend)
+                recurrenceRoutes(backend)
+                budgetRoutes(backend)
+                reportRoutes(backend)
+                ruleRoutes(backend)
+                importRoutes(backend)
+                exportRoutes(backend)
                 privateRoutes()
             }
         }
@@ -88,7 +104,10 @@ private fun Application.installSessions(backend: Backend) {
         jwt(SESSION_AUTH) {
             verifier(backend.tokens.verifier)
             validate { credential ->
-                credential.subject?.takeIf { it.isNotBlank() }?.let { JWTPrincipal(credential.payload) }
+                val user = credential.subject?.takeIf { it.isNotBlank() } ?: return@validate null
+                val current = backend.queryBus.ask(GetCredentialsVersionQuery(UserId(user)))
+                val signedWith = credential.payload.getClaim(JwtTokens.CREDENTIALS_CLAIM).asString()
+                if (current != null && current == signedWith) JWTPrincipal(credential.payload) else null
             }
             challenge { _, _ ->
                 call.respond(

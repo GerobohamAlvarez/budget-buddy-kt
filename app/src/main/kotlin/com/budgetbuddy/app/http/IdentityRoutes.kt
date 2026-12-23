@@ -6,28 +6,44 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
+import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 
+import com.budgetbuddy.api.AccessTokenDto
 import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.IssuedTokenDto
 import com.budgetbuddy.api.LoginRequest
+import com.budgetbuddy.api.McpCallDto
+import com.budgetbuddy.api.NewTokenRequest
+import com.budgetbuddy.api.PasswordRequest
 import com.budgetbuddy.api.PreferencesDto
 import com.budgetbuddy.api.ProfileDto
 import com.budgetbuddy.api.RegisterRequest
 import com.budgetbuddy.api.SessionDto
 import com.budgetbuddy.api.UpdateProfileRequest
 import com.budgetbuddy.app.Backend
+import com.budgetbuddy.identity.application.command.ChangePasswordCommand
 import com.budgetbuddy.identity.application.command.ChangePreferencesCommand
+import com.budgetbuddy.identity.application.command.IssueAccessTokenCommand
 import com.budgetbuddy.identity.application.command.RegisterUserCommand
+import com.budgetbuddy.identity.application.command.RevokeAccessTokenCommand
 import com.budgetbuddy.identity.application.command.UpdateProfileCommand
+import com.budgetbuddy.identity.application.query.GetCredentialsVersionQuery
 import com.budgetbuddy.identity.application.query.GetProfileQuery
+import com.budgetbuddy.identity.application.query.ListAccessTokensQuery
 import com.budgetbuddy.identity.application.query.VerifyCredentialsQuery
+import com.budgetbuddy.identity.domain.aggregate.AccessTokenError
 import com.budgetbuddy.identity.domain.aggregate.UserError
+import com.budgetbuddy.identity.events.AccessScope
+import com.budgetbuddy.identity.events.AccessTokenId
 import com.budgetbuddy.identity.events.DateFormat
 import com.budgetbuddy.identity.events.Language
 import com.budgetbuddy.identity.events.Preferences
 import com.budgetbuddy.identity.events.Theme
+import com.budgetbuddy.identity.events.TokenHash
+import com.budgetbuddy.platform.security.PersonalTokens
 import com.budgetbuddy.sharedkernel.domain.Currency
 import com.budgetbuddy.sharedkernel.domain.UserId
 import com.budgetbuddy.sharedkernel.domain.getOrElse
@@ -47,7 +63,7 @@ fun Route.authRoutes(backend: Backend) {
                     request.preferences.toDomain(),
                 ),
             ).getOrElse { throw it.toApiError() }
-        call.respond(HttpStatusCode.Created, SessionDto(backend.tokens.issue(userId)))
+        call.respond(HttpStatusCode.Created, SessionDto(backend.newSession(userId)))
     }
     post("/auth/login") {
         val request = call.receive<LoginRequest>()
@@ -58,7 +74,7 @@ fun Route.authRoutes(backend: Backend) {
                     ErrorCodes.INVALID_CREDENTIALS,
                     "Wrong email or password",
                 )
-        call.respond(SessionDto(backend.tokens.issue(userId)))
+        call.respond(SessionDto(backend.newSession(userId)))
     }
 }
 
@@ -87,6 +103,57 @@ fun Route.profileRoutes(backend: Backend) {
     }
 }
 
+fun Route.accessRoutes(backend: Backend) {
+    put("/me/password") {
+        val request = call.receive<PasswordRequest>()
+        backend.commandBus
+            .dispatch(ChangePasswordCommand(call.userId, request.currentPassword, request.newPassword))
+            .getOrElse { throw it.toApiError() }
+        call.respond(SessionDto(backend.newSession(call.userId)))
+    }
+    get("/me/tokens") {
+        call.respond(
+            backend.queryBus.ask(ListAccessTokensQuery(call.userId)).map {
+                AccessTokenDto(it.tokenId.value, it.name, it.scope.apiName, it.issuedOn.toString())
+            },
+        )
+    }
+    post("/me/tokens") {
+        val request = call.receive<NewTokenRequest>()
+        val id = AccessTokenId()
+        val token = PersonalTokens.create()
+        val scope = parseEnum<AccessScope>("scope", request.scope)
+        backend.commandBus
+            .dispatch(
+                IssueAccessTokenCommand(id, call.userId, request.name, scope, TokenHash(PersonalTokens.hash(token))),
+            ).getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.Created, IssuedTokenDto(id.value, token))
+    }
+    delete("/me/tokens/{id}") {
+        backend.commandBus
+            .dispatch(RevokeAccessTokenCommand(AccessTokenId(call.id), call.userId))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.NoContent)
+    }
+    get("/me/mcp-calls") {
+        call.respond(
+            backend.mcpCalls.last(call.userId).map {
+                McpCallDto(it.tokenName, it.tool, it.calledAt.toString(), it.errorCode)
+            },
+        )
+    }
+}
+
+private suspend fun Backend.newSession(userId: UserId): String =
+    tokens.issue(userId, checkNotNull(queryBus.ask(GetCredentialsVersionQuery(userId))) { "The user has no password" })
+
+private fun AccessTokenError.toApiError(): ApiError =
+    when (this) {
+        AccessTokenError.NotFound -> notFound("Token")
+        AccessTokenError.AlreadyExists -> conflict("The token already exists")
+        AccessTokenError.InvalidName -> unprocessable(ErrorCodes.INVALID_NAME, "The name needs 1 to 80 characters")
+    }
+
 private fun UserError.toApiError(): ApiError =
     when (this) {
         UserError.NotFound -> {
@@ -103,6 +170,10 @@ private fun UserError.toApiError(): ApiError =
 
         UserError.InvalidEmail -> {
             ApiError(HttpStatusCode.UnprocessableEntity, ErrorCodes.INVALID_EMAIL, "The email is not valid")
+        }
+
+        UserError.WrongPassword -> {
+            unprocessable(ErrorCodes.WRONG_PASSWORD, "The current password is not correct")
         }
 
         UserError.WeakPassword -> {

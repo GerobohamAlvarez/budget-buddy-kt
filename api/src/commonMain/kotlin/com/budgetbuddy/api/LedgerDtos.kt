@@ -15,6 +15,8 @@ data class AccountDto(
     val name: String,
     val type: String,
     val balanceMinor: Long,
+    /** It no longer takes part in new transactions. */
+    val archived: Boolean = false,
 )
 
 @Serializable
@@ -34,13 +36,14 @@ data class ColorRequest(
     val color: String,
 )
 
-/** [kind]: `expense` or `income`. [color]: `#RRGGBB`. */
+/** [kind]: `expense` or `income`. [color]: `#RRGGBB`. [transactionCount] only comes in the list of categories. */
 @Serializable
 data class CategoryDto(
     val id: String,
     val name: String,
     val kind: String,
     val color: String,
+    val transactionCount: Int = 0,
 )
 
 @Serializable
@@ -60,18 +63,30 @@ data class TransactionRequest(
     val description: String = "",
 )
 
+/**
+ * A transaction, or a transfer: a transfer has no [category] and goes to [toAccountId].
+ *
+ * @property kind `expense`, `income` or `transfer`.
+ * @property status `paid` or `pending`; a pending one does not count yet in balances and reports.
+ * @property origin `manual`, `recurring` or `imported`.
+ */
 @Serializable
 data class TransactionDto(
     val id: String,
     val accountId: String,
     val accountName: String,
-    val category: CategoryDto,
+    val category: CategoryDto?,
     val amountMinor: Long,
     val date: String,
     val description: String,
+    val kind: String,
+    val toAccountId: String? = null,
+    val toAccountName: String? = null,
+    val status: String = "paid",
+    val origin: String = "manual",
 )
 
-/** [total], [incomeMinor] and [expenseMinor] add up the transactions of every page. */
+/** [total], [incomeMinor] and [expenseMinor] add up every page; the amounts, only what is paid. */
 @Serializable
 data class TransactionPageDto(
     val items: List<TransactionDto>,
@@ -87,4 +102,6 @@ data class TransactionFilterDto(
     val categoryId: String? = null,
     val kind: String? = null,
     val text: String? = null,
+    val status: String? = null,
+    val origin: String? = null,
 )

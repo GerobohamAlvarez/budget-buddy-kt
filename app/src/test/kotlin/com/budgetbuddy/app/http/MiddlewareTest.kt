@@ -4,6 +4,7 @@ import java.time.Clock
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
+import com.auth0.jwt.JWT
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -22,10 +23,10 @@ import com.budgetbuddy.api.BudgetBuddyClient
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.ErrorDto
 import com.budgetbuddy.api.HealthDto
+import com.budgetbuddy.api.RegisterRequest
 import com.budgetbuddy.app.AppConfig
 import com.budgetbuddy.app.Backend
 import com.budgetbuddy.platform.testing.TestDatabase
-import com.budgetbuddy.sharedkernel.domain.UserId
 
 class MiddlewareTest {
     private val config = AppConfig(0, "test-secret-".repeat(4), listOf("http://localhost:8090"))
@@ -46,6 +47,9 @@ class MiddlewareTest {
             }
             test()
         }
+
+    private suspend fun ApplicationTestBuilder.session() =
+        BudgetBuddyClient(client).register(RegisterRequest("ana@example.com", "correct horse", "Ana")).token
 
     private fun errorIn(body: String) = ApiJson.decodeFromString<ErrorDto>(body)
 
@@ -69,14 +73,15 @@ class MiddlewareTest {
     @Test
     fun `the user comes from the token`() =
         api {
-            val token = backend.tokens.issue(UserId("ana"))
-            assertEquals("ana", client.get("/api/whoami") { bearerAuth(token) }.bodyAsText())
+            val token = session()
+            val subject = JWT.decode(token).subject
+            assertEquals(subject, client.get("/api/whoami") { bearerAuth(token) }.bodyAsText())
         }
 
     @Test
     fun `errors have a code and hide internal details`() =
         api {
-            val token = backend.tokens.issue(UserId("ana"))
+            val token = session()
             val missing = client.get("/api/missing") { bearerAuth(token) }
             assertEquals(HttpStatusCode.NotFound, missing.status)
             assertEquals(ErrorDto(ErrorCodes.NOT_FOUND, "Thing not found"), errorIn(missing.bodyAsText()))

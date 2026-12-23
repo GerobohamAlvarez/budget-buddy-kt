@@ -19,5 +19,8 @@ fun main() {
     val backend = Backend(config, database, Clock.systemDefaultZone())
     val rebuilt = runBlocking { backend.start() }
     if (rebuilt.isNotEmpty()) LoggerFactory.getLogger("startup").info("Rebuilt read models: {}", rebuilt)
-    embeddedServer(Netty, port = config.port) { budgetBuddyApi(backend) }.start(wait = true)
+    embeddedServer(Netty, port = config.port) {
+        budgetBuddyApi(backend)
+        backend.dailyJob.start(this)
+    }.start(wait = true)
 }

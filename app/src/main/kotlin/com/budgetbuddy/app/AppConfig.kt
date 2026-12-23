@@ -10,6 +10,8 @@ data class AppConfig(
     val allowedOrigins: List<String> = emptyList(),
     val database: DatabaseConfig? = null,
     val bcryptCost: Int = Bcrypt.DEFAULT_COST,
+    /** Hosts that may be in the address of the MCP server; the rest are rejected against DNS rebinding. */
+    val mcpAllowedHosts: List<String> = listOf("localhost", "127.0.0.1", "[::1]"),
 ) {
     override fun toString(): String = "AppConfig(port=$port, allowedOrigins=$allowedOrigins)"
 

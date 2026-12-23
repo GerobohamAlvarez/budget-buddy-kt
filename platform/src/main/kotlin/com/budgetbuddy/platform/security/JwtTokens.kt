@@ -24,13 +24,18 @@ class JwtTokens(
     val verifier: JWTVerifier =
         (JWT.require(algorithm).withIssuer(ISSUER).withAudience(AUDIENCE) as JWTVerifier.BaseVerification).build(clock)
 
-    fun issue(userId: UserId): String {
+    /** [credentials] changes with the password, so a new password makes the older tokens invalid. */
+    fun issue(
+        userId: UserId,
+        credentials: String,
+    ): String {
         val now = clock.instant()
         return JWT
             .create()
             .withIssuer(ISSUER)
             .withAudience(AUDIENCE)
             .withSubject(userId.value)
+            .withClaim(CREDENTIALS_CLAIM, credentials)
             .withIssuedAt(now)
             .withExpiresAt(now.plus(validity))
             .sign(algorithm)
@@ -39,6 +44,7 @@ class JwtTokens(
     companion object {
         const val ISSUER = "budget-buddy"
         const val AUDIENCE = "budget-buddy-web"
+        const val CREDENTIALS_CLAIM = "cred"
         const val MIN_SECRET_LENGTH = 32
     }
 }

@@ -28,6 +28,8 @@ dependencies {
     implementation(libs.ktor.server.auth)
     implementation(libs.ktor.server.auth.jwt)
     implementation(libs.ktor.serialization.kotlinx.json)
+    implementation(libs.mcp.server)
+    implementation(libs.commons.csv)
     implementation(libs.logback.classic)
     // Every bounded context in contexts/ (the same convention as settings.gradle.kts).
     rootProject
@@ -47,6 +49,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.content.negotiation)
+    testImplementation(libs.mcp.client)
     testImplementation(libs.konsist)
     testRuntimeOnly(libs.junit.platform.launcher)
 }

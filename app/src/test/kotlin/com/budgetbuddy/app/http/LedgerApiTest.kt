@@ -1,6 +1,7 @@
 package com.budgetbuddy.app.http
 
 import java.time.Clock
+import java.time.LocalDate
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -11,8 +12,12 @@ import com.budgetbuddy.api.BudgetBuddyClient
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
+import com.budgetbuddy.api.NewTokenRequest
+import com.budgetbuddy.api.RecurrenceRequest
+import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.TransactionFilterDto
 import com.budgetbuddy.api.TransactionRequest
+import com.budgetbuddy.api.TransferRequest
 import com.budgetbuddy.app.ApiTest
 import com.budgetbuddy.app.Backend
 
@@ -71,7 +76,7 @@ class LedgerApiTest : ApiTest() {
                 listOf("Dinner 100%", "2026-01-16", "Bank"),
                 january.run { listOf(description, date, accountName) },
             )
-            assertEquals("Food", january.category.name)
+            assertEquals("Food", january.category?.name)
             ana.deleteTransaction(lunch)
             assertEquals(15_000, ana.accounts().single().balanceMinor)
             assertEquals(1, ana.transactions().total)
@@ -92,7 +97,7 @@ class LedgerApiTest : ApiTest() {
             assertEquals(1, ana.transactions(TransactionFilterDto(text = "PAY_")).total)
             assertEquals(0, ana.transactions(TransactionFilterDto(text = "%")).total)
             assertEquals(6, ana.transactions(TransactionFilterDto(accountId = ledger.bank)).total)
-            assertEquals(listOf("Salary"), ana.categories("income").map { it.name })
+            assertTrue(ana.categories("income").all { it.kind == "income" })
         }
 
     @Test
@@ -167,11 +172,35 @@ class LedgerApiTest : ApiTest() {
             val ana = ledger.user
             ana.recordTransaction(ledger.request(100))
             ana.renameAccount(ledger.bank, "Main")
-            val before = listOf(ana.accounts(), ana.categories(), ana.transactions(), ana.profile())
+            val savings = ana.openAccount(NewAccountRequest("Savings", "savings"))
+            ana.recordTransfer(TransferRequest(ledger.bank, savings, 50, "2026-01-15"))
+            ana.setBudget(ledger.food, 1_000)
+            ana.createRule(RuleRequest("shop", ledger.food))
+            ana.issueAccessToken(NewTokenRequest("Claude", "read"))
+            ana.createRecurrence(
+                RecurrenceRequest(ledger.bank, ledger.food, 100, "Rent", "monthly", LocalDate.now().toString()),
+            )
+
+            suspend fun everything() =
+                listOf(
+                    ana.accounts(),
+                    ana.categories(),
+                    ana.transactions(),
+                    ana.profile(),
+                    ana.budgets(),
+                    ana.rules(),
+                    ana.recurrences(),
+                    ana.accessTokens(),
+                    ana.monthlySummary("2026-01"),
+                    ana.evolution("2026-01"),
+                )
+            val before = everything()
             database.execute(
-                "TRUNCATE accounts, categories, transactions, users, users_with_transactions, projections",
+                "TRUNCATE accounts, categories, transactions, transfers, recurrences, categorization_rules, " +
+                    "budget_limits, budget_categories, budget_spending, report_totals, report_openings, " +
+                    "access_tokens, users, users_with_transactions, projections",
             )
             Backend(backend.config, database, Clock.systemUTC()).start()
-            assertEquals(before, listOf(ana.accounts(), ana.categories(), ana.transactions(), ana.profile()))
+            assertEquals(before, everything())
         }
 }

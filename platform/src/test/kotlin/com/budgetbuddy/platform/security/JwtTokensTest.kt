@@ -19,14 +19,14 @@ class JwtTokensTest {
 
     @Test
     fun `token carries the user until it expires`() {
-        val token = at(start).issue(UserId("ana"))
+        val token = at(start).issue(UserId("ana"), "v1")
         assertEquals("ana", at(start + Duration.ofMinutes(59)).verifier.verify(token).subject)
         assertFailsWith<JWTVerificationException> { at(start + Duration.ofMinutes(61)).verifier.verify(token) }
     }
 
     @Test
     fun `rejects a token signed with another secret`() {
-        val token = JwtTokens("b".repeat(32), FixedClock(start)).issue(UserId("ana"))
+        val token = JwtTokens("b".repeat(32), FixedClock(start)).issue(UserId("ana"), "v1")
         assertFailsWith<JWTVerificationException> { at(start).verifier.verify(token) }
     }
 

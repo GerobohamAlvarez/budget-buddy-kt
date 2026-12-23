@@ -7,16 +7,21 @@ import com.budgetbuddy.ledger.application.port.AccountRef
 import com.budgetbuddy.ledger.application.port.AccountView
 import com.budgetbuddy.ledger.application.port.CategoryView
 import com.budgetbuddy.ledger.application.port.LedgerView
-import com.budgetbuddy.ledger.application.port.TransactionFilter
-import com.budgetbuddy.ledger.application.port.TransactionPage
-import com.budgetbuddy.ledger.application.port.TransactionView
+import com.budgetbuddy.ledger.application.port.MovementFilter
+import com.budgetbuddy.ledger.application.port.MovementKey
+import com.budgetbuddy.ledger.application.port.MovementKind
+import com.budgetbuddy.ledger.application.port.MovementPage
+import com.budgetbuddy.ledger.application.port.MovementView
+import com.budgetbuddy.ledger.events.AccountArchived
 import com.budgetbuddy.ledger.events.AccountEvent
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.AccountOpened
 import com.budgetbuddy.ledger.events.AccountRenamed
+import com.budgetbuddy.ledger.events.AccountRestored
 import com.budgetbuddy.ledger.events.AccountType
 import com.budgetbuddy.ledger.events.CategoryColorChanged
 import com.budgetbuddy.ledger.events.CategoryCreated
+import com.budgetbuddy.ledger.events.CategoryDeleted
 import com.budgetbuddy.ledger.events.CategoryEvent
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
@@ -25,8 +30,15 @@ import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
+import com.budgetbuddy.ledger.events.TransactionOrigin
 import com.budgetbuddy.ledger.events.TransactionRecorded
+import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.ledger.events.TransactionUpdated
+import com.budgetbuddy.ledger.events.TransferDeleted
+import com.budgetbuddy.ledger.events.TransferDetails
+import com.budgetbuddy.ledger.events.TransferEvent
+import com.budgetbuddy.ledger.events.TransferRecorded
+import com.budgetbuddy.ledger.events.TransferUpdated
 import com.budgetbuddy.platform.database.Database
 import com.budgetbuddy.sharedkernel.domain.UserId
 
@@ -48,10 +60,25 @@ class JdbcLedgerView(
                 )
             }
 
+            is AccountArchived -> {
+                setArchived(event.accountId, true)
+            }
+
+            is AccountRestored -> {
+                setArchived(event.accountId, false)
+            }
+
             is AccountRenamed -> {
                 database.execute("UPDATE accounts SET name = ? WHERE account_id = ?", event.name, event.accountId.value)
             }
         }
+    }
+
+    private suspend fun setArchived(
+        id: AccountId,
+        archived: Boolean,
+    ) {
+        database.execute("UPDATE accounts SET archived = ? WHERE account_id = ?", archived, id.value)
     }
 
     override suspend fun apply(event: CategoryEvent) {
@@ -72,6 +99,10 @@ class JdbcLedgerView(
                 database.execute("UPDATE categories SET name = ? WHERE category_id = ?", event.name, id)
             }
 
+            is CategoryDeleted -> {
+                database.execute("DELETE FROM categories WHERE category_id = ?", id)
+            }
+
             is CategoryColorChanged -> {
                 database.execute("UPDATE categories SET color = ? WHERE category_id = ?", event.color.hex, id)
             }
@@ -82,6 +113,13 @@ class JdbcLedgerView(
         when (event) {
             is TransactionRecorded -> {
                 save(event, event.details)
+                if (event.origin != TransactionOrigin.MANUAL) {
+                    database.execute(
+                        "UPDATE transactions SET origin = ? WHERE transaction_id = ?",
+                        event.origin.name,
+                        event.transactionId.value,
+                    )
+                }
             }
 
             is TransactionUpdated -> {
@@ -101,17 +139,57 @@ class JdbcLedgerView(
         database.execute(
             """
             INSERT INTO transactions (transaction_id, user_id, account_id, category_id, kind, amount_minor, date,
-                description)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                description, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (transaction_id) DO UPDATE SET
                 account_id = excluded.account_id, category_id = excluded.category_id, kind = excluded.kind,
-                amount_minor = excluded.amount_minor, date = excluded.date, description = excluded.description
+                amount_minor = excluded.amount_minor, date = excluded.date, description = excluded.description,
+                status = excluded.status
             """,
             event.transactionId.value,
             event.userId.value,
             details.accountId.value,
             details.categoryId.value,
             details.kind.name,
+            details.amount.amountMinor,
+            details.date,
+            details.description,
+            details.status.name,
+        )
+    }
+
+    override suspend fun apply(event: TransferEvent) {
+        when (event) {
+            is TransferRecorded -> {
+                save(event, event.details)
+            }
+
+            is TransferUpdated -> {
+                save(event, event.details)
+            }
+
+            is TransferDeleted -> {
+                database.execute("DELETE FROM transfers WHERE transfer_id = ?", event.transferId.value)
+            }
+        }
+    }
+
+    private suspend fun save(
+        event: TransferEvent,
+        details: TransferDetails,
+    ) {
+        database.execute(
+            """
+            INSERT INTO transfers (transfer_id, user_id, from_account_id, to_account_id, amount_minor, date, description)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (transfer_id) DO UPDATE SET
+                from_account_id = excluded.from_account_id, to_account_id = excluded.to_account_id,
+                amount_minor = excluded.amount_minor, date = excluded.date, description = excluded.description
+            """,
+            event.transferId.value,
+            event.userId.value,
+            details.fromAccountId.value,
+            details.toAccountId.value,
             details.amount.amountMinor,
             details.date,
             details.description,
@@ -130,14 +208,18 @@ class JdbcLedgerView(
         database.execute("TRUNCATE transactions")
     }
 
+    override suspend fun clearTransfers() {
+        database.execute("TRUNCATE transfers")
+    }
+
     override suspend fun accounts(userId: UserId): List<AccountView> =
         database.query(
             """
             SELECT a.*, a.opening_minor + coalesce((
-                SELECT sum(CASE t.kind WHEN 'INCOME' THEN t.amount_minor ELSE -t.amount_minor END)
-                FROM transactions t WHERE t.account_id = a.account_id
+                SELECT sum(m.signed_minor) FROM account_moves m
+                WHERE m.account_id = a.account_id AND m.status = 'PAID'
             ), 0) AS balance_minor
-            FROM accounts a WHERE a.user_id = ? ORDER BY lower(a.name), a.account_id
+            FROM accounts a WHERE a.user_id = ? ORDER BY a.archived, lower(a.name), a.account_id
             """,
             userId.value,
         ) { row ->
@@ -146,6 +228,7 @@ class JdbcLedgerView(
                 row.getString("name"),
                 AccountType.valueOf(row.getString("type")),
                 row.getLong("balance_minor"),
+                row.getBoolean("archived"),
             )
         }
 
@@ -161,54 +244,109 @@ class JdbcLedgerView(
         )
     }
 
-    override suspend fun transactions(
+    override suspend fun transactionCounts(userId: UserId): Map<CategoryId, Int> =
+        database
+            .query(
+                "SELECT category_id, count(*) FROM transactions WHERE user_id = ? GROUP BY category_id",
+                userId.value,
+            ) { CategoryId(it.getString(1)) to it.getInt(2) }
+            .toMap()
+
+    override suspend fun transactionsOf(
         userId: UserId,
-        filter: TransactionFilter,
+        categoryId: CategoryId,
+    ): List<TransactionId> =
+        database.query(
+            "SELECT transaction_id FROM transactions WHERE user_id = ? AND category_id = ? ORDER BY number",
+            userId.value,
+            categoryId.value,
+        ) { TransactionId(it.getString(1)) }
+
+    override suspend fun keysOf(
+        accountId: AccountId,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<MovementKey> =
+        database.query(
+            "SELECT date, signed_minor FROM account_moves WHERE account_id = ? AND date BETWEEN ? AND ?",
+            accountId.value,
+            from,
+            to,
+        ) { MovementKey(it.getObject(1, LocalDate::class.java), it.getLong(2)) }
+
+    override suspend fun movements(
+        userId: UserId,
+        filter: MovementFilter,
         limit: Int,
         offset: Int,
-    ): TransactionPage {
+    ): MovementPage {
         val where =
-            Conditions("t.user_id = ?", userId.value)
-                .and("t.date >= ?", filter.month?.atDay(1))
-                .and("t.date <= ?", filter.month?.atEndOfMonth())
-                .and("t.account_id = ?", filter.accountId?.value)
-                .and("t.category_id = ?", filter.categoryId?.value)
-                .and("t.kind = ?", filter.kind?.name)
-                .and("strpos(lower(t.description), lower(?)) > 0", filter.text?.trim()?.ifEmpty { null })
+            Conditions("m.user_id = ?", userId.value)
+                .and("m.date >= ?", filter.month?.atDay(1))
+                .and("m.date <= ?", filter.month?.atEndOfMonth())
+                .and("? IN (m.account_id, m.to_account_id)", filter.accountId?.value)
+                .and("m.category_id = ?", filter.categoryId?.value)
+                .and("m.kind = ?", filter.kind?.name)
+                .and("m.origin = ?", filter.origin?.name)
+                .and("m.status = ?", filter.status?.name)
+                .and("strpos(lower(m.description), lower(?)) > 0", filter.text?.trim()?.ifEmpty { null })
         val totals =
             database
                 .query(
                     """
-                    SELECT count(*), coalesce(sum(t.amount_minor) FILTER (WHERE t.kind = 'INCOME'), 0),
-                        coalesce(sum(t.amount_minor) FILTER (WHERE t.kind = 'EXPENSE'), 0)
-                    FROM transactions t WHERE ${where.sql}
+                    SELECT count(*),
+                        coalesce(sum(m.amount_minor) FILTER (WHERE m.kind = 'INCOME' AND m.status = 'PAID'), 0),
+                        coalesce(sum(m.amount_minor) FILTER (WHERE m.kind = 'EXPENSE' AND m.status = 'PAID'), 0)
+                    FROM movements m WHERE ${where.sql}
                     """,
                     *where.parameters,
-                ) { TransactionPage(emptyList(), it.getInt(1), it.getLong(2), it.getLong(3)) }
+                ) { MovementPage(emptyList(), it.getInt(1), it.getLong(2), it.getLong(3)) }
                 .single()
         val items =
             database.query(
                 """
-                SELECT t.*, a.name AS account_name, c.name, c.color
-                FROM transactions t
-                JOIN accounts a ON a.account_id = t.account_id
-                JOIN categories c ON c.category_id = t.category_id
-                WHERE ${where.sql} ORDER BY t.date DESC, t.number DESC LIMIT ? OFFSET ?
+                $SELECT_MOVEMENT
+                WHERE ${where.sql} ORDER BY m.date DESC, m.number DESC LIMIT ? OFFSET ?
                 """,
                 *where.parameters,
                 limit,
                 offset,
-            ) { row ->
-                TransactionView(
-                    TransactionId(row.getString("transaction_id")),
-                    AccountRef(AccountId(row.getString("account_id")), row.getString("account_name")),
-                    category(row),
-                    row.getLong("amount_minor"),
-                    row.getObject("date", LocalDate::class.java),
-                    row.getString("description"),
-                )
-            }
+                read = ::movement,
+            )
         return totals.copy(items = items)
+    }
+
+    override suspend fun transaction(
+        userId: UserId,
+        id: TransactionId,
+    ): MovementView? =
+        database
+            .query(
+                "$SELECT_MOVEMENT WHERE m.user_id = ? AND m.id = ? AND m.kind <> 'TRANSFER'",
+                userId.value,
+                id.value,
+                read = ::movement,
+            ).singleOrNull()
+
+    private fun movement(row: ResultSet): MovementView {
+        val kind = MovementKind.valueOf(row.getString("kind"))
+        val isTransfer = kind == MovementKind.TRANSFER
+        return MovementView(
+            row.getString("id"),
+            kind,
+            AccountRef(AccountId(row.getString("account_id")), row.getString("account_name")),
+            if (isTransfer) {
+                AccountRef(AccountId(row.getString("to_account_id")), row.getString("to_account_name"))
+            } else {
+                null
+            },
+            if (isTransfer) null else category(row),
+            row.getLong("amount_minor"),
+            row.getObject("date", LocalDate::class.java),
+            row.getString("description"),
+            TransactionStatus.valueOf(row.getString("status")),
+            TransactionOrigin.valueOf(row.getString("origin")),
+        )
     }
 
     private fun category(row: ResultSet) =
@@ -219,6 +357,15 @@ class JdbcLedgerView(
             row.getString("color"),
         )
 }
+
+private const val SELECT_MOVEMENT =
+    """
+    SELECT m.*, a.name AS account_name, b.name AS to_account_name, c.name, c.color
+    FROM movements m
+    JOIN accounts a ON a.account_id = m.account_id
+    LEFT JOIN accounts b ON b.account_id = m.to_account_id
+    LEFT JOIN categories c ON c.category_id = m.category_id
+    """
 
 /** Conditions of a WHERE joined with AND; one with a null value is left out. */
 internal class Conditions(

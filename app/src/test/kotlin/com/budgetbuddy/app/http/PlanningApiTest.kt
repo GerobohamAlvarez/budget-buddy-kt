@@ -1,0 +1,398 @@
+package com.budgetbuddy.app.http
+
+import java.time.Clock
+import java.time.Duration
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.Base64
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+import io.ktor.http.HttpStatusCode
+import org.junit.jupiter.api.Test
+
+import com.budgetbuddy.api.BudgetBuddyClient
+import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.ImportRequest
+import com.budgetbuddy.api.ImportRowDto
+import com.budgetbuddy.api.LoginRequest
+import com.budgetbuddy.api.NewAccountRequest
+import com.budgetbuddy.api.NewCategoryRequest
+import com.budgetbuddy.api.NewTokenRequest
+import com.budgetbuddy.api.PasswordRequest
+import com.budgetbuddy.api.RecurrenceRequest
+import com.budgetbuddy.api.RegisterRequest
+import com.budgetbuddy.api.RuleRequest
+import com.budgetbuddy.api.StatementRequest
+import com.budgetbuddy.api.TransactionFilterDto
+import com.budgetbuddy.api.TransactionRequest
+import com.budgetbuddy.api.TransferRequest
+import com.budgetbuddy.app.ApiTest
+import com.budgetbuddy.app.Backend
+
+/** Accounts and categories that end, transfers, recurrences, budgets, reports, statements and access. */
+class PlanningApiTest : ApiTest() {
+    private val today = LocalDate.now(java.time.ZoneOffset.UTC)
+    private val month = YearMonth.from(today).toString()
+    private val invalid = HttpStatusCode.UnprocessableEntity
+    private val missing = HttpStatusCode.NotFound
+    private val conflict = HttpStatusCode.Conflict
+
+    private inner class Home(
+        val user: BudgetBuddyClient,
+        val bank: String,
+        val savings: String,
+        val food: String,
+        val salary: String,
+    ) {
+        suspend fun spend(
+            minor: Long,
+            description: String = "",
+            date: LocalDate = today,
+        ) = user.recordTransaction(TransactionRequest(bank, food, minor, date.toString(), description))
+
+        fun transfer(minor: Long) = TransferRequest(bank, savings, minor, today.toString())
+
+        fun rent(
+            minor: Long = 700,
+            from: LocalDate = today,
+        ) = RecurrenceRequest(bank, food, minor, "Rent", "monthly", from.toString())
+
+        suspend fun balances() = user.accounts().associate { it.id to it.balanceMinor }
+    }
+
+    private suspend fun BudgetBuddyClient.home() =
+        Home(
+            this,
+            openAccount(NewAccountRequest("Bank", "bank", 10_000)),
+            openAccount(NewAccountRequest("Savings", "savings")),
+            createCategory(NewCategoryRequest("Food", "expense", "#1F5AA6")),
+            createCategory(NewCategoryRequest("Pay", "income", "#2E7D32")),
+        )
+
+    @Test
+    fun `everything needs a session`() =
+        api {
+            assertPrivate(
+                "PUT /me/password",
+                "GET /me/tokens",
+                "POST /me/tokens",
+                "DELETE /me/tokens/x",
+                "GET /me/mcp-calls",
+                "POST /accounts/x/archive",
+                "POST /accounts/x/restore",
+                "DELETE /categories/x",
+                "POST /transactions/x/pay",
+                "POST /transactions/x/skip",
+                "GET /transactions/export",
+                "POST /transfers",
+                "PUT /transfers/x",
+                "DELETE /transfers/x",
+                "GET /recurrences",
+                "POST /recurrences",
+                "POST /recurrences/generate",
+                "PUT /recurrences/x",
+                "DELETE /recurrences/x",
+                "GET /budgets",
+                "PUT /budgets/x",
+                "DELETE /budgets/x",
+                "GET /reports/summary",
+                "GET /reports/evolution",
+                "GET /reports/forecast",
+                "GET /rules",
+                "POST /rules",
+                "DELETE /rules/x",
+                "POST /imports/preview",
+                "POST /imports",
+            )
+        }
+
+    @Test
+    fun `transfers move money and stay out of income and expenses`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            val eva = signedIn("eva")
+            val id = ana.recordTransfer(home.transfer(4_000))
+            assertEquals(mapOf(home.bank to 6_000L, home.savings to 4_000L), home.balances())
+            val listed = ana.transactions(TransactionFilterDto(accountId = home.savings)).items.single()
+            assertEquals(listOf("transfer", "Bank", "Savings"), listed.run { listOf(kind, accountName, toAccountName) })
+            assertNull(listed.category)
+            assertEquals(0, ana.monthlySummary().current.expenseMinor)
+            ana.updateTransfer(id, home.transfer(1_000))
+            assertEquals(9_000, home.balances()[home.bank])
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.updateTransfer(id, home.transfer(1)) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.deleteTransfer(id) }
+            assertError(invalid, ErrorCodes.ACCOUNT_NOT_FOUND) { eva.recordTransfer(home.transfer(1)) }
+            assertError(invalid, ErrorCodes.SAME_ACCOUNT) {
+                ana.recordTransfer(home.transfer(1).copy(toAccountId = home.bank))
+            }
+            assertError(invalid, ErrorCodes.INVALID_AMOUNT) { ana.recordTransfer(home.transfer(0)) }
+            assertError(invalid, ErrorCodes.INVALID_DESCRIPTION) {
+                ana.recordTransfer(home.transfer(1).copy(description = "x".repeat(201)))
+            }
+            ana.deleteTransfer(id)
+            assertEquals(10_000, home.balances()[home.bank])
+        }
+
+    @Test
+    fun `an account is archived empty, takes nothing and is restored`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            val eva = signedIn("eva")
+            assertError(conflict, ErrorCodes.ACCOUNT_BALANCE_NOT_ZERO) { ana.archiveAccount(home.bank) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.archiveAccount(home.savings) }
+            val rent = ana.createRecurrence(home.rent().copy(accountId = home.savings))
+            assertError(conflict, ErrorCodes.ACCOUNT_IN_USE) { ana.archiveAccount(home.savings) }
+            ana.stopRecurrence(rent)
+            ana.skipTransaction(
+                ana
+                    .transactions(TransactionFilterDto(status = "pending"))
+                    .items
+                    .single()
+                    .id,
+            )
+            ana.archiveAccount(home.savings)
+            assertEquals(listOf(false, true), ana.accounts().map { it.archived })
+            assertError(conflict, ErrorCodes.ACCOUNT_ARCHIVED) { ana.recordTransfer(home.transfer(1)) }
+            assertError(conflict, ErrorCodes.ACCOUNT_ARCHIVED) {
+                ana.recordTransaction(TransactionRequest(home.savings, home.food, 1, "2026-01-01"))
+            }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.restoreAccount(home.savings) }
+            ana.restoreAccount(home.savings)
+            ana.recordTransfer(home.transfer(1))
+        }
+
+    @Test
+    fun `a deleted category leaves its transactions to another and its budget disappears`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            home.spend(500)
+            ana.setBudget(home.food, 1_000)
+            val other = ana.createCategory(NewCategoryRequest("Other", "expense", "#000000"))
+            assertEquals(1, ana.categories().single { it.id == home.food }.transactionCount)
+            assertError(conflict, ErrorCodes.CATEGORY_IN_USE) { ana.deleteCategory(home.food) }
+            assertError(invalid, ErrorCodes.INVALID_REPLACEMENT) { ana.deleteCategory(home.food, home.salary) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { signedIn("eva").deleteCategory(home.food) }
+            ana.deleteCategory(home.food, other)
+            assertEquals(listOf("Other"), ana.monthlySummary().spending.map { it.category.name })
+            assertEquals(emptyList(), ana.budgets())
+            assertTrue(ana.categories().none { it.id == home.food })
+        }
+
+    @Test
+    fun `a pending occurrence counts only when it is paid`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            val eva = signedIn("eva")
+            val rent = ana.createRecurrence(home.rent())
+            ana.generateOccurrences()
+            val pending = ana.transactions(TransactionFilterDto(status = "pending")).items.single()
+            assertEquals("recurring", pending.origin)
+            assertEquals(10_000, home.balances()[home.bank])
+            assertEquals(1 to 700L, ana.monthlySummary().pending.run { count to expenseMinor })
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.payTransaction(pending.id) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.skipTransaction(pending.id) }
+            ana.payTransaction(pending.id)
+            assertEquals(9_300, home.balances()[home.bank])
+            assertEquals(700, ana.monthlySummary().current.expenseMinor)
+            assertError(conflict, ErrorCodes.NOT_PENDING) { ana.skipTransaction(pending.id) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.updateRecurrence(rent, home.rent()) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.stopRecurrence(rent) }
+            assertError(invalid, ErrorCodes.INVALID_PERIOD) {
+                ana.updateRecurrence(rent, home.rent().copy(endsOn = today.minusDays(1).toString()))
+            }
+            assertError(invalid, ErrorCodes.INVALID_AMOUNT) { ana.createRecurrence(home.rent(0)) }
+            assertError(invalid, ErrorCodes.INVALID_DESCRIPTION) {
+                ana.createRecurrence(home.rent().copy(description = " "))
+            }
+            assertError(invalid, ErrorCodes.CATEGORY_NOT_FOUND) {
+                ana.createRecurrence(home.rent().copy(categoryId = "none"))
+            }
+            assertError(invalid, ErrorCodes.ACCOUNT_NOT_FOUND) { eva.createRecurrence(home.rent()) }
+            ana.updateRecurrence(rent, home.rent(800))
+            assertEquals(800, ana.recurrences().single().amountMinor)
+            ana.stopRecurrence(rent)
+            assertEquals(emptyList(), ana.recurrences())
+            assertError(conflict, ErrorCodes.RECURRENCE_STOPPED) { ana.updateRecurrence(rent, home.rent(900)) }
+        }
+
+    @Test
+    fun `the daily job reaches every user`() =
+        api {
+            val homes = listOf("ana", "eva").map { signedIn(it).home() }
+            homes.forEach { it.user.createRecurrence(it.rent()) }
+            val later = Clock.offset(Clock.systemUTC(), Duration.ofDays(40))
+            Backend(backend.config, database, later).generateDueOccurrences()
+            homes.forEach { assertEquals(2, it.user.transactions(TransactionFilterDto(status = "pending")).total) }
+        }
+
+    @Test
+    fun `budgets warn from 80 percent`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            home.spend(800)
+            ana.setBudget(home.food, 1_000)
+            assertEquals(80 to "warning", ana.budgets().single().run { percentage to level })
+            ana.setBudget(home.food, 799)
+            assertEquals("exceeded", ana.budgets(month).single().level)
+            assertEquals(emptyList(), ana.budgets(YearMonth.parse(month).minusMonths(1).toString()))
+            assertError(invalid, ErrorCodes.NOT_AN_EXPENSE) { ana.setBudget(home.salary, 1) }
+            assertError(invalid, ErrorCodes.INVALID_AMOUNT) { ana.setBudget(home.food, 0) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { signedIn("eva").setBudget(home.food, 1) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { signedIn("eva2").removeBudget(home.food) }
+            ana.removeBudget(home.food)
+            assertEquals(emptyList(), ana.budgets())
+        }
+
+    @Test
+    fun `reports follow the history`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            assertNull(ana.forecast())
+            (1L..4L).forEach { home.spend(100, date = today.withDayOfMonth(1).minusMonths(it)) }
+            val evolution = ana.evolution()
+            assertEquals(12, evolution.size)
+            assertEquals(9_600, evolution.last().netWorthMinor)
+            assertEquals(-400, evolution.last().savedMinor)
+            val forecast = ana.forecast()!!
+            assertEquals(-100 to 9_600L, forecast.monthlySavingMinor.toInt() to forecast.todayMinor)
+            assertEquals(100, ana.monthlySummary().previous.expenseMinor)
+            assertNull(signedIn("eva").forecast())
+        }
+
+    @Test
+    fun `a statement is previewed, imported and then all is a duplicate`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            ana.createRule(RuleRequest("mercadona", home.food))
+            val csv =
+                "Extracto de cuenta\nFecha;Concepto;Importe;Saldo\n" +
+                    "03/12/2025;MERCADONA 1234;-52,10;1.000,00\n04/12/2025;N\u00f3mina;1.250,00;2.250,00\n" +
+                    "mal;Roto;x;0\n"
+            val file = Base64.getEncoder().encodeToString(csv.toByteArray(charset("windows-1252")))
+            val preview = ana.previewStatement(StatementRequest(home.bank, file))
+            assertEquals(listOf("Fecha", "Concepto", "Importe", "Saldo"), preview.columns)
+            assertEquals(listOf(0, 1, 2), preview.run { listOf(dateColumn, descriptionColumn, amountColumn) })
+            val (food, pay, broken) = preview.rows
+            assertEquals(
+                listOf("2025-12-03", -5_210L, "mercadona", home.food),
+                food.run {
+                    listOf(date, amountMinor, ruleText, categoryId)
+                },
+            )
+            assertEquals(
+                listOf("N\u00f3mina", 125_000L, null),
+                pay.run { listOf(description, amountMinor, categoryId) },
+            )
+            assertNull(broken.date)
+
+            fun rows(payCategory: String) =
+                listOf(
+                    ImportRowDto(food.date!!, food.description, food.amountMinor!!, home.food),
+                    ImportRowDto(pay.date!!, pay.description, pay.amountMinor!!, payCategory),
+                )
+            assertError(invalid, ErrorCodes.CATEGORY_NOT_FOUND) {
+                ana.importTransactions(ImportRequest(home.bank, rows(home.food)))
+            }
+            assertEquals(0, ana.transactions().total)
+            ana.importTransactions(ImportRequest(home.bank, rows(home.salary)))
+            assertEquals(10_000 + 125_000 - 5_210L, home.balances()[home.bank])
+            assertEquals(2, ana.transactions(TransactionFilterDto(origin = "imported")).total)
+            val again = ana.previewStatement(StatementRequest(home.bank, file))
+            assertEquals(listOf(true, true, false), again.rows.map { it.duplicated })
+        }
+
+    @Test
+    fun `bad statements and rules have their code`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            val eva = signedIn("eva")
+            val file = Base64.getEncoder().encodeToString("a;b;c\n1/1/2026;x;1,00".toByteArray())
+            assertError(invalid, ErrorCodes.UNREADABLE_FILE) { ana.previewStatement(StatementRequest(home.bank, "%")) }
+            assertError(invalid, ErrorCodes.UNREADABLE_FILE) { ana.previewStatement(StatementRequest(home.bank, "")) }
+            assertError(HttpStatusCode.BadRequest, ErrorCodes.INVALID_REQUEST) {
+                ana.previewStatement(StatementRequest(home.bank, file, dateColumn = 9))
+            }
+            assertError(
+                invalid,
+                ErrorCodes.ACCOUNT_NOT_FOUND,
+            ) { eva.previewStatement(StatementRequest(home.bank, file)) }
+            val many = List(5_001) { ImportRowDto("2026-01-01", "", 1, home.salary) }
+            assertError(invalid, ErrorCodes.TOO_MANY_ROWS) { ana.importTransactions(ImportRequest(home.bank, many)) }
+            val rule = ana.createRule(RuleRequest("shop", home.food))
+            assertError(conflict, ErrorCodes.RULE_TEXT_TAKEN) { ana.createRule(RuleRequest("SHOP", home.food)) }
+            assertError(invalid, ErrorCodes.INVALID_RULE_TEXT) { ana.createRule(RuleRequest("x", home.food)) }
+            assertError(invalid, ErrorCodes.CATEGORY_NOT_FOUND) { eva.createRule(RuleRequest("shop", home.food)) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.deleteRule(rule) }
+            ana.deleteRule(rule)
+            assertEquals(emptyList(), ana.rules())
+        }
+
+    @Test
+    fun `exports what the filters accept, without formulas`() =
+        api {
+            val home = signedIn("ana").home()
+            home.spend(1_250, "=1+1, \"x\"")
+            home.spend(300, "Bus")
+            val csv = home.user.exportTransactions(TransactionFilterDto(text = "1+1"))
+            assertEquals(
+                "$today,expense,Bank,,Food,\"'=1+1, \"\"x\"\"\",-12.50,EUR,paid,manual",
+                csv.trim().lines().last(),
+            )
+            assertEquals(2, csv.trim().lines().size)
+            assertEquals(
+                1,
+                signedIn("eva")
+                    .exportTransactions()
+                    .trim()
+                    .lines()
+                    .size,
+            )
+        }
+
+    @Test
+    fun `a new password ends the other sessions`() =
+        api {
+            val login = LoginRequest("ana@example.com", PASSWORD)
+            var token = anonymous().register(RegisterRequest(login.email, PASSWORD, "Ana")).token
+            val ana = BudgetBuddyClient(client, token = { token })
+            val other = anonymous().login(login).token.let { BudgetBuddyClient(client, token = { it }) }
+            assertError(
+                invalid,
+                ErrorCodes.WRONG_PASSWORD,
+            ) { ana.changePassword(PasswordRequest("no", "battery staple")) }
+            assertError(invalid, ErrorCodes.WEAK_PASSWORD) { ana.changePassword(PasswordRequest(PASSWORD, "short")) }
+            other.profile()
+            token = ana.changePassword(PasswordRequest(PASSWORD, "battery staple")).token
+            ana.profile()
+            assertError(HttpStatusCode.Unauthorized, ErrorCodes.UNAUTHORIZED) { other.profile() }
+            assertError(HttpStatusCode.Unauthorized, ErrorCodes.INVALID_CREDENTIALS) { anonymous().login(login) }
+        }
+
+    @Test
+    fun `each user sees and revokes only their tokens`() =
+        api {
+            val ana = signedIn("ana")
+            val eva = signedIn("eva")
+            val issued = ana.issueAccessToken(NewTokenRequest("Claude", "read_write"))
+            assertTrue(issued.token.startsWith("bb_"))
+            assertEquals(listOf("Claude" to "read_write"), ana.accessTokens().map { it.name to it.scope })
+            assertEquals(emptyList(), eva.accessTokens())
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.revokeAccessToken(issued.id) }
+            assertError(invalid, ErrorCodes.INVALID_NAME) { ana.issueAccessToken(NewTokenRequest(" ", "read")) }
+            assertError(HttpStatusCode.BadRequest, ErrorCodes.INVALID_REQUEST) {
+                ana.issueAccessToken(NewTokenRequest("x", "admin"))
+            }
+            ana.revokeAccessToken(issued.id)
+            assertEquals(emptyList(), ana.accessTokens())
+        }
+}

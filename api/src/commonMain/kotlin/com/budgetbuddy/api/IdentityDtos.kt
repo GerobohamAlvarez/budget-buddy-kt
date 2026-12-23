@@ -54,3 +54,44 @@ data class ProfileDto(
 data class UpdateProfileRequest(
     val name: String,
 )
+
+@Serializable
+data class PasswordRequest(
+    val currentPassword: String,
+    val newPassword: String,
+) {
+    override fun toString(): String = "PasswordRequest(hidden)"
+}
+
+/** [scope]: `read` or `read_write`. */
+@Serializable
+data class NewTokenRequest(
+    val name: String,
+    val scope: String,
+)
+
+/** The only time [token] is shown: the server only keeps its hash. */
+@Serializable
+data class IssuedTokenDto(
+    val id: String,
+    val token: String,
+) {
+    override fun toString(): String = "IssuedTokenDto(id=$id)"
+}
+
+@Serializable
+data class AccessTokenDto(
+    val id: String,
+    val name: String,
+    val scope: String,
+    val issuedOn: String,
+)
+
+/** A call of an assistant. [calledAt] is an ISO-8601 instant; [errorCode] is null if it worked. */
+@Serializable
+data class McpCallDto(
+    val tokenName: String,
+    val tool: String,
+    val calledAt: String,
+    val errorCode: String?,
+)
