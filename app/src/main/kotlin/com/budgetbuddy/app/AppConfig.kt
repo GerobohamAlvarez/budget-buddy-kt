@@ -1,11 +1,14 @@
 package com.budgetbuddy.app
 
+import com.budgetbuddy.platform.security.Bcrypt
+
 /** Configuration of the backend, from environment variables. */
 data class AppConfig(
     val port: Int,
     val jwtSecret: String,
     /** Origins other than its own that may call the API from a browser, as `http://localhost:8090`. */
     val allowedOrigins: List<String>,
+    val bcryptCost: Int = Bcrypt.DEFAULT_COST,
 ) {
     override fun toString(): String = "AppConfig(port=$port, allowedOrigins=$allowedOrigins)"
 

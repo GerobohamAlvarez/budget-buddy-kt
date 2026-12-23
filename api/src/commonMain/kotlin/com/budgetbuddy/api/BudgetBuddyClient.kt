@@ -9,9 +9,14 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.request
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.HttpMethod
+import io.ktor.http.contentType
 import io.ktor.http.isSuccess
 import io.ktor.serialization.kotlinx.json.json
 
@@ -44,7 +49,36 @@ class BudgetBuddyClient(
             defaultRequest { token()?.let { header(HttpHeaders.Authorization, "Bearer $it") } }
         }
 
-    suspend fun health(): HealthDto = http.get("$baseUrl/api/health").orThrow().body()
+    suspend fun health(): HealthDto = get("/health").body()
+
+    /** Creates the user and signs in. */
+    suspend fun register(request: RegisterRequest): SessionDto = send(HttpMethod.Post, "/auth/register", request).body()
+
+    suspend fun login(request: LoginRequest): SessionDto = send(HttpMethod.Post, "/auth/login", request).body()
+
+    suspend fun profile(): ProfileDto = get("/me").body()
+
+    suspend fun updateProfile(request: UpdateProfileRequest) {
+        send(HttpMethod.Put, "/me/profile", request)
+    }
+
+    suspend fun changePreferences(preferences: PreferencesDto) {
+        send(HttpMethod.Put, "/me/preferences", preferences)
+    }
+
+    private suspend fun get(path: String): HttpResponse = http.get("$baseUrl/api$path").orThrow()
+
+    private suspend inline fun <reified T> send(
+        method: HttpMethod,
+        path: String,
+        body: T,
+    ): HttpResponse =
+        http
+            .request("$baseUrl/api$path") {
+                this.method = method
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }.orThrow()
 
     private suspend fun HttpResponse.orThrow(): HttpResponse {
         if (status.isSuccess()) return this

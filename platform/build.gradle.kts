@@ -14,6 +14,7 @@ dependencies {
     implementation(project(":shared-kernel"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.java.jwt)
+    implementation(libs.bcrypt)
 
     testImplementation(testFixtures(project(":shared-kernel")))
     testImplementation(platform(libs.junit.bom))

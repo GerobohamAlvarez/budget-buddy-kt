@@ -63,7 +63,11 @@ fun Application.budgetBuddyApi(
         get("/health") { call.respond(HealthDto("ok")) }
         route("/api") {
             get("/health") { call.respond(HealthDto("ok")) }
-            authenticate(SESSION_AUTH) { privateRoutes() }
+            authRoutes(backend)
+            authenticate(SESSION_AUTH) {
+                profileRoutes(backend)
+                privateRoutes()
+            }
         }
     }
 }

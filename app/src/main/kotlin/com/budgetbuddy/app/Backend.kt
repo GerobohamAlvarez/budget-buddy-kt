@@ -3,12 +3,14 @@ package com.budgetbuddy.app
 import java.time.Clock
 
 import com.budgetbuddy.budgeting.module.BudgetingModule
+import com.budgetbuddy.identity.infrastructure.readmodel.InMemoryUserDirectory
 import com.budgetbuddy.identity.module.IdentityModule
 import com.budgetbuddy.ledger.module.LedgerModule
 import com.budgetbuddy.platform.bus.InProcessCommandBus
 import com.budgetbuddy.platform.bus.InProcessEventBus
 import com.budgetbuddy.platform.bus.InProcessQueryBus
 import com.budgetbuddy.platform.eventstore.InMemoryEventStore
+import com.budgetbuddy.platform.security.Bcrypt
 import com.budgetbuddy.platform.security.JwtTokens
 import com.budgetbuddy.reporting.module.ReportingModule
 import com.budgetbuddy.sharedkernel.application.CommandBus
@@ -34,7 +36,7 @@ class Backend(
     init {
         val modules =
             listOf<ContextModule>(
-                IdentityModule(eventStore, clock),
+                IdentityModule(eventStore, InMemoryUserDirectory(), BcryptPasswordHasher(Bcrypt(config.bcryptCost))),
                 LedgerModule(eventStore, clock),
                 BudgetingModule(eventStore, clock),
                 ReportingModule(eventStore, clock),

@@ -34,12 +34,16 @@ dependencies {
         .file("contexts")
         .listFiles()
         ?.filter { File(it, "build.gradle.kts").exists() }
-        ?.forEach { implementation(project(":contexts:${it.name}")) }
+        ?.forEach {
+            implementation(project(":contexts:${it.name}"))
+            implementation(project(":contexts:${it.name}:events"))
+        }
 
     testImplementation(testFixtures(project(":shared-kernel")))
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.ktor.server.test.host)
     testImplementation(libs.ktor.client.content.negotiation)
     testImplementation(libs.konsist)

@@ -1,0 +1,4 @@
+*
+!docker/nginx.conf
+!app/build/install/app/lib
+!frontend/build/dist/wasmJs/developmentExecutable
