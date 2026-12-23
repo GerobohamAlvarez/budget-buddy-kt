@@ -14,9 +14,11 @@ data class TransactionQuery(
     val categoryId: String? = null,
     val kind: String? = null,
     val text: String? = null,
+    val status: String? = null,
+    val origin: String? = null,
     val page: Int = 0,
 ) {
-    fun toFilter() = TransactionFilterDto(month, accountId, categoryId, kind, text)
+    fun toFilter() = TransactionFilterDto(month, accountId, categoryId, kind, text, status, origin)
 
     fun toPath(): String {
         val parameters =
@@ -26,6 +28,8 @@ data class TransactionQuery(
                 categoryId?.let { append("category", it) }
                 kind?.let { append("kind", it) }
                 text?.let { append("text", it) }
+                status?.let { append("status", it) }
+                origin?.let { append("origin", it) }
                 if (page > 0) append("page", page.toString())
             }
         return "${Page.TRANSACTIONS.path}?${parameters.formUrlEncode()}"
@@ -46,6 +50,8 @@ data class TransactionQuery(
                 categoryId = parameters["category"],
                 kind = parameters["kind"],
                 text = parameters["text"],
+                status = parameters["status"],
+                origin = parameters["origin"],
                 page = parameters["page"]?.toIntOrNull()?.coerceAtLeast(0) ?: 0,
             )
         }

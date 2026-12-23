@@ -20,6 +20,16 @@ fun plusMonths(
     return "${months / 12}-${(months % 12 + 1).twoDigits()}"
 }
 
+/** 0 for Monday, 6 for Sunday (Zeller's congruence). */
+fun dayOfWeek(isoDate: String): Int {
+    val (year, month, day) = isoDate.split('-').map { it.toInt() }
+    val shiftedYear = if (month < 3) year - 1 else year
+    val shiftedMonth = if (month < 3) month + 12 else month
+    val fromSaturday =
+        day + 13 * (shiftedMonth + 1) / 5 + shiftedYear + shiftedYear / 4 - shiftedYear / 100 + shiftedYear / 400
+    return (fromSaturday + 5) % 7
+}
+
 private fun daysIn(
     year: Int,
     month: Int,

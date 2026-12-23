@@ -12,13 +12,16 @@ import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.screens.AccountsScreen
 import com.budgetbuddy.frontend.screens.AuthScreen
+import com.budgetbuddy.frontend.screens.BudgetsScreen
 import com.budgetbuddy.frontend.screens.CategoriesScreen
+import com.budgetbuddy.frontend.screens.DashboardScreen
+import com.budgetbuddy.frontend.screens.ImportScreen
 import com.budgetbuddy.frontend.screens.ProfileScreen
+import com.budgetbuddy.frontend.screens.RecurringScreen
 import com.budgetbuddy.frontend.screens.TransactionsScreen
 import com.budgetbuddy.frontend.theme.BudgetBuddyTheme
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.AppLayout
-import com.budgetbuddy.frontend.ui.Heading
 import com.budgetbuddy.frontend.ui.Loaded
 
 /** The whole app: the login without a session, and the pages behind it with one. */
@@ -47,6 +50,9 @@ private fun CurrentPage(state: AppState) {
         Page.ACCOUNTS -> AccountsScreen(state)
         Page.CATEGORIES -> CategoriesScreen(state)
         Page.PROFILE -> ProfileScreen(state)
-        else -> Heading(state.page.title(LocalTexts.current))
+        Page.DASHBOARD -> DashboardScreen(state)
+        Page.RECURRING -> RecurringScreen(state)
+        Page.BUDGETS -> BudgetsScreen(state)
+        Page.IMPORT -> ImportScreen(state)
     }
 }

@@ -130,6 +130,234 @@ object SpanishTexts : Texts {
     override val errorCategoryName = "Ya tienes una categoría con ese nombre."
     override val errorAccountMissing = "Elige una de tus cuentas."
     override val errorCategoryMissing = "Elige una de tus categorías."
+    override val previousMonth = "Mes anterior"
+    override val nextMonth = "Mes siguiente"
+    override val transfer = "Transferencia"
+    override val transfers = "Transferencias"
+    override val fromAccount = "Desde"
+    override val toAccount = "Hacia"
+    override val pending = "Pendiente"
+    override val fromRecurrence = "Recurrente"
+    override val imported = "Importada"
+    override val exportCsv = "Exportar CSV"
+    override val status = "Estado"
+    override val close = "Cerrar"
+    override val archive = "Archivar"
+    override val archived = "Archivadas"
+    override val restore = "Restaurar"
+    override val archiveNote = "Una cuenta se archiva con saldo cero y sin recurrentes. Conserva su historial."
+    override val deleteCategory = "Borrar categoría"
+    override val moveTo = "Mover sus transacciones a"
+    override val deleteCategoryNote = "También se mueven sus recurrentes y reglas, y su presupuesto se quita."
+
+    override fun transactionCount(count: Int): String = "$count transacciones"
+
+    override val errorAccountArchived = "La cuenta está archivada. Restáurala para usarla."
+    override val errorAccountBalance =
+        "Para archivarla, el saldo tiene que ser cero. Mueve antes el dinero con una transferencia."
+    override val errorAccountInUse = "Tiene recurrentes activas o transacciones pendientes. Resuélvelas antes."
+    override val errorCategoryInUse = "Esta categoría está en uso: elige a cuál se mueve lo que tiene."
+    override val errorReplacement = "Elige otra categoría del mismo tipo."
+    override val errorNotPending = "Esta transacción ya no está pendiente."
+    override val errorSameAccount = "Elige dos cuentas distintas."
+    override val errorPeriod = "La fecha de fin no puede ser anterior a la de inicio."
+    override val errorRecurrenceStopped = "Esta recurrente ya está detenida."
+    override val errorRuleText = "El texto de la regla necesita entre 2 y 80 caracteres."
+    override val errorRuleTaken = "Ya tienes una regla con ese texto."
+    override val errorNotAnExpense = "Solo las categorías de gasto tienen presupuesto."
+    override val errorWrongPassword = "La contraseña actual no es correcta."
+    override val errorUnreadableFile =
+        "No se puede leer el archivo. Tiene que ser un CSV con cabecera o con fecha, descripción e importe."
+    override val errorTooManyRows = "El archivo tiene demasiadas filas: impórtalo en partes de hasta 5.000."
+    override val dashboardSubtitle = "Resumen de tus finanzas del mes"
+    override val balance = "Balance"
+    override val pendingOfMonth = "Pendiente del mes"
+
+    override fun comparedTo(
+        percent: String,
+        month: String,
+    ): String = "$percent frente a $month"
+
+    override fun nothingBefore(month: String): String = "Sin datos de $month"
+
+    override fun savingsRate(percent: Int): String = "Ahorras el $percent % de lo que ingresas"
+
+    override val overspent = "Gastas más de lo que ingresas"
+    override val noMovement = "Sin movimientos este mes"
+
+    override fun pendingCount(count: Int): String = "$count sin confirmar · no cuentan aún"
+
+    override val nothingPending = "Nada por confirmar"
+    override val forecast = "Previsión a final de año"
+
+    override fun about(amount: String): String = "unos $amount"
+
+    override fun inYourAccounts(date: String): String = "en tus cuentas el $date"
+
+    override fun forecastNote(
+        months: Int,
+        amount: String,
+    ): String =
+        "Según tus últimos $months meses, tu saldo cambia unos $amount al mes. Es una estimación: no sabe de gastos futuros."
+
+    override val noForecast = "Hacen falta tres meses cerrados con movimientos para estimar tu saldo a final de año."
+    override val today = "Hoy"
+    override val actual = "Real"
+    override val projected = "Previsto"
+    override val spendingByCategory = "Gasto por categoría"
+    override val noSpending = "Aún no hay gastos este mes."
+    override val others = "Otras"
+    override val noBudgetsYet = "Aún no tienes presupuestos."
+    override val manageBudgets = "Gestionar"
+    override val lastMonths = "Últimos 12 meses"
+    override val savedInPeriod = "Ahorro acumulado"
+    override val latestTransactions = "Últimas transacciones"
+    override val seeAll = "Ver todas"
+    override val welcome = "Empieza por crear tus cuentas"
+    override val welcomeNote = "El banco, la tarjeta o el efectivo. Después registra tus gastos o importa el extracto."
+
+    override fun budgetsExceeded(names: String): String = "Has superado el presupuesto de $names."
+
+    override fun budgetsNear(names: String): String = "Has gastado más del 80 % en $names."
+
+    override fun budgetsSubtitle(month: String): String = "Límite mensual por categoría · $month"
+
+    override val newBudget = "Nuevo presupuesto"
+    override val editBudget = "Editar presupuesto"
+    override val budgeted = "Presupuestado"
+    override val spent = "Gastado"
+    override val available = "Disponible"
+    override val monthlyLimit = "Límite mensual"
+    override val levelOnTrack = "En marcha"
+    override val levelWarning = "Más del 80 %"
+    override val levelExceeded = "Superado"
+
+    override fun spentOf(
+        spent: String,
+        limit: String,
+        percent: Int,
+    ): String = "$spent de $limit · $percent %"
+
+    override fun left(amount: String): String = "Quedan $amount"
+
+    override fun over(amount: String): String = "Te pasas en $amount"
+
+    override val budgetsNote =
+        "Los presupuestos son mensuales y no acumulan lo que sobra. Recibes un aviso al llegar al 80 % y al 100 %."
+    override val noBudgetsNote = "Pon un límite a lo que gastas al mes en una categoría y te avisamos antes de pasarte."
+    override val allBudgeted = "Todas tus categorías de gasto tienen ya presupuesto."
+    override val removeBudget = "Quitar"
+    override val recurringSubtitle = "Recibos y nóminas que se repiten; cada vez generan una transacción pendiente"
+    override val newRecurrence = "Nueva recurrente"
+    override val editRecurrence = "Editar recurrente"
+    override val toConfirm = "Pendientes de confirmar"
+    override val toConfirmNote = "No cuentan en tus saldos hasta que las confirmes."
+    override val confirm = "Confirmar"
+    override val skip = "Saltar"
+    override val scheduled = "Programadas"
+    override val frequency = "Frecuencia"
+    override val nextDate = "Próxima"
+    override val ended = "Terminada"
+    override val weekly = "Semanal"
+    override val monthly = "Mensual"
+    override val yearly = "Anual"
+
+    override fun weeklyOn(day: String): String = "Semanal · $day"
+
+    override fun monthlyOn(day: Int): String = "Mensual · día $day"
+
+    override fun yearlyOn(
+        day: Int,
+        month: String,
+    ): String = "Anual · $day de $month"
+
+    override val startsOn = "Empieza el"
+    override val endsOn = "Termina el (opcional)"
+    override val stop = "Detener"
+    override val stopQuestion = "¿Detener esta recurrente? No se generarán más; las que ya existen se quedan."
+    override val yesStop = "Sí, detener"
+    override val noRecurrences = "Aún no tienes recurrentes"
+    override val noRecurrencesNote = "El alquiler, la nómina o una suscripción: prográmalos una vez."
+    override val recurrenceNote = "Los cambios solo afectan a las fechas que aún no se han generado."
+    override val paidThisMonth = "Pagadas este mes"
+    override val importTitle = "Importar CSV"
+    override val importSubtitle = "Sube el extracto de tu banco; las reglas categorizan y los duplicados se descartan"
+    override val rules = "Reglas de categorización"
+    override val stepFile = "1 · Archivo"
+    override val stepColumns = "2 · Columnas"
+    override val stepReview = "3 · Revisar e importar"
+    override val chooseFile = "Elegir archivo"
+    override val otherFile = "Elegir otro"
+    override val fileNote = "Un CSV de hasta 5.000 filas. El archivo no se guarda."
+    override val columnNote = "Se recuerdan para esta cuenta."
+
+    override fun columnName(number: Int): String = "Columna $number"
+
+    override val notChosen = "Sin elegir"
+    override val chooseColumns = "Elige qué columnas son la fecha, la descripción y el importe."
+    override val origin = "Origen"
+
+    override fun byRule(text: String): String = "Regla «$text»"
+
+    override val duplicated = "Duplicada: ya existe"
+    override val toReview = "Revisar"
+    override val unreadableRow = "No se puede leer"
+    override val byYou = "Elegida por ti"
+    override val noCategory = "Sin categoría"
+
+    override fun importCounts(
+        total: Int,
+        duplicated: Int,
+        missing: Int,
+    ): String = "$total filas · $duplicated duplicadas · $missing sin categoría"
+
+    override val createRules = "Crear reglas con las categorías que asigne ahora"
+
+    override fun importRows(count: Int): String = "Importar $count transacciones"
+
+    override fun categorizeFirst(count: Int): String =
+        "Elige una categoría para las $count filas marcadas que no la tienen, o desmárcalas."
+
+    override fun importDone(count: Int): String = "Se han importado $count transacciones."
+
+    override val importNeedsAccount = "Antes necesitas una cuenta a la que importar."
+    override val ruleText = "Si la descripción contiene"
+    override val addRule = "Añadir regla"
+    override val noRules = "Aún no hay reglas. Se aplican al importar."
+    override val rulesNote = "Si varias encajan, gana la del texto más largo."
+    override val changePassword = "Cambiar contraseña"
+    override val currentPassword = "Contraseña actual"
+    override val newPassword = "Contraseña nueva"
+    override val passwordNote = "Al menos 10 caracteres. Se cerrarán tus otras sesiones."
+    override val passwordChanged = "Contraseña cambiada"
+    override val assistants = "Asistentes (MCP)"
+    override val assistantsNote =
+        "Un token personal deja que un asistente como Claude consulte tus datos. Con lectura y escritura también registra transacciones; nunca borra."
+    override val newToken = "Nuevo token"
+    override val tokenName = "Para qué es"
+    override val scope = "Permiso"
+    override val scopeRead = "Solo lectura"
+    override val scopeWrite = "Lectura y escritura"
+    override val issuedOn = "Creado"
+    override val revoke = "Revocar"
+
+    override fun revokeQuestion(name: String): String = "¿Revocar «$name»? Dejará de funcionar al momento."
+
+    override val yesRevoke = "Sí, revocar"
+    override val noTokens = "Aún no hay tokens."
+    override val yourToken = "Tu token"
+    override val tokenOnce = "Cópialo ahora: no se vuelve a mostrar. Para conectar Claude Code:"
+    override val copy = "Copiar"
+    override val copied = "Copiado"
+    override val done = "Hecho"
+    override val lastCalls = "Últimas llamadas de asistentes"
+    override val noCalls = "Ningún asistente ha usado tus datos."
+    override val tool = "Herramienta"
+    override val whenCalled = "Cuándo (UTC)"
+    override val result = "Resultado"
+    override val worked = "Correcta"
+    override val createToken = "Crear token"
+    override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
     override val monthNames =
         listOf(
             "Enero",

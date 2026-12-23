@@ -7,6 +7,7 @@ import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,8 +29,10 @@ import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.Page
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.i18n.plusMonths
 import com.budgetbuddy.frontend.theme.LocalPalette
+import com.budgetbuddy.frontend.ui.Badge
 import com.budgetbuddy.frontend.ui.CellText
 import com.budgetbuddy.frontend.ui.DataTable
 import com.budgetbuddy.frontend.ui.EmptyState
@@ -43,6 +46,8 @@ import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.TableColumn
+import com.budgetbuddy.frontend.ui.Tone
+import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val PAGE_SIZE = 25
 private const val TYPING_PAUSE_MS = 350L
@@ -67,6 +72,7 @@ fun TransactionsScreen(state: AppState) {
         if (changed) version++
     }
     PageHeader(texts.transactions, texts.transactionsSubtitle) {
+        ExportButton(state, query)
         PrimaryButton("+ ${texts.newTransaction}", { creating = true }, Modifier.testTag("new-transaction"))
     }
     Loaded(
@@ -101,7 +107,9 @@ fun TransactionsScreen(state: AppState) {
                 Footer(state, query, data.page)
             }
         }
-        if (creating) TransactionDialog(state, null, data.accounts, data.categories, ::close)
+        if (creating) {
+            TransactionDialog(state, null, data.accounts, data.categories, ::close)
+        }
         edited?.let { TransactionDialog(state, it, data.accounts, data.categories, ::close) }
     }
 }
@@ -166,7 +174,12 @@ private fun Filters(
             )
             SelectField(
                 texts.type,
-                listOf(null to texts.anyKind, EXPENSE to texts.expenses, INCOME to texts.incomes),
+                listOf(
+                    null to texts.all,
+                    EXPENSE to texts.expenses,
+                    INCOME to texts.incomes,
+                    TRANSFER to texts.transfers,
+                ),
                 query.kind,
                 { show(query.copy(kind = it)) },
                 "filter-type",
@@ -187,9 +200,9 @@ private fun Filters(
 }
 
 @Composable
-private fun TransactionTable(
+fun TransactionTable(
     items: List<TransactionDto>,
-    onEdit: (TransactionDto) -> Unit,
+    onEdit: ((TransactionDto) -> Unit)? = null,
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
@@ -201,8 +214,7 @@ private fun TransactionTable(
             TableColumn(texts.category, 1.6f),
             TableColumn(texts.account, 1.6f),
             TableColumn(texts.amount, 1.5f, alignEnd = true),
-            TableColumn("", 0.9f, alignEnd = true),
-        )
+        ) + listOfNotNull(onEdit?.let { TableColumn("", 0.9f, alignEnd = true) })
     DataTable(columns, items, { "transaction-${it.description}" }) { item, column ->
         when (column) {
             0 -> {
@@ -210,15 +222,15 @@ private fun TransactionTable(
             }
 
             1 -> {
-                CellText(item.description.ifEmpty { item.category.name })
+                Description(item)
             }
 
             2 -> {
-                CellText(item.category.name)
+                CellText(item.category?.name ?: texts.transfer)
             }
 
             3 -> {
-                CellText(item.accountName)
+                CellText(listOfNotNull(item.accountName, item.toAccountName).joinToString(" → "))
             }
 
             4 -> {
@@ -228,7 +240,7 @@ private fun TransactionTable(
             else -> {
                 LinkButton(
                     texts.edit,
-                    { onEdit(item) },
+                    { onEdit?.invoke(item) },
                     "edit-${item.description}",
                     description = "${texts.edit} ${item.description}",
                 )
@@ -237,14 +249,53 @@ private fun TransactionTable(
     }
 }
 
-/** Amount with its sign: income adds and expense subtracts. */
+/** The description, and how the transaction got here if nobody typed it. */
+@Composable
+private fun Description(item: TransactionDto) {
+    val texts = LocalTexts.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        CellText(
+            item.description.ifEmpty { item.category?.name ?: texts.transfer },
+            Modifier.weight(1f, fill = false),
+        )
+        if (item.status == "pending") Badge(texts.pending, Tone.WARNING)
+        if (item.origin == "recurring") Badge(texts.fromRecurrence)
+        if (item.origin == "imported") Badge(texts.imported)
+    }
+}
+
+@Composable
+private fun ExportButton(
+    state: AppState,
+    query: TransactionQuery,
+) {
+    val submission = rememberSubmission(state)
+    submission.failure?.let { Muted(LocalTexts.current.error(it)) }
+    SecondaryButton(
+        LocalTexts.current.exportCsv,
+        { submission.run { state.saveFile("budget-buddy.csv", state.api.exportTransactions(query.toFilter())) } },
+        Modifier.testTag("export"),
+        enabled = !submission.running,
+    )
+}
+
+/** Amount with its sign: income adds, expense subtracts and a transfer only moves. */
 @Composable
 fun Amount(item: TransactionDto) {
     val palette = LocalPalette.current
-    val income = item.category.kind == INCOME
+    val formats = LocalFormats.current
     CellText(
-        LocalFormats.current.money(if (income) item.amountMinor else -item.amountMinor, signed = true),
-        color = if (income) palette.accent else palette.expense,
+        when (item.kind) {
+            INCOME -> formats.money(item.amountMinor, signed = true)
+            EXPENSE -> formats.money(-item.amountMinor)
+            else -> formats.money(item.amountMinor)
+        },
+        color =
+            when (item.kind) {
+                INCOME -> palette.accent
+                EXPENSE -> palette.expense
+                else -> palette.textMuted
+            },
         weight = FontWeight.SemiBold,
     )
 }

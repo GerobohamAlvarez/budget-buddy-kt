@@ -146,6 +146,228 @@ interface Texts {
     val errorCategoryName: String
     val errorAccountMissing: String
     val errorCategoryMissing: String
+    val previousMonth: String
+    val nextMonth: String
+    val transfer: String
+    val transfers: String
+    val fromAccount: String
+    val toAccount: String
+    val pending: String
+    val fromRecurrence: String
+    val imported: String
+    val exportCsv: String
+    val status: String
+    val close: String
+    val archive: String
+    val archived: String
+    val restore: String
+    val archiveNote: String
+    val deleteCategory: String
+    val moveTo: String
+    val deleteCategoryNote: String
+
+    fun transactionCount(count: Int): String
+
+    val errorAccountArchived: String
+    val errorAccountBalance: String
+    val errorAccountInUse: String
+    val errorCategoryInUse: String
+    val errorReplacement: String
+    val errorNotPending: String
+    val errorSameAccount: String
+    val errorPeriod: String
+    val errorRecurrenceStopped: String
+    val errorRuleText: String
+    val errorRuleTaken: String
+    val errorNotAnExpense: String
+    val errorWrongPassword: String
+    val errorUnreadableFile: String
+    val errorTooManyRows: String
+    val dashboardSubtitle: String
+    val balance: String
+    val pendingOfMonth: String
+
+    fun comparedTo(
+        percent: String,
+        month: String,
+    ): String
+
+    fun nothingBefore(month: String): String
+
+    fun savingsRate(percent: Int): String
+
+    val overspent: String
+    val noMovement: String
+
+    fun pendingCount(count: Int): String
+
+    val nothingPending: String
+    val forecast: String
+
+    fun about(amount: String): String
+
+    fun inYourAccounts(date: String): String
+
+    fun forecastNote(
+        months: Int,
+        amount: String,
+    ): String
+
+    val noForecast: String
+    val today: String
+    val actual: String
+    val projected: String
+    val spendingByCategory: String
+    val noSpending: String
+    val others: String
+    val noBudgetsYet: String
+    val manageBudgets: String
+    val lastMonths: String
+    val savedInPeriod: String
+    val latestTransactions: String
+    val seeAll: String
+    val welcome: String
+    val welcomeNote: String
+
+    fun budgetsExceeded(names: String): String
+
+    fun budgetsNear(names: String): String
+
+    fun budgetsSubtitle(month: String): String
+
+    val newBudget: String
+    val editBudget: String
+    val budgeted: String
+    val spent: String
+    val available: String
+    val monthlyLimit: String
+    val levelOnTrack: String
+    val levelWarning: String
+    val levelExceeded: String
+
+    fun spentOf(
+        spent: String,
+        limit: String,
+        percent: Int,
+    ): String
+
+    fun left(amount: String): String
+
+    fun over(amount: String): String
+
+    val budgetsNote: String
+    val noBudgetsNote: String
+    val allBudgeted: String
+    val removeBudget: String
+    val recurringSubtitle: String
+    val newRecurrence: String
+    val editRecurrence: String
+    val toConfirm: String
+    val toConfirmNote: String
+    val confirm: String
+    val skip: String
+    val scheduled: String
+    val frequency: String
+    val nextDate: String
+    val ended: String
+    val weekly: String
+    val monthly: String
+    val yearly: String
+
+    fun weeklyOn(day: String): String
+
+    fun monthlyOn(day: Int): String
+
+    fun yearlyOn(
+        day: Int,
+        month: String,
+    ): String
+
+    val startsOn: String
+    val endsOn: String
+    val stop: String
+    val stopQuestion: String
+    val yesStop: String
+    val noRecurrences: String
+    val noRecurrencesNote: String
+    val recurrenceNote: String
+    val paidThisMonth: String
+    val importTitle: String
+    val importSubtitle: String
+    val rules: String
+    val stepFile: String
+    val stepColumns: String
+    val stepReview: String
+    val chooseFile: String
+    val otherFile: String
+    val fileNote: String
+    val columnNote: String
+
+    fun columnName(number: Int): String
+
+    val notChosen: String
+    val chooseColumns: String
+    val origin: String
+
+    fun byRule(text: String): String
+
+    val duplicated: String
+    val toReview: String
+    val unreadableRow: String
+    val byYou: String
+    val noCategory: String
+
+    fun importCounts(
+        total: Int,
+        duplicated: Int,
+        missing: Int,
+    ): String
+
+    val createRules: String
+
+    fun importRows(count: Int): String
+
+    fun categorizeFirst(count: Int): String
+
+    fun importDone(count: Int): String
+
+    val importNeedsAccount: String
+    val ruleText: String
+    val addRule: String
+    val noRules: String
+    val rulesNote: String
+    val changePassword: String
+    val currentPassword: String
+    val newPassword: String
+    val passwordNote: String
+    val passwordChanged: String
+    val assistants: String
+    val assistantsNote: String
+    val newToken: String
+    val tokenName: String
+    val scope: String
+    val scopeRead: String
+    val scopeWrite: String
+    val issuedOn: String
+    val revoke: String
+
+    fun revokeQuestion(name: String): String
+
+    val yesRevoke: String
+    val noTokens: String
+    val yourToken: String
+    val tokenOnce: String
+    val copy: String
+    val copied: String
+    val done: String
+    val lastCalls: String
+    val noCalls: String
+    val tool: String
+    val whenCalled: String
+    val result: String
+    val worked: String
+    val createToken: String
+    val dayNames: List<String>
     val monthNames: List<String>
 }
 

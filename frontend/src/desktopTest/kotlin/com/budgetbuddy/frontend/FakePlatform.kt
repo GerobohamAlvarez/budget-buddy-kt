@@ -41,5 +41,22 @@ class FakePlatform(
         if (value == null) storage.remove(key) else storage[key] = value
     }
 
+    /** What the user will choose. */
+    var file: PickedFile? = null
+
+    /** Files given to the user, by name. */
+    val savedFiles = mutableMapOf<String, String>()
+
+    override suspend fun pickFile(): PickedFile? = file
+
+    override fun saveFile(
+        name: String,
+        text: String,
+    ) {
+        savedFiles[name] = text
+    }
+
+    override fun copy(text: String) = Unit
+
     override fun today(): String = "2026-12-23"
 }

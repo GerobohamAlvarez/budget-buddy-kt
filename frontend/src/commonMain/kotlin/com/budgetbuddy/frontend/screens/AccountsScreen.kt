@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -25,8 +27,10 @@ import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.Texts
+import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.EmptyState
+import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.Heading
 import com.budgetbuddy.frontend.ui.LabeledField
@@ -60,19 +64,21 @@ fun AccountsScreen(state: AppState) {
         if (accounts.isEmpty()) {
             Panel { EmptyState(texts.noAccounts, texts.noAccountsNote) }
         } else {
+            val (archived, active) = accounts.partition { it.archived }
             NetWorth(accounts)
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                accounts.chunked(CARDS_PER_ROW).forEach { row ->
+                active.chunked(CARDS_PER_ROW).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         row.forEach { AccountCard(state, it, { edited = it }, Modifier.weight(1f)) }
                         repeat(CARDS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
             }
+            if (archived.isNotEmpty()) ArchivedPanel(state, archived) { version++ }
         }
     }
     if (creating) NewAccountDialog(state, ::close)
-    edited?.let { RenameAccountDialog(state, it, ::close) }
+    edited?.let { EditAccountDialog(state, it, ::close) }
 }
 
 @Composable
@@ -85,6 +91,35 @@ private fun NetWorth(accounts: List<AccountDto>) {
                 Heading(LocalFormats.current.money(accounts.sumOf { it.balanceMinor }), Modifier.testTag("net-worth"))
             }
             Muted(texts.netWorthNote)
+        }
+    }
+}
+
+@Composable
+private fun ArchivedPanel(
+    state: AppState,
+    accounts: List<AccountDto>,
+    onChange: () -> Unit,
+) {
+    val texts = LocalTexts.current
+    val submission = rememberSubmission(state)
+    Panel(title = texts.archived) {
+        submission.failure?.let { ErrorBanner(texts.error(it)) }
+        accounts.forEach { account ->
+            Row(Modifier.testTag("archived-${account.name}"), verticalAlignment = Alignment.CenterVertically) {
+                Text(account.name, Modifier.weight(1f), LocalPalette.current.text, fontSize = 15.sp)
+                LinkButton(
+                    texts.restore,
+                    {
+                        submission.run {
+                            state.api.restoreAccount(account.id)
+                            onChange()
+                        }
+                    },
+                    "restore-${account.name}",
+                    description = "${texts.restore} ${account.name}",
+                )
+            }
         }
     }
 }
@@ -184,7 +219,7 @@ private fun NewAccountDialog(
 }
 
 @Composable
-private fun RenameAccountDialog(
+private fun EditAccountDialog(
     state: AppState,
     account: AccountDto,
     onClose: (changed: Boolean) -> Unit,
@@ -198,7 +233,21 @@ private fun RenameAccountDialog(
             state.api.renameAccount(account.id, name)
             onClose(true)
         }
-    FormDialog(texts.editAccount, submission, { onClose(false) }, ::submit) {
+
+    fun archive() =
+        submission.run {
+            state.api.archiveAccount(account.id)
+            onClose(true)
+        }
+    FormDialog(
+        texts.editAccount,
+        submission,
+        { onClose(false) },
+        ::submit,
+        onDelete = ::archive,
+        deleteText = texts.archive,
+    ) {
         LabeledField(texts.name, name, { name = it }, "account-name", onSubmit = ::submit)
+        Muted(texts.archiveNote, size = 13.sp)
     }
 }

@@ -5,7 +5,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +44,8 @@ fun ProfileScreen(state: AppState) {
         ProfilePanel(state, profile, Modifier.weight(1f))
         PreferencesPanel(state, profile, Modifier.weight(1f))
     }
+    PasswordPanel(state, Modifier.fillMaxWidth())
+    AssistantsPanel(state)
 }
 
 @Composable
@@ -79,7 +81,7 @@ private fun ProfilePanel(
         LabeledField(texts.email, profile.email, {}, "profile-email", enabled = false)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             PrimaryButton(texts.save, ::save, Modifier.testTag("profile-save"))
-            if (saved) Text("✓ ${texts.saved}", Modifier.testTag("profile-saved"))
+            if (saved) Muted(texts.saved, Modifier.testTag("profile-saved"))
         }
     }
 }

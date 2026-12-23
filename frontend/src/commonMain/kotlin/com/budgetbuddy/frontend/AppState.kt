@@ -10,6 +10,7 @@ import com.budgetbuddy.api.ApiException
 import com.budgetbuddy.api.BudgetBuddyClient
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.LoginRequest
+import com.budgetbuddy.api.PasswordRequest
 import com.budgetbuddy.api.PreferencesDto
 import com.budgetbuddy.api.ProfileDto
 import com.budgetbuddy.api.RegisterRequest
@@ -115,6 +116,30 @@ class AppState(
             throw failure
         }
     }
+
+    /** Changes the password; the server ends the other sessions and gives this one a new token. */
+    suspend fun changePassword(request: PasswordRequest) {
+        val session = api.changePassword(request)
+        token = session.token
+        platform.write(TOKEN, session.token)
+    }
+
+    suspend fun pickFile(): PickedFile? = platform.pickFile()
+
+    fun saveFile(
+        name: String,
+        text: String,
+    ) = platform.saveFile(name, text)
+
+    fun copy(text: String) = platform.copy(text)
+
+    /** Something this browser keeps for the screens, like the columns of a statement. */
+    fun recall(key: String): String? = platform.read("bb.$key")
+
+    fun keep(
+        key: String,
+        value: String,
+    ) = platform.write("bb.$key", value)
 
     fun signOut() {
         end()

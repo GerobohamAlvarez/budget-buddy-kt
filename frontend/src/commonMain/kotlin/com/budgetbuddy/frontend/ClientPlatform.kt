@@ -2,6 +2,12 @@ package com.budgetbuddy.frontend
 
 import io.ktor.client.HttpClient
 
+/** A file of the user, with its content in base 64. */
+class PickedFile(
+    val name: String,
+    val contentBase64: String,
+)
+
 /** What the app needs from where it runs: the browser, or a fake in tests. */
 interface ClientPlatform {
     val http: HttpClient
@@ -19,6 +25,17 @@ interface ClientPlatform {
         key: String,
         value: String?,
     )
+
+    /** Lets the user choose a file; null if they give up. */
+    suspend fun pickFile(): PickedFile?
+
+    /** Gives [text] to the user as a file to download. */
+    fun saveFile(
+        name: String,
+        text: String,
+    )
+
+    fun copy(text: String)
 
     /** Today in the user's time zone, as `2026-12-23`. */
     fun today(): String

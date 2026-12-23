@@ -78,6 +78,19 @@ class Formats(
         return "${language.texts.monthNames[month.toInt() - 1]} $year"
     }
 
+    /** `dic 26` for `2026-12`, for the axis of a chart. */
+    fun shortMonth(isoMonth: String): String {
+        val (year, month) = isoMonth.split('-')
+        return "${language.texts.monthNames[month.toInt() - 1].take(3).lowercase()} ${year.takeLast(2)}"
+    }
+
+    /** Without cents, for a figure that is only an estimate: `12.300 €`. */
+    fun roughMoney(amountMinor: Long): String {
+        val units = (amountMinor.absoluteValue + 50) / 100 * 100
+        val decimals = if (language == Language.SPANISH) ",00" else ".00"
+        return money(if (amountMinor < 0) -units else units).replace(decimals, "")
+    }
+
     private companion object {
         val AMOUNT = Regex("""(-?)(\d+|\d{1,3}(?:[.,]\d{3})+)(?:([.,])(\d{1,2}))?""")
         val SYMBOLS = mapOf("EUR" to "€", "USD" to "$", "GBP" to "£", "CHF" to "CHF ")

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,7 +38,7 @@ import com.budgetbuddy.frontend.theme.LocalPalette
  * Form over the page. Esc closes it and Ctrl + Enter submits it.
  *
  * @param fieldCodes errors that [content] shows next to their fields; any other one goes on top.
- * @param onDelete if there is one, the form has a delete button.
+ * @param onDelete if there is one, the form has a button with [deleteText].
  */
 @Composable
 fun FormDialog(
@@ -48,6 +49,7 @@ fun FormDialog(
     submitText: String = LocalTexts.current.save,
     fieldCodes: Set<String> = emptySet(),
     onDelete: (() -> Unit)? = null,
+    deleteText: String = LocalTexts.current.delete,
     danger: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -73,7 +75,7 @@ fun FormDialog(
             content()
             if (!danger) Muted(texts.dialogKeys, size = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                onDelete?.let { SecondaryButton(texts.delete, it, Modifier.testTag("dialog-delete"), danger = true) }
+                onDelete?.let { SecondaryButton(deleteText, it, Modifier.testTag("dialog-delete"), danger = true) }
                 Spacer(Modifier.weight(1f))
                 SecondaryButton(texts.cancel, onClose, Modifier.testTag("dialog-cancel"))
                 PrimaryButton(submitText, onSubmit, Modifier.testTag("dialog-submit"), !submission.running, danger)
@@ -81,3 +83,14 @@ fun FormDialog(
         }
     }
 }
+
+/** Asks before doing something that cannot be undone. */
+@Composable
+fun ConfirmDialog(
+    title: String,
+    question: String,
+    confirmText: String,
+    submission: Submission,
+    onClose: () -> Unit,
+    onConfirm: () -> Unit,
+) = FormDialog(title, submission, onClose, onConfirm, confirmText, danger = true) { Muted(question) }

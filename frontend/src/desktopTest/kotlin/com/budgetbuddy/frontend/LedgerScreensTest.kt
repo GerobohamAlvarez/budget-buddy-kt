@@ -29,7 +29,8 @@ class LedgerScreensTest {
     private var accounts =
         listOf(AccountDto("bank", "Banco", "bank", 123_450), AccountDto("visa", "Visa", "card", -5_000))
     private var categories = listOf(food, salary)
-    private var transactions = listOf(TransactionDto("t1", "bank", "Banco", food, 6_420, "2026-12-22", "Mercadona"))
+    private var transactions =
+        listOf(TransactionDto("t1", "bank", "Banco", food, 6_420, "2026-12-22", "Mercadona", "expense"))
 
     private fun server(location: String) =
         FakeServer(

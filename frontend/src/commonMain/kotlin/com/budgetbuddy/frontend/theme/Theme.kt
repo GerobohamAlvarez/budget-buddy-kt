@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import org.jetbrains.compose.resources.Font
 
 import com.budgetbuddy.frontend.resources.Res
@@ -133,12 +134,12 @@ private val WEIGHTS = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.Se
 private fun typography(font: FontFamily): Typography {
     val base = Typography()
     return base.copy(
-        bodyLarge = base.bodyLarge.copy(fontFamily = font),
-        bodyMedium = base.bodyMedium.copy(fontFamily = font),
-        bodySmall = base.bodySmall.copy(fontFamily = font),
-        titleMedium = base.titleMedium.copy(fontFamily = font),
-        labelLarge = base.labelLarge.copy(fontFamily = font),
-        labelMedium = base.labelMedium.copy(fontFamily = font),
-        labelSmall = base.labelSmall.copy(fontFamily = font),
+        bodyLarge = base.bodyLarge.copy(fontFamily = font, letterSpacing = 0.sp),
+        bodyMedium = base.bodyMedium.copy(fontFamily = font, letterSpacing = 0.sp),
+        bodySmall = base.bodySmall.copy(fontFamily = font, letterSpacing = 0.sp),
+        titleMedium = base.titleMedium.copy(fontFamily = font, letterSpacing = 0.sp),
+        labelLarge = base.labelLarge.copy(fontFamily = font, letterSpacing = 0.sp),
+        labelMedium = base.labelMedium.copy(fontFamily = font, letterSpacing = 0.sp),
+        labelSmall = base.labelSmall.copy(fontFamily = font, letterSpacing = 0.sp),
     )
 }

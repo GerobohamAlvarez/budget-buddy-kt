@@ -6,6 +6,7 @@ import kotlin.test.assertNull
 
 import com.budgetbuddy.frontend.i18n.Formats
 import com.budgetbuddy.frontend.i18n.Language
+import com.budgetbuddy.frontend.i18n.dayOfWeek
 import com.budgetbuddy.frontend.i18n.plusMonths
 
 class FormatsTest {
@@ -56,5 +57,19 @@ class FormatsTest {
     fun `adds months across years`() {
         assertEquals("2027-01", plusMonths("2026-12", 1))
         assertEquals("2025-11", plusMonths("2026-12", -13))
+    }
+
+    @Test
+    fun `knows the day of the week`() {
+        assertEquals(0, dayOfWeek("2026-12-21"))
+        assertEquals(6, dayOfWeek("2024-02-25"))
+        assertEquals(3, dayOfWeek("2024-02-29"))
+        assertEquals(5, dayOfWeek("2000-01-01"))
+    }
+
+    @Test
+    fun `rounds what is only an estimate`() {
+        assertEquals("−1.235 €", Formats().roughMoney(-123_450))
+        assertEquals("dic 26", Formats().shortMonth("2026-12"))
     }
 }

@@ -20,6 +20,21 @@ fun Texts.error(code: String): String =
         ErrorCodes.CATEGORY_NAME_TAKEN -> errorCategoryName
         ErrorCodes.ACCOUNT_NOT_FOUND -> errorAccountMissing
         ErrorCodes.CATEGORY_NOT_FOUND -> errorCategoryMissing
+        ErrorCodes.ACCOUNT_ARCHIVED -> errorAccountArchived
+        ErrorCodes.ACCOUNT_BALANCE_NOT_ZERO -> errorAccountBalance
+        ErrorCodes.ACCOUNT_IN_USE -> errorAccountInUse
+        ErrorCodes.CATEGORY_IN_USE -> errorCategoryInUse
+        ErrorCodes.INVALID_REPLACEMENT -> errorReplacement
+        ErrorCodes.NOT_PENDING -> errorNotPending
+        ErrorCodes.SAME_ACCOUNT -> errorSameAccount
+        ErrorCodes.INVALID_PERIOD -> errorPeriod
+        ErrorCodes.RECURRENCE_STOPPED -> errorRecurrenceStopped
+        ErrorCodes.INVALID_RULE_TEXT -> errorRuleText
+        ErrorCodes.RULE_TEXT_TAKEN -> errorRuleTaken
+        ErrorCodes.NOT_AN_EXPENSE -> errorNotAnExpense
+        ErrorCodes.WRONG_PASSWORD -> errorWrongPassword
+        ErrorCodes.UNREADABLE_FILE -> errorUnreadableFile
+        ErrorCodes.TOO_MANY_ROWS -> errorTooManyRows
         ErrorCodes.CONFLICT -> errorConflict
         ErrorCodes.NOT_FOUND -> errorNotFound
         ErrorCodes.INVALID_REQUEST -> errorInvalidRequest

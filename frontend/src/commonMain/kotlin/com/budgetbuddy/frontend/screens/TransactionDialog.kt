@@ -15,18 +15,20 @@ import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionRequest
+import com.budgetbuddy.api.TransferRequest
 import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.i18n.error
+import com.budgetbuddy.frontend.ui.ConfirmDialog
 import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.LabeledField
-import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.Segmented
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
-/** Records a transaction, or changes or deletes [transaction]. */
+/** Records a transaction or a transfer, or changes or deletes [transaction]. */
 @Composable
 fun TransactionDialog(
     state: AppState,
@@ -37,47 +39,71 @@ fun TransactionDialog(
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
-    var kind by remember { mutableStateOf(transaction?.category?.kind ?: EXPENSE) }
+    // An archived account only appears where it already was.
+    val usable =
+        accounts.filter {
+            !it.archived || it.id == transaction?.accountId || it.id == transaction?.toAccountId
+        }
+    var kind by remember { mutableStateOf(transaction?.kind ?: EXPENSE) }
     var amount by remember { mutableStateOf(transaction?.let { formats.number(it.amountMinor) }.orEmpty()) }
     var date by remember { mutableStateOf(formats.date(transaction?.date ?: state.today)) }
     var categoryId by remember { mutableStateOf(transaction?.category?.id) }
-    var accountId by remember { mutableStateOf(transaction?.accountId ?: accounts.firstOrNull()?.id) }
+    var accountId by remember { mutableStateOf(transaction?.accountId ?: usable.firstOrNull()?.id) }
+    var toAccountId by remember { mutableStateOf(transaction?.toAccountId ?: usable.getOrNull(1)?.id) }
     var description by remember { mutableStateOf(transaction?.description.orEmpty()) }
     var checked by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val submission = rememberSubmission(state)
+    val transfers = kind == TRANSFER
     val ofKind = categories.filter { it.kind == kind }
     val category = ofKind.firstOrNull { it.id == categoryId } ?: ofKind.firstOrNull()
     val amountMinor = formats.readAmount(amount)?.takeIf { it > 0 }
     val isoDate = formats.readDate(date)
 
     if (deleting && transaction != null) {
-        FormDialog(
+        ConfirmDialog(
             texts.delete,
+            texts.deleteTransactionQuestion,
+            texts.yesDelete,
             submission,
             { deleting = false },
-            {
-                submission.run {
-                    state.api.deleteTransaction(transaction.id)
-                    onClose(true)
-                }
-            },
-            texts.yesDelete,
-            danger = true,
-        ) { Muted(texts.deleteTransactionQuestion) }
+        ) {
+            submission.run {
+                if (transfers) state.api.deleteTransfer(transaction.id) else state.api.deleteTransaction(transaction.id)
+                onClose(true)
+            }
+        }
         return
+    }
+
+    suspend fun saveTransfer(request: TransferRequest) {
+        if (transaction ==
+            null
+        ) {
+            state.api.recordTransfer(request)
+        } else {
+            state.api.updateTransfer(transaction.id, request)
+        }
+    }
+
+    suspend fun save(request: TransactionRequest) {
+        if (transaction == null) {
+            state.api.recordTransaction(request)
+        } else {
+            state.api.updateTransaction(transaction.id, request)
+        }
     }
 
     fun submit() {
         checked = true
         val account = accountId ?: return
-        if (category == null || amountMinor == null || isoDate == null) return
-        val request = TransactionRequest(account, category.id, amountMinor, isoDate, description)
+        val target = toAccountId
+        if (amountMinor == null || isoDate == null || (if (transfers) target == null else category == null)) return
         submission.run {
-            if (transaction == null) {
-                state.api.recordTransaction(request)
+            if (transfers) {
+                saveTransfer(TransferRequest(account, target.orEmpty(), amountMinor, isoDate, description))
             } else {
-                state.api.updateTransaction(transaction.id, request)
+                save(TransactionRequest(account, category?.id.orEmpty(), amountMinor, isoDate, description))
             }
             onClose(true)
         }
@@ -90,8 +116,14 @@ fun TransactionDialog(
         fieldCodes = setOf(ErrorCodes.INVALID_DESCRIPTION),
         onDelete = transaction?.let { { deleting = true } },
     ) {
-        if (checked && (accountId == null || category == null)) ErrorBanner(texts.needAccountAndCategory)
-        Segmented(listOf(EXPENSE to texts.expense, INCOME to texts.income), kind, { kind = it }, "kind")
+        if (checked && accountId == null) ErrorBanner(texts.needAccountAndCategory)
+        if (checked && !transfers && category == null) ErrorBanner(texts.errorCategoryMissing)
+        if (checked && transfers && toAccountId == null) ErrorBanner(texts.errorSameAccount)
+        // A transfer and a transaction are different things: one cannot become the other.
+        val kinds =
+            listOf(EXPENSE to texts.expense, INCOME to texts.income, TRANSFER to texts.transfer)
+                .filter { transaction == null || (it.first == TRANSFER) == transfers }
+        if (kinds.size > 1) Segmented(kinds, kind, { kind = it }, "kind")
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LabeledField(
                 texts.amount,
@@ -111,23 +143,43 @@ fun TransactionDialog(
                 error = texts.errorDate(formats.date(state.today)).takeIf { checked && isoDate == null },
             )
         }
+        val accountOptions = usable.map { it.id to it.name }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SelectField(
-                texts.category,
-                ofKind.map { it.id to it.name },
-                category?.id,
-                { categoryId = it },
-                "category",
-                Modifier.weight(1f),
-            )
-            SelectField(
-                texts.account,
-                accounts.map { it.id to it.name },
-                accountId,
-                { accountId = it },
-                "account",
-                Modifier.weight(1f),
-            )
+            if (transfers) {
+                SelectField(
+                    texts.fromAccount,
+                    accountOptions,
+                    accountId,
+                    { accountId = it },
+                    "account",
+                    Modifier.weight(1f),
+                )
+                SelectField(
+                    texts.toAccount,
+                    accountOptions,
+                    toAccountId,
+                    { toAccountId = it },
+                    "to-account",
+                    Modifier.weight(1f),
+                )
+            } else {
+                SelectField(
+                    texts.category,
+                    ofKind.map { it.id to it.name },
+                    category?.id,
+                    { categoryId = it },
+                    "category",
+                    Modifier.weight(1f),
+                )
+                SelectField(
+                    texts.account,
+                    accountOptions,
+                    accountId,
+                    { accountId = it },
+                    "account",
+                    Modifier.weight(1f),
+                )
+            }
         }
         LabeledField(
             texts.description,

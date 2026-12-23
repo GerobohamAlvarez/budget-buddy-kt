@@ -9,10 +9,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +35,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.budgetbuddy.frontend.i18n.LocalFormats
+import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.i18n.plusMonths
 import com.budgetbuddy.frontend.theme.LocalPalette
 
 /** Title of a page with its explanation, and its [actions] on the right. */
@@ -231,4 +238,110 @@ fun CellText(
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+enum class Tone { NEUTRAL, GOOD, WARNING, BAD }
+
+/** Short label that stands out, like the state of a budget. */
+@Composable
+fun Badge(
+    text: String,
+    tone: Tone = Tone.NEUTRAL,
+    modifier: Modifier = Modifier,
+) {
+    val palette = LocalPalette.current
+    val (background, color) =
+        when (tone) {
+            Tone.NEUTRAL -> palette.surfaceAlt to palette.textMuted
+            Tone.GOOD -> palette.successSurface to palette.text
+            Tone.WARNING -> palette.warningSurface to palette.warningText
+            Tone.BAD -> palette.dangerSurface to palette.danger
+        }
+    Text(
+        text,
+        modifier.background(background, RoundedCornerShape(99.dp)).padding(horizontal = 10.dp, vertical = 3.dp),
+        color = color,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
+    )
+}
+
+/** Bar filled up to [percentage]; over 100 it stays full. */
+@Composable
+fun ProgressBar(
+    percentage: Int,
+    tone: Tone,
+    description: String,
+) {
+    val palette = LocalPalette.current
+    val color =
+        when (tone) {
+            Tone.BAD -> palette.danger
+            Tone.WARNING -> palette.gold
+            else -> palette.accent
+        }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(8.dp)
+            .clip(RoundedCornerShape(4.dp))
+            .background(palette.border)
+            .semantics { contentDescription = description },
+    ) {
+        val filled = percentage.coerceIn(0, 100) / 100f
+        Box(Modifier.fillMaxWidth(filled).height(8.dp).background(color, RoundedCornerShape(4.dp)))
+    }
+}
+
+/** Checkbox with its text; both can be clicked. */
+@Composable
+fun CheckRow(
+    text: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    tag: String,
+    enabled: Boolean = true,
+) {
+    Row(
+        Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .toggleable(checked, enabled, Role.Checkbox, onValueChange = onChange)
+            .testTag(tag),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Checkbox(checked, null, Modifier.padding(6.dp), enabled)
+        if (text.isNotEmpty()) Text(text, color = LocalPalette.current.text, fontSize = 14.sp)
+    }
+}
+
+/** The month in sight, with buttons to the previous and the next one. */
+@Composable
+fun MonthSwitch(
+    month: String,
+    onChange: (String) -> Unit,
+) {
+    val texts = LocalTexts.current
+    val palette = LocalPalette.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        SecondaryButton(
+            "‹",
+            { onChange(plusMonths(month, -1)) },
+            Modifier.testTag("previous-month").semantics { contentDescription = texts.previousMonth },
+        )
+        Text(
+            LocalFormats.current.month(month),
+            Modifier.widthIn(min = 130.dp).testTag("month"),
+            color = palette.text,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        SecondaryButton(
+            "›",
+            { onChange(plusMonths(month, 1)) },
+            Modifier.testTag("next-month").semantics { contentDescription = texts.nextMonth },
+        )
+    }
 }

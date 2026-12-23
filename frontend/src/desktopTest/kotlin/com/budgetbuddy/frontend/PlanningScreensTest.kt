@@ -1,0 +1,433 @@
+package com.budgetbuddy.frontend
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.v2.runComposeUiTest
+
+import com.budgetbuddy.api.AccessTokenDto
+import com.budgetbuddy.api.AccountDto
+import com.budgetbuddy.api.ApiJson
+import com.budgetbuddy.api.BudgetDto
+import com.budgetbuddy.api.BudgetRequest
+import com.budgetbuddy.api.CategoryDto
+import com.budgetbuddy.api.CategorySpendingDto
+import com.budgetbuddy.api.CreatedDto
+import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.EvolutionMonthDto
+import com.budgetbuddy.api.ForecastDto
+import com.budgetbuddy.api.ForecastResponse
+import com.budgetbuddy.api.ImportRequest
+import com.budgetbuddy.api.ImportRowDto
+import com.budgetbuddy.api.IssuedTokenDto
+import com.budgetbuddy.api.McpCallDto
+import com.budgetbuddy.api.MonthAmountsDto
+import com.budgetbuddy.api.MonthBalanceDto
+import com.budgetbuddy.api.MonthlySummaryDto
+import com.budgetbuddy.api.NewTokenRequest
+import com.budgetbuddy.api.PasswordRequest
+import com.budgetbuddy.api.PendingDto
+import com.budgetbuddy.api.RecurrenceDto
+import com.budgetbuddy.api.RecurrenceRequest
+import com.budgetbuddy.api.RuleRequest
+import com.budgetbuddy.api.SessionDto
+import com.budgetbuddy.api.StatementPreviewDto
+import com.budgetbuddy.api.StatementRequest
+import com.budgetbuddy.api.StatementRowDto
+import com.budgetbuddy.api.TransactionDto
+import com.budgetbuddy.api.TransactionPageDto
+import com.budgetbuddy.api.TransferRequest
+
+@OptIn(ExperimentalTestApi::class)
+class PlanningScreensTest {
+    private val food = CategoryDto("food", "Comida", "expense", "#B54708", 2)
+    private val home = CategoryDto("home", "Casa", "expense", "#1F5AA6")
+    private val salary = CategoryDto("salary", "Salario", "income", "#1F5AA6")
+    private val accounts =
+        listOf(
+            AccountDto("bank", "Banco", "bank", 123_450),
+            AccountDto("cash", "Efectivo", "cash", 0),
+            AccountDto("old", "Vieja", "bank", 0, archived = true),
+        )
+    private val rent =
+        TransactionDto(
+            "r1",
+            "bank",
+            "Banco",
+            home,
+            70_000,
+            "2026-12-05",
+            "Alquiler",
+            "expense",
+            status = "pending",
+            origin = "recurring",
+        )
+    private var forecast: ForecastDto? =
+        ForecastDto(
+            listOf(
+                MonthBalanceDto("2026-09", 90_000),
+                MonthBalanceDto("2026-10", 100_000),
+                MonthBalanceDto("2026-11", 110_000),
+            ),
+            123_450,
+            10_000,
+            "2027-12",
+            240_049,
+        )
+
+    private fun server(
+        location: String,
+        vararg more: Pair<String, () -> String>,
+    ) = FakeServer(
+        location,
+        "GET /api/accounts" to { json(accounts) },
+        "GET /api/categories" to { json(listOf(food, home, salary)) },
+        "GET /api/transactions" to { json(TransactionPageDto(listOf(rent), 1, 0, 0)) },
+        "GET /api/budgets" to {
+            json(
+                listOf(
+                    BudgetDto(food, 50_000, 43_687, 87, "warning"),
+                    BudgetDto(home, 60_000, 70_000, 116, "exceeded"),
+                ),
+            )
+        },
+        "GET /api/reports/summary" to {
+            json(
+                MonthlySummaryDto(
+                    MonthAmountsDto("2026-12", 200_000, 134_000),
+                    MonthAmountsDto("2026-11", 160_000, 0),
+                    PendingDto(0, 70_000, 1),
+                    listOf(CategorySpendingDto(home, 90_313), CategorySpendingDto(food, 43_687)),
+                ),
+            )
+        },
+        "GET /api/reports/evolution" to {
+            json(
+                List(
+                    12,
+                ) {
+                    EvolutionMonthDto(
+                        "2026-${(it + 1).toString().padStart(2, '0')}",
+                        100,
+                        50,
+                        50L * (it + 1),
+                        123_450,
+                    )
+                },
+            )
+        },
+        "GET /api/reports/forecast" to { json(ForecastResponse(forecast)) },
+        *more,
+    )
+
+    private inline fun <reified T> FakeServer.body(route: String): T =
+        ApiJson.decodeFromString(sent(route).single().body)
+
+    private fun ComposeUiTest.text(
+        tag: String,
+        expected: String,
+    ) {
+        waitForTag(tag)
+        onNodeWithTag(tag).assertTextEquals(expected)
+    }
+
+    @Test
+    fun `the dashboard shows the month, warns and changes of month`() =
+        runComposeUiTest {
+            val server = server("/dashboard")
+            setContent { App(server.platform) }
+            text("summary-income", "2.000,00 €")
+            text("summary-balance", "660,00 €")
+            text("summary-pending", "−700,00 €")
+            text("forecast", "unos 2.400 €")
+            text("evolution-saved", "6,00 €")
+            text("budget-warning", "Has superado el presupuesto de Casa. Has gastado más del 80 % en Comida.")
+            waitForText("+25 % frente a noviembre")
+            waitForText("Sin datos de noviembre")
+            waitForText("Ahorras el 33 % de lo que ingresas")
+            click("previous-month")
+            waitUntil { "month=2026-11" in server.sent("GET /api/reports/summary").last().query }
+            text("month", "Noviembre 2026")
+        }
+
+    @Test
+    fun `without history there is no forecast`() =
+        runComposeUiTest {
+            forecast = null
+            setContent { App(server("/dashboard").platform) }
+            waitForTag("no-forecast")
+        }
+
+    @Test
+    fun `a pending transaction is confirmed or skipped`() =
+        runComposeUiTest {
+            val server =
+                server(
+                    "/recurring",
+                    "GET /api/recurrences" to { "[]" },
+                    "POST /api/transactions/r1/pay" to { "" },
+                    "POST /api/transactions/r1/skip" to { "" },
+                )
+            setContent { App(server.platform) }
+            click("pay-Alquiler")
+            waitUntil { server.sent("GET /api/recurrences").size == 2 }
+            click("skip-Alquiler")
+            waitUntil { server.sent("POST /api/transactions/r1/skip").size == 1 }
+        }
+
+    @Test
+    fun `schedules and stops a recurring transaction`() =
+        runComposeUiTest {
+            val gym =
+                RecurrenceDto(
+                    "g",
+                    "bank",
+                    "food",
+                    "expense",
+                    3_000,
+                    "Gimnasio",
+                    "weekly",
+                    "2026-12-21",
+                    null,
+                    "2026-12-28",
+                )
+            val server =
+                server(
+                    "/recurring",
+                    "GET /api/recurrences" to { json(listOf(gym)) },
+                    "POST /api/recurrences" to { json(CreatedDto("new")) },
+                    "DELETE /api/recurrences/g" to { "" },
+                )
+            setContent { App(server.platform) }
+            waitForText("Semanal · lunes")
+            click("new-recurrence")
+            click("dialog-submit")
+            waitForTag("description-error")
+            click("kind-income")
+            onNodeWithTag("description").performTextInput("Nómina")
+            onNodeWithTag("amount").performTextInput("1850")
+            choose("frequency", "yearly")
+            onNodeWithTag("ends-on").performTextInput("23/12/2028")
+            click("dialog-submit")
+            waitUntil { server.sent("GET /api/recurrences").size == 2 }
+            assertEquals(
+                RecurrenceRequest("bank", "salary", 185_000, "Nómina", "yearly", "2026-12-23", "2028-12-23"),
+                server.body("POST /api/recurrences"),
+            )
+            click("edit-Gimnasio")
+            click("dialog-delete")
+            waitForText("Sí, detener")
+            click("dialog-submit")
+            waitUntil { server.sent("DELETE /api/recurrences/g").size == 1 }
+        }
+
+    @Test
+    fun `budgets show their level and only offer categories without one`() =
+        runComposeUiTest {
+            val travel = CategoryDto("travel", "Viajes", "expense", "#2E9BC9")
+            val server = server("/budgets", "PUT /api/budgets/travel" to { "" }, "DELETE /api/budgets/food" to { "" })
+            server.answers["GET /api/categories"] = { json(listOf(food, home, travel)) }
+            setContent { App(server.platform) }
+            text("level-Comida", "Más del 80 %")
+            text("level-Casa", "Superado")
+            text("total-Disponible", "−36,87 €")
+            click("new-budget")
+            click("dialog-submit")
+            waitForTag("budget-limit-error")
+            onNodeWithTag("budget-limit").performTextInput("120,5")
+            click("dialog-submit")
+            waitUntil { server.sent("GET /api/budgets").size == 2 }
+            assertEquals(BudgetRequest(12_050), server.body("PUT /api/budgets/travel"))
+            click("edit-Comida")
+            click("dialog-delete")
+            waitUntil { server.sent("DELETE /api/budgets/food").size == 1 }
+        }
+
+    @Test
+    fun `records a transfer between accounts in use`() =
+        runComposeUiTest {
+            val server = server("/transactions", "POST /api/transfers" to { json(CreatedDto("new")) })
+            setContent { App(server.platform) }
+            click("new-transaction")
+            click("kind-transfer")
+            onNodeWithTag("amount").performTextInput("50")
+            click("dialog-submit")
+            waitUntil { server.sent("GET /api/transactions").size == 2 }
+            assertEquals(TransferRequest("bank", "cash", 5_000, "2026-12-23"), server.body("POST /api/transfers"))
+            click("export")
+        }
+
+    @Test
+    fun `exports the list in sight`() =
+        runComposeUiTest {
+            val server = server("/transactions?month=2026-12&kind=expense", "GET /api/transactions/export" to { "a,b" })
+            setContent { App(server.platform) }
+            click("export")
+            waitUntil { server.platform.savedFiles == mapOf("budget-buddy.csv" to "a,b") }
+            assertEquals("month=2026-12&kind=expense", server.sent("GET /api/transactions/export").single().query)
+        }
+
+    @Test
+    fun `archives and restores accounts`() =
+        runComposeUiTest {
+            val server = server("/accounts", "POST /api/accounts/old/restore" to { "" })
+            server.failures["POST /api/accounts/bank/archive"] = ErrorCodes.ACCOUNT_BALANCE_NOT_ZERO
+            setContent { App(server.platform) }
+            click("edit-Banco")
+            click("dialog-delete")
+            waitForTag("error")
+            click("dialog-cancel")
+            click("restore-Vieja")
+            waitUntil { server.sent("GET /api/accounts").size == 2 }
+        }
+
+    @Test
+    fun `deleting a category moves what it has`() =
+        runComposeUiTest {
+            val server = server("/categories", "DELETE /api/categories/food" to { "" })
+            setContent { App(server.platform) }
+            click("edit-Comida")
+            click("dialog-delete")
+            waitForTag("replacement")
+            click("dialog-submit")
+            waitUntil { server.sent("DELETE /api/categories/food").singleOrNull()?.query == "replacement=home" }
+        }
+
+    @Test
+    fun `a statement is reviewed, imported and leaves rules`() =
+        runComposeUiTest {
+            val preview =
+                StatementPreviewDto(
+                    listOf("Fecha", "Concepto", "Importe"),
+                    0,
+                    1,
+                    2,
+                    "dd/MM/yyyy",
+                    listOf(
+                        StatementRowDto(
+                            "2026-12-01",
+                            "MERCADONA 12",
+                            -5_210,
+                            ruleText = "mercadona",
+                            categoryId = "food",
+                        ),
+                        StatementRowDto("2026-12-02", "Recibo luz 0012", -4_000),
+                        StatementRowDto("2026-11-02", "Recibo luz 0011", -4_100),
+                        StatementRowDto("2026-12-03", "Bizum", 1_000, duplicated = true),
+                        StatementRowDto(null, "Total", null),
+                    ),
+                )
+            val server =
+                server(
+                    "/import",
+                    "POST /api/imports/preview" to { json(preview) },
+                    "POST /api/imports" to { "" },
+                    "POST /api/rules" to { json(CreatedDto("rule")) },
+                )
+            server.platform.file = PickedFile("banco.csv", "YQ==")
+            setContent { App(server.platform) }
+            click("choose-file")
+            text("import-counts", "5 filas · 1 duplicadas · 2 sin categoría")
+            onNodeWithTag("import").performScrollTo()
+            click("import")
+            waitForTag("error")
+            onNodeWithTag("category-1").performScrollTo()
+            choose("category-1", "home")
+            waitForText("5 filas · 1 duplicadas · 0 sin categoría")
+            onNodeWithTag("import").performScrollTo()
+            click("import")
+            waitForTag("import-done")
+            assertEquals(RuleRequest("Recibo luz", "home"), server.body("POST /api/rules"))
+            assertEquals(
+                ImportRequest(
+                    "bank",
+                    listOf(
+                        ImportRowDto("2026-12-01", "MERCADONA 12", -5_210, "food"),
+                        ImportRowDto("2026-12-02", "Recibo luz 0012", -4_000, "home"),
+                        ImportRowDto("2026-11-02", "Recibo luz 0011", -4_100, "home"),
+                    ),
+                ),
+                server.body("POST /api/imports"),
+            )
+            click("choose-file")
+            waitUntil { server.sent("POST /api/imports/preview").size == 2 }
+            assertEquals(
+                StatementRequest("bank", "YQ==", 0, 1, 2, "dd/MM/yyyy"),
+                ApiJson.decodeFromString(server.sent("POST /api/imports/preview").last().body),
+            )
+        }
+
+    @Test
+    fun `rules are added and deleted`() =
+        runComposeUiTest {
+            val server = server("/import", "GET /api/rules" to { """[{"id":"r","text":"uber","categoryId":"food"}]""" })
+            server.answers["DELETE /api/rules/r"] = { "" }
+            server.failures["POST /api/rules"] = ErrorCodes.RULE_TEXT_TAKEN
+            setContent { App(server.platform) }
+            click("rules")
+            waitForTag("rule-uber")
+            onNodeWithTag("rule-text").performTextInput("uber")
+            click("dialog-submit")
+            text("rule-text-error", "Ya tienes una regla con ese texto.")
+            click("delete-uber")
+            waitUntil { server.sent("GET /api/rules").size == 2 }
+        }
+
+    @Test
+    fun `a new password keeps this session with its new token`() =
+        runComposeUiTest {
+            val server = profileServer("PUT /api/me/password" to { json(SessionDto("t2")) })
+            setContent { App(server.platform) }
+            waitForTag("current-password")
+            onNodeWithTag("current-password").performScrollTo().performTextInput("old")
+            onNodeWithTag("new-password").performTextInput("battery staple")
+            onNodeWithTag("change-password").performScrollTo()
+            click("change-password")
+            waitForTag("password-changed")
+            assertEquals("t2", server.platform.storage["bb.token"])
+            assertEquals(PasswordRequest("old", "battery staple"), server.body("PUT /api/me/password"))
+        }
+
+    @Test
+    fun `a personal token is shown once and can be revoked`() =
+        runComposeUiTest {
+            val server =
+                profileServer(
+                    "POST /api/me/tokens" to { json(IssuedTokenDto("new", "bb_secret")) },
+                    "DELETE /api/me/tokens/a" to { "" },
+                )
+            setContent { App(server.platform) }
+            waitForTag("new-token")
+            onNodeWithTag("new-token").performScrollTo()
+            waitForTag("token-Portátil")
+            waitForText("get_forecast")
+            click("new-token")
+            onNodeWithTag("token-name").performTextReplacement("Mi Claude")
+            choose("token-scope", "read_write")
+            click("dialog-submit")
+            text("issued-token", "bb_secret")
+            assertEquals(NewTokenRequest("Mi Claude", "read_write"), server.body("POST /api/me/tokens"))
+            click("dialog-submit")
+            waitUntil { server.sent("GET /api/me/tokens").size == 2 }
+            onNodeWithTag("revoke-Portátil").performScrollTo()
+            click("revoke-Portátil")
+            click("dialog-submit")
+            waitUntil { server.sent("DELETE /api/me/tokens/a").size == 1 }
+        }
+
+    private fun profileServer(vararg more: Pair<String, () -> String>) =
+        server(
+            "/profile",
+            "GET /api/me/tokens" to { json(listOf(AccessTokenDto("a", "Portátil", "read", "2026-12-01"))) },
+            "GET /api/me/mcp-calls" to
+                { json(listOf(McpCallDto("Portátil", "get_forecast", "2026-12-23T10:15:00Z", null))) },
+            *more,
+        )
+}

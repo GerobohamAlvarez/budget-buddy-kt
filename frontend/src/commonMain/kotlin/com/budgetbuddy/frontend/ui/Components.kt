@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -130,7 +131,11 @@ fun Panel(
     val palette = LocalPalette.current
     val shape = RoundedCornerShape(14.dp)
     Column(
-        modifier.background(palette.surface, shape).border(1.dp, palette.border, shape).padding(padding),
+        modifier
+            .clip(shape)
+            .background(palette.surface)
+            .border(1.dp, palette.border, shape)
+            .padding(padding),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         title?.let {

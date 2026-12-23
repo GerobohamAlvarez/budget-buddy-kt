@@ -3,6 +3,7 @@ package com.budgetbuddy.frontend.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,11 +35,13 @@ import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.Segmented
+import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.Swatch
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 const val EXPENSE = "expense"
 const val INCOME = "income"
+const val TRANSFER = "transfer"
 
 private val COLORS =
     listOf(
@@ -60,11 +63,13 @@ fun CategoriesScreen(state: AppState) {
     var version by remember { mutableIntStateOf(0) }
     var creating by remember { mutableStateOf(false) }
     var edited by remember { mutableStateOf<CategoryDto?>(null) }
+    var deleted by remember { mutableStateOf<Pair<CategoryDto, List<CategoryDto>>?>(null) }
     var kind by remember { mutableStateOf("") }
 
     fun close(changed: Boolean) {
         creating = false
         edited = null
+        deleted = null
         if (changed) version++
     }
     PageHeader(texts.categories, texts.categoriesSubtitle) {
@@ -84,9 +89,15 @@ fun CategoriesScreen(state: AppState) {
                     CategoryPanel(title, categories.filter { it.kind == value }, { edited = it }, Modifier.weight(1f))
                 }
         }
+        edited?.let {
+            CategoryDialog(state, it, it.kind, ::close) {
+                deleted = it to categories
+                edited = null
+            }
+        }
     }
     if (creating) CategoryDialog(state, null, kind.ifEmpty { EXPENSE }, ::close)
-    edited?.let { CategoryDialog(state, it, it.kind, ::close) }
+    deleted?.let { DeleteCategoryDialog(state, it.first, it.second, ::close) }
 }
 
 @Composable
@@ -109,6 +120,7 @@ private fun CategoryPanel(
             ) {
                 Swatch(category.color)
                 Text(category.name, Modifier.weight(1f), palette.text, fontSize = 15.sp)
+                Muted(texts.transactionCount(category.transactionCount), size = 13.sp)
                 LinkButton(
                     texts.edit,
                     { onEdit(category) },
@@ -127,6 +139,7 @@ private fun CategoryDialog(
     category: CategoryDto?,
     initialKind: String,
     onClose: (changed: Boolean) -> Unit,
+    onDelete: (() -> Unit)? = null,
 ) {
     val texts = LocalTexts.current
     var kind by remember { mutableStateOf(initialKind) }
@@ -155,6 +168,7 @@ private fun CategoryDialog(
         { onClose(false) },
         ::submit,
         fieldCodes = nameCodes,
+        onDelete = onDelete,
     ) {
         if (category == null) {
             Segmented(listOf(EXPENSE to texts.expense, INCOME to texts.income), kind, { kind = it }, "category-kind")
@@ -170,5 +184,44 @@ private fun CategoryDialog(
             onSubmit = ::submit,
         )
         ColorPicker(texts.color, (COLORS + color).distinct(), color) { color = it }
+    }
+}
+
+/** Deletes [category]. What it has goes to another of its kind, among [categories]. */
+@Composable
+private fun DeleteCategoryDialog(
+    state: AppState,
+    category: CategoryDto,
+    categories: List<CategoryDto>,
+    onClose: (changed: Boolean) -> Unit,
+) {
+    val texts = LocalTexts.current
+    val others = categories.filter { it.kind == category.kind && it.id != category.id }
+    var replacement by remember {
+        mutableStateOf(if (category.transactionCount > 0) others.firstOrNull()?.id else null)
+    }
+    val submission = rememberSubmission(state)
+    FormDialog(
+        "${texts.deleteCategory}: ${category.name}",
+        submission,
+        { onClose(false) },
+        {
+            submission.run {
+                state.api.deleteCategory(category.id, replacement)
+                onClose(true)
+            }
+        },
+        texts.yesDelete,
+        danger = true,
+    ) {
+        Muted(texts.transactionCount(category.transactionCount))
+        SelectField(
+            texts.moveTo,
+            listOf<Pair<String?, String>>(null to texts.notChosen) + others.map { it.id to it.name },
+            replacement,
+            { replacement = it },
+            "replacement",
+        )
+        Muted(texts.deleteCategoryNote, size = 13.sp)
     }
 }

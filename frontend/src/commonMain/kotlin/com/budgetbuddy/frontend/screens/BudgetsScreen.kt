@@ -1,0 +1,243 @@
+package com.budgetbuddy.frontend.screens
+
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+import com.budgetbuddy.api.BudgetDto
+import com.budgetbuddy.api.CategoryDto
+import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.i18n.LocalFormats
+import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.i18n.Texts
+import com.budgetbuddy.frontend.i18n.error
+import com.budgetbuddy.frontend.theme.LocalPalette
+import com.budgetbuddy.frontend.ui.Badge
+import com.budgetbuddy.frontend.ui.EmptyState
+import com.budgetbuddy.frontend.ui.FormDialog
+import com.budgetbuddy.frontend.ui.Heading
+import com.budgetbuddy.frontend.ui.LabeledField
+import com.budgetbuddy.frontend.ui.LinkButton
+import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.Muted
+import com.budgetbuddy.frontend.ui.PageHeader
+import com.budgetbuddy.frontend.ui.Panel
+import com.budgetbuddy.frontend.ui.PrimaryButton
+import com.budgetbuddy.frontend.ui.ProgressBar
+import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.Swatch
+import com.budgetbuddy.frontend.ui.Tone
+import com.budgetbuddy.frontend.ui.rememberSubmission
+
+private const val CARDS_PER_ROW = 3
+
+private class BudgetsData(
+    val budgets: List<BudgetDto>,
+    val categories: List<CategoryDto>,
+)
+
+@Composable
+fun BudgetsScreen(state: AppState) {
+    val texts = LocalTexts.current
+    var version by remember { mutableIntStateOf(0) }
+    var creating by remember { mutableStateOf(false) }
+    var edited by remember { mutableStateOf<BudgetDto?>(null) }
+
+    fun close(changed: Boolean) {
+        creating = false
+        edited = null
+        if (changed) version++
+    }
+    PageHeader(texts.budgets, texts.budgetsSubtitle(LocalFormats.current.month(state.today.take(7)))) {
+        PrimaryButton("+ ${texts.newBudget}", { creating = true }, Modifier.testTag("new-budget"))
+    }
+    Loaded(
+        state,
+        version,
+        load = {
+            coroutineScope {
+                val budgets = async { state.api.budgets(state.today.take(7)) }
+                val categories = async { state.api.categories(EXPENSE) }
+                BudgetsData(budgets.await(), categories.await())
+            }
+        },
+    ) { data ->
+        if (data.budgets.isEmpty()) {
+            Panel { EmptyState(texts.noBudgetsYet, texts.noBudgetsNote) }
+        } else {
+            Totals(data.budgets)
+            data.budgets.chunked(CARDS_PER_ROW).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    row.forEach { BudgetCard(it, { edited = it }, Modifier.weight(1f)) }
+                    repeat(CARDS_PER_ROW - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        Muted(texts.budgetsNote, size = 13.sp)
+        if (creating) {
+            val taken = data.budgets.map { it.category.id }
+            BudgetDialog(state, null, data.categories.filter { it.id !in taken }, ::close)
+        }
+        edited?.let { BudgetDialog(state, it, listOf(it.category), ::close) }
+    }
+}
+
+@Composable
+private fun Totals(budgets: List<BudgetDto>) {
+    val texts = LocalTexts.current
+    val limit = budgets.sumOf { it.limitMinor }
+    val spent = budgets.sumOf { it.spentMinor }
+    Panel {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            val totals = listOf(texts.budgeted to limit, texts.spent to spent, texts.available to limit - spent)
+            totals.forEach { (name, value) ->
+                Column(Modifier.weight(1f)) {
+                    Muted(name, size = 13.sp)
+                    Heading(LocalFormats.current.money(value), Modifier.testTag("total-$name"), size = 24.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun BudgetCard(
+    budget: BudgetDto,
+    onEdit: () -> Unit,
+    modifier: Modifier,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    val palette = LocalPalette.current
+    val name = budget.category.name
+    Panel(modifier.testTag("budget-$name")) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Swatch(budget.category.color)
+            Text(name, Modifier.weight(1f), palette.text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Badge(texts.level(budget), budget.tone(), Modifier.testTag("level-$name"))
+        }
+        BudgetProgress(budget)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val left = budget.limitMinor - budget.spentMinor
+            Text(
+                if (left < 0) texts.over(formats.money(-left)) else texts.left(formats.money(left)),
+                Modifier.weight(1f),
+                color = if (left < 0) palette.danger else palette.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            LinkButton(texts.edit, onEdit, "edit-$name", description = "${texts.edit} $name")
+        }
+    }
+}
+
+/** What is spent of the limit, in figures and as a bar. */
+@Composable
+fun BudgetProgress(budget: BudgetDto) {
+    val formats = LocalFormats.current
+    val figures =
+        LocalTexts.current.spentOf(
+            formats.money(budget.spentMinor),
+            formats.money(budget.limitMinor),
+            budget.percentage,
+        )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Muted(figures, size = 13.sp)
+        ProgressBar(budget.percentage, budget.tone(), "${budget.category.name}: $figures")
+    }
+}
+
+private fun Texts.level(budget: BudgetDto): String =
+    when (budget.level) {
+        "exceeded" -> levelExceeded
+        "warning" -> levelWarning
+        else -> levelOnTrack
+    }
+
+private fun BudgetDto.tone(): Tone =
+    when (level) {
+        "exceeded" -> Tone.BAD
+        "warning" -> Tone.WARNING
+        else -> Tone.GOOD
+    }
+
+/** Sets the budget of one of the [categories], or changes or removes [budget]. */
+@Composable
+private fun BudgetDialog(
+    state: AppState,
+    budget: BudgetDto?,
+    categories: List<CategoryDto>,
+    onClose: (changed: Boolean) -> Unit,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    var categoryId by remember { mutableStateOf(categories.firstOrNull()?.id) }
+    var limit by remember { mutableStateOf(budget?.let { formats.number(it.limitMinor) }.orEmpty()) }
+    var checked by remember { mutableStateOf(false) }
+    val submission = rememberSubmission(state)
+    val limitMinor = formats.readAmount(limit)?.takeIf { it > 0 }
+
+    fun submit() {
+        checked = true
+        val category = categoryId ?: return
+        if (limitMinor == null) return
+        submission.run {
+            state.api.setBudget(category, limitMinor)
+            onClose(true)
+        }
+    }
+
+    fun remove() =
+        submission.run {
+            state.api.removeBudget(categories.first().id)
+            onClose(true)
+        }
+    FormDialog(
+        if (budget == null) texts.newBudget else texts.editBudget,
+        submission,
+        { onClose(false) },
+        ::submit,
+        onDelete = budget?.let { ::remove },
+        deleteText = texts.removeBudget,
+    ) {
+        if (categories.isEmpty()) {
+            Muted(texts.allBudgeted)
+        } else {
+            SelectField(
+                texts.category,
+                categories.map { it.id to it.name },
+                categoryId,
+                { categoryId = it },
+                "budget-category",
+                enabled = budget == null,
+            )
+        }
+        LabeledField(
+            texts.monthlyLimit,
+            limit,
+            { limit = it },
+            "budget-limit",
+            placeholder = formats.number(0),
+            error = texts.errorAmount.takeIf { checked && limitMinor == null },
+            onSubmit = ::submit,
+        )
+    }
+}
