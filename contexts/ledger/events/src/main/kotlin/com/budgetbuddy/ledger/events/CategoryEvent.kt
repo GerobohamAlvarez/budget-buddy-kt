@@ -15,6 +15,7 @@ sealed interface CategoryEvent : DomainEvent {
     val userId: UserId
 }
 
+/** [icon] is null in the categories created before there were icons. */
 @Serializable
 @SerialName("ledger.CategoryCreated.v1")
 data class CategoryCreated(
@@ -23,6 +24,7 @@ data class CategoryCreated(
     val name: String,
     val kind: TransactionKind,
     val color: Color,
+    val icon: CategoryIcon? = null,
 ) : CategoryEvent
 
 @Serializable

@@ -36,7 +36,16 @@ data class ColorRequest(
     val color: String,
 )
 
-/** [kind]: `expense` or `income`. [color]: `#RRGGBB`. [transactionCount] only comes in the list of categories. */
+@Serializable
+data class IconRequest(
+    val icon: String,
+)
+
+/**
+ * [kind]: `expense` or `income`. [color]: `#RRGGBB`. [icon]: `food`, `home`, `leisure`, `clothes`, `transport`,
+ * `health`, `work`, `sport`, `energy`, `screen`, `travel`, `gift`, `education`, `car`, `refund` or `other`.
+ * [transactionCount] only comes in the list of categories.
+ */
 @Serializable
 data class CategoryDto(
     val id: String,
@@ -44,6 +53,7 @@ data class CategoryDto(
     val kind: String,
     val color: String,
     val transactionCount: Int = 0,
+    val icon: String = "other",
 )
 
 @Serializable
@@ -51,6 +61,7 @@ data class NewCategoryRequest(
     val name: String,
     val kind: String,
     val color: String,
+    val icon: String = "other",
 )
 
 /** [date] is `yyyy-MM-dd`. [amountMinor] is always positive: the kind of the category gives its sign. */
@@ -86,13 +97,24 @@ data class TransactionDto(
     val origin: String = "manual",
 )
 
-/** [total], [incomeMinor] and [expenseMinor] add up every page; the amounts, only what is paid. */
+/** What the paid transactions of a day add up to, negative if more was spent. Transfers do not count. */
+@Serializable
+data class DayTotalDto(
+    val date: String,
+    val netMinor: Long,
+)
+
+/**
+ * [total], [incomeMinor] and [expenseMinor] add up every page; the amounts, only what is paid.
+ * [days] has the days of [items], each one with all it has, even if part of it is in another page.
+ */
 @Serializable
 data class TransactionPageDto(
     val items: List<TransactionDto>,
     val total: Int,
     val incomeMinor: Long,
     val expenseMinor: Long,
+    val days: List<DayTotalDto> = emptyList(),
 )
 
 /** A null field does not filter. [month] is `yyyy-MM`; [text] looks in the description. */

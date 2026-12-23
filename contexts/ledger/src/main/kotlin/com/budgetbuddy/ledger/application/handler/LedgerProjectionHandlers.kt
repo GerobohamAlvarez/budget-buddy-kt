@@ -2,6 +2,7 @@ package com.budgetbuddy.ledger.application.handler
 
 import com.budgetbuddy.ledger.application.port.LedgerView
 import com.budgetbuddy.ledger.events.AccountEvent
+import com.budgetbuddy.ledger.events.CategoryCreated
 import com.budgetbuddy.ledger.events.CategoryEvent
 import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransferEvent
@@ -22,11 +23,15 @@ class CategoryProjectionHandler(
     private val view: LedgerView,
 ) : Projection<CategoryEvent> {
     override val name = "ledger.categories"
+    override val version = 2
     override val eventType = CategoryEvent::class
 
     override suspend fun reset() = view.clearCategories()
 
-    override suspend fun handle(event: CategoryEvent) = view.apply(event)
+    override suspend fun handle(event: CategoryEvent) {
+        val old = event is CategoryCreated && event.icon == null
+        view.apply(if (old) event.copy(icon = DefaultCategory.iconOf(event.name)) else event)
+    }
 }
 
 class TransactionProjectionHandler(

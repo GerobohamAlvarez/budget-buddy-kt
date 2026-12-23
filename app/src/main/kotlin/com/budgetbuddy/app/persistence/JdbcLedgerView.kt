@@ -6,6 +6,7 @@ import java.time.LocalDate
 import com.budgetbuddy.ledger.application.port.AccountRef
 import com.budgetbuddy.ledger.application.port.AccountView
 import com.budgetbuddy.ledger.application.port.CategoryView
+import com.budgetbuddy.ledger.application.port.DayTotal
 import com.budgetbuddy.ledger.application.port.LedgerView
 import com.budgetbuddy.ledger.application.port.MovementFilter
 import com.budgetbuddy.ledger.application.port.MovementKey
@@ -23,6 +24,8 @@ import com.budgetbuddy.ledger.events.CategoryColorChanged
 import com.budgetbuddy.ledger.events.CategoryCreated
 import com.budgetbuddy.ledger.events.CategoryDeleted
 import com.budgetbuddy.ledger.events.CategoryEvent
+import com.budgetbuddy.ledger.events.CategoryIcon
+import com.budgetbuddy.ledger.events.CategoryIconChanged
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
 import com.budgetbuddy.ledger.events.TransactionDeleted
@@ -86,12 +89,14 @@ class JdbcLedgerView(
         when (event) {
             is CategoryCreated -> {
                 database.execute(
-                    "INSERT INTO categories (category_id, user_id, name, kind, color) VALUES (?, ?, ?, ?, ?)",
+                    "INSERT INTO categories (category_id, user_id, name, kind, color, icon) " +
+                        "VALUES (?, ?, ?, ?, ?, ?)",
                     id,
                     event.userId.value,
                     event.name,
                     event.kind.name,
                     event.color.hex,
+                    (event.icon ?: CategoryIcon.OTHER).name,
                 )
             }
 
@@ -105,6 +110,10 @@ class JdbcLedgerView(
 
             is CategoryColorChanged -> {
                 database.execute("UPDATE categories SET color = ? WHERE category_id = ?", event.color.hex, id)
+            }
+
+            is CategoryIconChanged -> {
+                database.execute("UPDATE categories SET icon = ? WHERE category_id = ?", event.icon.name, id)
             }
         }
     }
@@ -313,7 +322,23 @@ class JdbcLedgerView(
                 offset,
                 read = ::movement,
             )
-        return totals.copy(items = items)
+        return totals.copy(items = items, days = days(where, items))
+    }
+
+    private suspend fun days(
+        where: Conditions,
+        items: List<MovementView>,
+    ): List<DayTotal> {
+        if (items.isEmpty()) return emptyList()
+        val shown = where.and("m.date >= ?", items.last().date).and("m.date <= ?", items.first().date)
+        return database.query(
+            """
+            SELECT m.date, coalesce(sum(CASE m.kind WHEN 'INCOME' THEN m.amount_minor ELSE -m.amount_minor END)
+                FILTER (WHERE m.kind <> 'TRANSFER' AND m.status = 'PAID'), 0)
+            FROM movements m WHERE ${shown.sql} GROUP BY m.date ORDER BY m.date DESC
+            """,
+            *shown.parameters,
+        ) { DayTotal(it.getObject(1, LocalDate::class.java), it.getLong(2)) }
     }
 
     override suspend fun transaction(
@@ -355,12 +380,13 @@ class JdbcLedgerView(
             row.getString("name"),
             TransactionKind.valueOf(row.getString("kind")),
             row.getString("color"),
+            CategoryIcon.valueOf(row.getString("icon")),
         )
 }
 
 private const val SELECT_MOVEMENT =
     """
-    SELECT m.*, a.name AS account_name, b.name AS to_account_name, c.name, c.color
+    SELECT m.*, a.name AS account_name, b.name AS to_account_name, c.name, c.color, c.icon
     FROM movements m
     JOIN accounts a ON a.account_id = m.account_id
     LEFT JOIN accounts b ON b.account_id = m.to_account_id

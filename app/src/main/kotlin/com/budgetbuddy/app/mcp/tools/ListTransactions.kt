@@ -1,6 +1,5 @@
 package com.budgetbuddy.app.mcp.tools
 
-import com.budgetbuddy.api.TransactionPageDto
 import com.budgetbuddy.app.http.parseMonth
 import com.budgetbuddy.app.http.toDto
 import com.budgetbuddy.app.mcp.CENTS
@@ -33,5 +32,5 @@ val listTransactions =
                 text = text("text"),
             )
         val page = backend.queryBus.ask(ListMovementsQuery(userId, filter, MAX_ITEMS))
-        asObject(TransactionPageDto(page.items.map { it.toDto() }, page.total, page.incomeMinor, page.expenseMinor))
+        asObject(page.toDto())
     }

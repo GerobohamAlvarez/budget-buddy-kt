@@ -17,7 +17,9 @@ import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.ColorRequest
 import com.budgetbuddy.api.CreatedDto
+import com.budgetbuddy.api.DayTotalDto
 import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.IconRequest
 import com.budgetbuddy.api.NameRequest
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
@@ -27,6 +29,7 @@ import com.budgetbuddy.api.TransactionRequest
 import com.budgetbuddy.app.Backend
 import com.budgetbuddy.ledger.application.command.ArchiveAccountCommand
 import com.budgetbuddy.ledger.application.command.ChangeCategoryColorCommand
+import com.budgetbuddy.ledger.application.command.ChangeCategoryIconCommand
 import com.budgetbuddy.ledger.application.command.CreateCategoryCommand
 import com.budgetbuddy.ledger.application.command.DeleteCategoryCommand
 import com.budgetbuddy.ledger.application.command.DeleteTransactionCommand
@@ -43,6 +46,7 @@ import com.budgetbuddy.ledger.application.port.AccountView
 import com.budgetbuddy.ledger.application.port.CategoryView
 import com.budgetbuddy.ledger.application.port.MovementFilter
 import com.budgetbuddy.ledger.application.port.MovementKind
+import com.budgetbuddy.ledger.application.port.MovementPage
 import com.budgetbuddy.ledger.application.port.MovementView
 import com.budgetbuddy.ledger.application.query.CountTransactionsQuery
 import com.budgetbuddy.ledger.application.query.ListAccountsQuery
@@ -52,6 +56,7 @@ import com.budgetbuddy.ledger.domain.aggregate.AccountError
 import com.budgetbuddy.ledger.domain.aggregate.CategoryError
 import com.budgetbuddy.ledger.domain.aggregate.TransactionError
 import com.budgetbuddy.ledger.events.AccountId
+import com.budgetbuddy.ledger.events.CategoryIcon
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
@@ -121,7 +126,14 @@ fun Route.categoryRoutes(backend: Backend) {
         val id = CategoryId()
         backend.commandBus
             .dispatch(
-                CreateCategoryCommand(id, call.userId, request.name, parseEnum("kind", request.kind), request.color),
+                CreateCategoryCommand(
+                    id,
+                    call.userId,
+                    request.name,
+                    parseEnum("kind", request.kind),
+                    request.color,
+                    parseEnum("icon", request.icon),
+                ),
             ).getOrElse { throw it.toApiError() }
         call.respond(HttpStatusCode.Created, CreatedDto(id.value))
     }
@@ -142,6 +154,13 @@ fun Route.categoryRoutes(backend: Backend) {
 }
 
 fun Route.categoryDeletionRoutes(backend: Backend) {
+    put("/categories/{id}/icon") {
+        val icon = parseEnum<CategoryIcon>("icon", call.receive<IconRequest>().icon)
+        backend.commandBus
+            .dispatch(ChangeCategoryIconCommand(CategoryId(call.id), call.userId, icon))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.NoContent)
+    }
     delete("/categories/{id}") {
         val replacement = call.query("replacement")?.let { CategoryId(it) }
         backend.commandBus
@@ -162,7 +181,7 @@ fun Route.transactionRoutes(backend: Backend) {
                     call.queryInt("offset") ?: 0,
                 ),
             )
-        call.respond(TransactionPageDto(page.items.map { it.toDto() }, page.total, page.incomeMinor, page.expenseMinor))
+        call.respond(page.toDto())
     }
     post("/transactions") {
         val data = call.transactionData(backend)
@@ -234,7 +253,16 @@ private suspend fun ApplicationCall.transactionData(backend: Backend): Transacti
 
 internal fun AccountView.toDto() = AccountDto(accountId.value, name, type.apiName, balanceMinor, archived)
 
-internal fun CategoryView.toDto() = CategoryDto(categoryId.value, name, kind.apiName, color)
+internal fun CategoryView.toDto() = CategoryDto(categoryId.value, name, kind.apiName, color, icon = icon.apiName)
+
+internal fun MovementPage.toDto() =
+    TransactionPageDto(
+        items.map { it.toDto() },
+        total,
+        incomeMinor,
+        expenseMinor,
+        days.map { DayTotalDto(it.date.toString(), it.netMinor) },
+    )
 
 internal fun MovementView.toDto() =
     TransactionDto(

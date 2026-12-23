@@ -8,6 +8,8 @@ import com.budgetbuddy.ledger.events.CategoryColorChanged
 import com.budgetbuddy.ledger.events.CategoryCreated
 import com.budgetbuddy.ledger.events.CategoryDeleted
 import com.budgetbuddy.ledger.events.CategoryEvent
+import com.budgetbuddy.ledger.events.CategoryIcon
+import com.budgetbuddy.ledger.events.CategoryIconChanged
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
 import com.budgetbuddy.ledger.events.Color
@@ -20,7 +22,8 @@ import com.budgetbuddy.sharedkernel.testing.AggregateTest
 class CategoryTest : AggregateTest<Category, CategoryEvent>(Category::rebuild) {
     private val id = CategoryId("food")
     private val ana = UserId("ana")
-    private val created = CategoryCreated(id, ana, "Food", TransactionKind.EXPENSE, Color("#1F5AA6"))
+    private val created =
+        CategoryCreated(id, ana, "Food", TransactionKind.EXPENSE, Color("#1F5AA6"), CategoryIcon.OTHER)
 
     private fun create(
         name: String = "Food",
@@ -48,6 +51,14 @@ class CategoryTest : AggregateTest<Category, CategoryEvent>(Category::rebuild) {
         given(created).`when` { it.rename("Meals") }.thenEvents(CategoryRenamed(id, ana, "Meals"))
         given(created).`when` { it.rename("Food") }.thenNoEvents()
         given(created).`when` { it.rename("") }.thenFailure(CategoryError.InvalidName)
+    }
+
+    @Test
+    fun `changes its icon, only if it is another`() {
+        val changed = CategoryIconChanged(id, ana, CategoryIcon.FOOD)
+        given(created).`when` { it.changeIcon(CategoryIcon.FOOD) }.thenEvents(changed)
+        given(created, changed).`when` { it.changeIcon(CategoryIcon.FOOD) }.thenNoEvents()
+        given(created.copy(icon = null)).`when` { it.changeIcon(CategoryIcon.FOOD) }.thenEvents(changed)
     }
 
     @Test

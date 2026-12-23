@@ -6,6 +6,7 @@ import java.time.YearMonth
 import com.budgetbuddy.ledger.application.port.AccountRef
 import com.budgetbuddy.ledger.application.port.AccountView
 import com.budgetbuddy.ledger.application.port.CategoryView
+import com.budgetbuddy.ledger.application.port.DayTotal
 import com.budgetbuddy.ledger.application.port.LedgerView
 import com.budgetbuddy.ledger.application.port.MovementFilter
 import com.budgetbuddy.ledger.application.port.MovementKey
@@ -31,6 +32,8 @@ import com.budgetbuddy.ledger.events.CategoryColorChanged
 import com.budgetbuddy.ledger.events.CategoryCreated
 import com.budgetbuddy.ledger.events.CategoryDeleted
 import com.budgetbuddy.ledger.events.CategoryEvent
+import com.budgetbuddy.ledger.events.CategoryIcon
+import com.budgetbuddy.ledger.events.CategoryIconChanged
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
 import com.budgetbuddy.ledger.events.RecurrenceId
@@ -86,7 +89,14 @@ class InMemoryLedgerView : LedgerView {
         when (event) {
             is CategoryCreated -> {
                 categories[event.categoryId] =
-                    event.userId to CategoryView(event.categoryId, event.name, event.kind, event.color.hex)
+                    event.userId to
+                    CategoryView(
+                        event.categoryId,
+                        event.name,
+                        event.kind,
+                        event.color.hex,
+                        event.icon ?: CategoryIcon.OTHER,
+                    )
             }
 
             is CategoryRenamed -> {
@@ -99,6 +109,10 @@ class InMemoryLedgerView : LedgerView {
 
             is CategoryColorChanged -> {
                 change(event.categoryId) { it.copy(color = event.color.hex) }
+            }
+
+            is CategoryIconChanged -> {
+                change(event.categoryId) { it.copy(icon = event.icon) }
             }
         }
     }
@@ -230,11 +244,23 @@ class InMemoryLedgerView : LedgerView {
                 transfers.entries.filter { it.value.first == userId }.map { (id, value) -> view(id, value.second) }
         val found = all.reversed().filter { filter.accepts(it) }.sortedByDescending { it.date }
         val paid = found.filter { it.status == TransactionStatus.PAID }
+        val shown = found.drop(offset).take(limit)
+        val net =
+            paid.groupBy { it.date }.mapValues { (_, day) ->
+                day.sumOf {
+                    when (it.kind) {
+                        MovementKind.INCOME -> it.amountMinor
+                        MovementKind.EXPENSE -> -it.amountMinor
+                        MovementKind.TRANSFER -> 0
+                    }
+                }
+            }
         return MovementPage(
-            found.drop(offset).take(limit),
+            shown,
             found.size,
             paid.filter { it.kind == MovementKind.INCOME }.sumOf { it.amountMinor },
             paid.filter { it.kind == MovementKind.EXPENSE }.sumOf { it.amountMinor },
+            shown.map { it.date }.distinct().map { DayTotal(it, net[it] ?: 0) },
         )
     }
 

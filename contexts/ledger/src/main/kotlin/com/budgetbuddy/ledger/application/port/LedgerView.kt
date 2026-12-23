@@ -7,6 +7,7 @@ import com.budgetbuddy.ledger.events.AccountEvent
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.AccountType
 import com.budgetbuddy.ledger.events.CategoryEvent
+import com.budgetbuddy.ledger.events.CategoryIcon
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionId
@@ -30,6 +31,7 @@ data class CategoryView(
     val name: String,
     val kind: TransactionKind,
     val color: String,
+    val icon: CategoryIcon = CategoryIcon.OTHER,
 )
 
 data class AccountRef(
@@ -68,12 +70,22 @@ data class MovementFilter(
     val status: TransactionStatus? = null,
 )
 
-/** [total], [incomeMinor] and [expenseMinor] add up every page; the amounts, without the pending ones. */
+/** What the paid transactions of a day add up to, negative if more was spent. Transfers do not count. */
+data class DayTotal(
+    val date: LocalDate,
+    val netMinor: Long,
+)
+
+/**
+ * [total], [incomeMinor] and [expenseMinor] add up every page; the amounts, without the pending ones.
+ * [days] has the days of [items], each one with all it has, even if part of it is in another page.
+ */
 data class MovementPage(
     val items: List<MovementView>,
     val total: Int,
     val incomeMinor: Long,
     val expenseMinor: Long,
+    val days: List<DayTotal> = emptyList(),
 )
 
 /** A movement as another one is compared with it to find duplicates: [signedMinor] is negative if it subtracts. */

@@ -6,6 +6,7 @@ import com.budgetbuddy.identity.events.Language
 import com.budgetbuddy.identity.events.UserRegistered
 import com.budgetbuddy.ledger.domain.aggregate.Category
 import com.budgetbuddy.ledger.domain.repository.CategoryRepository
+import com.budgetbuddy.ledger.events.CategoryIcon
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.sharedkernel.application.EventHandler
@@ -18,35 +19,47 @@ class DefaultCategoriesHandler(
     override val eventType = UserRegistered::class
 
     override suspend fun handle(event: UserRegistered) {
-        defaults.forEach { default ->
+        DefaultCategory.all.forEach { default ->
             val name = if (event.preferences.language == Language.SPANISH) default.spanish else default.english
             val id = CategoryId(UUID.randomUUID().toString())
-            val category = Category.create(id, event.userId, name, default.kind, default.color)
+            val category = Category.create(id, event.userId, name, default.kind, default.color, default.icon)
             check(category is Outcome.Success) { "Invalid default category $name: $category" }
             categories.save(category.value)
         }
     }
+}
 
-    private class Default(
-        val spanish: String,
-        val english: String,
-        val color: String,
-        val kind: TransactionKind = TransactionKind.EXPENSE,
-    )
-
-    private companion object {
-        val defaults =
+/** The categories of a new user. */
+internal class DefaultCategory(
+    val spanish: String,
+    val english: String,
+    val color: String,
+    val icon: CategoryIcon,
+    val kind: TransactionKind = TransactionKind.EXPENSE,
+) {
+    companion object {
+        val all =
             listOf(
-                Default("Vivienda", "Housing", "#1F5AA6"),
-                Default("Comida", "Food", "#B54708"),
-                Default("Transporte", "Transport", "#2E9BC9"),
-                Default("Ocio", "Leisure", "#7C3AED"),
-                Default("Salud", "Health", "#0F766E"),
-                Default("Ropa", "Clothes", "#BE185D"),
-                Default("Otros gastos", "Other expenses", "#6B7280"),
-                Default("Salario", "Salary", "#15803D", TransactionKind.INCOME),
-                Default("Reembolsos", "Refunds", "#E0A030", TransactionKind.INCOME),
-                Default("Otros ingresos", "Other income", "#6B7280", TransactionKind.INCOME),
+                DefaultCategory("Vivienda", "Housing", "#1F5AA6", CategoryIcon.HOME),
+                DefaultCategory("Comida", "Food", "#BE185D", CategoryIcon.FOOD),
+                DefaultCategory("Transporte", "Transport", "#2E9BC9", CategoryIcon.TRANSPORT),
+                DefaultCategory("Ocio", "Leisure", "#7C3AED", CategoryIcon.LEISURE),
+                DefaultCategory("Salud", "Health", "#0F766E", CategoryIcon.HEALTH),
+                DefaultCategory("Ropa", "Clothes", "#8A5A2B", CategoryIcon.CLOTHES),
+                DefaultCategory("Otros gastos", "Other expenses", "#6B7280", CategoryIcon.OTHER),
+                DefaultCategory("Salario", "Salary", "#15803D", CategoryIcon.WORK, TransactionKind.INCOME),
+                DefaultCategory("Reembolsos", "Refunds", "#2E9BC9", CategoryIcon.REFUND, TransactionKind.INCOME),
+                DefaultCategory(
+                    "Otros ingresos",
+                    "Other income",
+                    "#6B7280",
+                    CategoryIcon.OTHER,
+                    TransactionKind.INCOME,
+                ),
             )
+
+        /** Icon of a category created before there were icons. */
+        fun iconOf(name: String): CategoryIcon =
+            all.firstOrNull { name == it.spanish || name == it.english }?.icon ?: CategoryIcon.OTHER
     }
 }

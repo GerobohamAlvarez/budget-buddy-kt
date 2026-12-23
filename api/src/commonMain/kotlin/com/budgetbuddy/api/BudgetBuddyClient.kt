@@ -101,6 +101,13 @@ class BudgetBuddyClient(
         send(HttpMethod.Put, "/categories/$id/color", ColorRequest(color))
     }
 
+    suspend fun changeCategoryIcon(
+        id: String,
+        icon: String,
+    ) {
+        send(HttpMethod.Put, "/categories/$id/icon", IconRequest(icon))
+    }
+
     /** One page of transactions, newest first. */
     suspend fun transactions(
         filter: TransactionFilterDto = TransactionFilterDto(),

@@ -9,6 +9,7 @@ import io.ktor.http.HttpStatusCode
 import org.junit.jupiter.api.Test
 
 import com.budgetbuddy.api.BudgetBuddyClient
+import com.budgetbuddy.api.DayTotalDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
@@ -98,6 +99,38 @@ class LedgerApiTest : ApiTest() {
             assertEquals(0, ana.transactions(TransactionFilterDto(text = "%")).total)
             assertEquals(6, ana.transactions(TransactionFilterDto(accountId = ledger.bank)).total)
             assertTrue(ana.categories("income").all { it.kind == "income" })
+        }
+
+    @Test
+    fun `each day has its total, even if it goes on in another page`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            ana.recordTransaction(ledger.request(700, "2026-01-14"))
+            ana.recordTransaction(ledger.request(1_000, "2026-01-15"))
+            ana.recordTransaction(ledger.request(250, "2026-01-15"))
+            ana.recordTransaction(ledger.request(5_000, "2026-01-15", ledger.salary))
+            assertEquals(listOf(DayTotalDto("2026-01-15", 3_750)), ana.transactions(limit = 1).days)
+            assertEquals(
+                listOf(-1_250L, -700L),
+                ana.transactions(TransactionFilterDto(kind = "expense")).days.map { it.netMinor },
+            )
+            assertEquals(emptyList(), ana.transactions(offset = 4).days)
+        }
+
+    @Test
+    fun `a category has the icon its user chooses`() =
+        api {
+            val ana = signedIn("ana")
+            assertEquals("home", ana.categories().first { it.name in listOf("Housing", "Vivienda") }.icon)
+            val pets = ana.createCategory(NewCategoryRequest("Pets", "expense", "#1F5AA6", "gift"))
+            assertEquals("gift", ana.categories().first { it.id == pets }.icon)
+            ana.changeCategoryIcon(pets, "other")
+            assertEquals("other", ana.categories().first { it.id == pets }.icon)
+            assertError(
+                HttpStatusCode.BadRequest,
+                ErrorCodes.INVALID_REQUEST,
+            ) { ana.changeCategoryIcon(pets, "unicorn") }
         }
 
     @Test

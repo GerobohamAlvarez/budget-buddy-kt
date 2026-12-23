@@ -6,6 +6,7 @@ import com.budgetbuddy.ledger.application.handler.AccountProjectionHandler
 import com.budgetbuddy.ledger.application.handler.ArchiveAccountHandler
 import com.budgetbuddy.ledger.application.handler.CategoryProjectionHandler
 import com.budgetbuddy.ledger.application.handler.ChangeCategoryColorHandler
+import com.budgetbuddy.ledger.application.handler.ChangeCategoryIconHandler
 import com.budgetbuddy.ledger.application.handler.CountTransactionsHandler
 import com.budgetbuddy.ledger.application.handler.CreateCategoryHandler
 import com.budgetbuddy.ledger.application.handler.CreateRecurrenceHandler
@@ -116,6 +117,7 @@ class LedgerModule(
             GenerateDueOccurrencesHandler(recurrenceRepository, recurrenceView, occurrences, clock),
             CreateRuleHandler(ruleRepository, categoryRepository, ruleView),
             DeleteRuleHandler(ruleRepository),
+            ChangeCategoryIconHandler(categoryRepository),
             // kordon:command-handlers
         )
     override val queryHandlers: List<QueryHandler<*, *>> =

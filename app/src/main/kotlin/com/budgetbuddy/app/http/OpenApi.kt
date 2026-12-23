@@ -28,6 +28,7 @@ import com.budgetbuddy.api.ErrorDto
 import com.budgetbuddy.api.EvolutionMonthDto
 import com.budgetbuddy.api.ForecastResponse
 import com.budgetbuddy.api.HealthDto
+import com.budgetbuddy.api.IconRequest
 import com.budgetbuddy.api.ImportRequest
 import com.budgetbuddy.api.IssuedTokenDto
 import com.budgetbuddy.api.LoginRequest
@@ -126,6 +127,7 @@ private val endpoints =
             Endpoint(Post, "/categories", "Creates a category", schema<NewCategoryRequest>(), schema<CreatedDto>()),
             Endpoint(Put, "/categories/{id}/name", "Renames a category", schema<NameRequest>()),
             Endpoint(Put, "/categories/{id}/color", "Changes the colour of a category", schema<ColorRequest>()),
+            Endpoint(Put, "/categories/{id}/icon", "Changes the icon of a category", schema<IconRequest>()),
             Endpoint(
                 Delete,
                 "/categories/{id}",

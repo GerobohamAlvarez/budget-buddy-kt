@@ -1,6 +1,7 @@
 package com.budgetbuddy.ledger.application.command
 
 import com.budgetbuddy.ledger.domain.aggregate.CategoryError
+import com.budgetbuddy.ledger.events.CategoryIcon
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.sharedkernel.domain.UserId
@@ -11,6 +12,7 @@ data class CreateCategoryCommand(
     val name: String,
     val kind: TransactionKind,
     val color: String,
+    val icon: CategoryIcon = CategoryIcon.OTHER,
 ) : LedgerCommand<CategoryError>
 
 data class RenameCategoryCommand(

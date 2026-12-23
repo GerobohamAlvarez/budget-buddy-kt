@@ -32,7 +32,7 @@ class CreateCategoryHandler(
             return Outcome.Failure(CategoryError.DuplicatedName)
         }
         return Category
-            .create(command.categoryId, command.userId, command.name, command.kind, command.color)
+            .create(command.categoryId, command.userId, command.name, command.kind, command.color, command.icon)
             .map { categories.save(it) }
     }
 }

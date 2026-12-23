@@ -5,6 +5,8 @@ import com.budgetbuddy.ledger.events.CategoryColorChanged
 import com.budgetbuddy.ledger.events.CategoryCreated
 import com.budgetbuddy.ledger.events.CategoryDeleted
 import com.budgetbuddy.ledger.events.CategoryEvent
+import com.budgetbuddy.ledger.events.CategoryIcon
+import com.budgetbuddy.ledger.events.CategoryIconChanged
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
 import com.budgetbuddy.ledger.events.Color
@@ -26,6 +28,7 @@ class Category private constructor() : AggregateRoot<CategoryId, CategoryEvent>(
         private set
     private lateinit var name: String
     private var color: Color? = null
+    private var icon: CategoryIcon? = null
 
     companion object {
         fun create(
@@ -34,11 +37,12 @@ class Category private constructor() : AggregateRoot<CategoryId, CategoryEvent>(
             name: String,
             kind: TransactionKind,
             color: String,
+            icon: CategoryIcon = CategoryIcon.OTHER,
         ): Outcome<CategoryError, Category> {
             val validName = Names.valid(name) ?: return Outcome.Failure(CategoryError.InvalidName)
             val validColor = colorOf(color) ?: return Outcome.Failure(CategoryError.InvalidColor)
             val category = Category()
-            category.record(CategoryCreated(id, userId, validName, kind, validColor))
+            category.record(CategoryCreated(id, userId, validName, kind, validColor, icon))
             return Outcome.Success(category)
         }
 
@@ -65,6 +69,10 @@ class Category private constructor() : AggregateRoot<CategoryId, CategoryEvent>(
         return Outcome.Success(Unit)
     }
 
+    fun changeIcon(newIcon: CategoryIcon) {
+        if (newIcon != icon) record(CategoryIconChanged(id, userId, newIcon))
+    }
+
     fun delete() {
         if (!isDeleted) record(CategoryDeleted(id, userId))
     }
@@ -77,6 +85,7 @@ class Category private constructor() : AggregateRoot<CategoryId, CategoryEvent>(
                 kind = event.kind
                 name = event.name
                 color = event.color
+                icon = event.icon
             }
 
             is CategoryRenamed -> {
@@ -89,6 +98,10 @@ class Category private constructor() : AggregateRoot<CategoryId, CategoryEvent>(
 
             is CategoryDeleted -> {
                 isDeleted = true
+            }
+
+            is CategoryIconChanged -> {
+                icon = event.icon
             }
             // kordon:apply
         }
