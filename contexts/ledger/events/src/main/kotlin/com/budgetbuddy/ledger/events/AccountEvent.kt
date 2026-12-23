@@ -36,6 +36,21 @@ data class AccountRenamed(
     val name: String,
 ) : AccountEvent
 
+/** The account no longer takes part in new transactions; its history stays. */
+@Serializable
+@SerialName("ledger.AccountArchived.v1")
+data class AccountArchived(
+    @Contextual override val accountId: AccountId,
+    @Contextual override val userId: UserId,
+) : AccountEvent
+
+@Serializable
+@SerialName("ledger.AccountRestored.v1")
+data class AccountRestored(
+    @Contextual override val accountId: AccountId,
+    @Contextual override val userId: UserId,
+) : AccountEvent
+
 enum class AccountType : ValueObject {
     BANK,
     CASH,

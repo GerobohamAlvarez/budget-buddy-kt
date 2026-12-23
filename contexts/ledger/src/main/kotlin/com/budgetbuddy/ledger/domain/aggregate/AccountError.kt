@@ -10,4 +10,10 @@ sealed interface AccountError {
 
     /** Beyond [com.budgetbuddy.ledger.domain.policy.Amounts.MAX_MINOR]. */
     data object InvalidOpeningBalance : AccountError
+
+    /** Only an account with a zero balance can be archived, so the net worth does not jump. */
+    data object BalanceNotZero : AccountError
+
+    /** It has pending transactions or active recurring ones, so it cannot be archived. */
+    data object InUse : AccountError
 }

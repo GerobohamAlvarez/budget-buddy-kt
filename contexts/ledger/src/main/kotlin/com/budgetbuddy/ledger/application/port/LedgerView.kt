@@ -11,6 +11,9 @@ import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
+import com.budgetbuddy.ledger.events.TransactionOrigin
+import com.budgetbuddy.ledger.events.TransactionStatus
+import com.budgetbuddy.ledger.events.TransferEvent
 import com.budgetbuddy.sharedkernel.domain.UserId
 
 /** Amounts of the views are in the minor unit of the user's base currency, the only one of the ledger. */
@@ -19,6 +22,7 @@ data class AccountView(
     val name: String,
     val type: AccountType,
     val balanceMinor: Long,
+    val archived: Boolean = false,
 )
 
 data class CategoryView(
@@ -28,40 +32,59 @@ data class CategoryView(
     val color: String,
 )
 
-data class TransactionView(
-    val transactionId: TransactionId,
-    val account: AccountRef,
-    val category: CategoryView,
-    val amountMinor: Long,
-    val date: LocalDate,
-    val description: String,
-)
-
 data class AccountRef(
     val accountId: AccountId,
     val name: String,
 )
 
-/** Which transactions to list; a null field does not filter. [text] looks in the description. */
-data class TransactionFilter(
+enum class MovementKind {
+    EXPENSE,
+    INCOME,
+    TRANSFER,
+}
+
+/** A transaction or a transfer: transfers have [transferTo] and no category. */
+data class MovementView(
+    val id: String,
+    val kind: MovementKind,
+    val account: AccountRef,
+    val transferTo: AccountRef?,
+    val category: CategoryView?,
+    val amountMinor: Long,
+    val date: LocalDate,
+    val description: String,
+    val status: TransactionStatus = TransactionStatus.PAID,
+    val origin: TransactionOrigin = TransactionOrigin.MANUAL,
+)
+
+/** Which movements to list; a null field does not filter. [text] looks in the description. */
+data class MovementFilter(
     val month: YearMonth? = null,
     val accountId: AccountId? = null,
     val categoryId: CategoryId? = null,
-    val kind: TransactionKind? = null,
+    val kind: MovementKind? = null,
     val text: String? = null,
+    val origin: TransactionOrigin? = null,
+    val status: TransactionStatus? = null,
 )
 
-/** [total], [incomeMinor] and [expenseMinor] add up every page. */
-data class TransactionPage(
-    val items: List<TransactionView>,
+/** [total], [incomeMinor] and [expenseMinor] add up every page; the amounts, without the pending ones. */
+data class MovementPage(
+    val items: List<MovementView>,
     val total: Int,
     val incomeMinor: Long,
     val expenseMinor: Long,
 )
 
+/** A movement as another one is compared with it to find duplicates: [signedMinor] is negative if it subtracts. */
+data class MovementKey(
+    val date: LocalDate,
+    val signedMinor: Long,
+)
+
 /**
- * Read model of the ledger: accounts, categories and transactions of each user. The `apply` functions
- * keep it up to date; the others never return data of another user.
+ * Read model of accounts, categories and movements of each user. The `apply` functions keep it up to
+ * date; the others never return data of another user.
  */
 interface LedgerView {
     suspend fun apply(event: AccountEvent)
@@ -70,13 +93,17 @@ interface LedgerView {
 
     suspend fun apply(event: TransactionEvent)
 
+    suspend fun apply(event: TransferEvent)
+
     suspend fun clearAccounts()
 
     suspend fun clearCategories()
 
     suspend fun clearTransactions()
 
-    /** By name. */
+    suspend fun clearTransfers()
+
+    /** By name, the archived ones last. */
     suspend fun accounts(userId: UserId): List<AccountView>
 
     /** By name; expenses and incomes, or only those of [kind]. */
@@ -85,11 +112,32 @@ interface LedgerView {
         kind: TransactionKind? = null,
     ): List<CategoryView>
 
+    /** How many transactions, pending included, each category has; those without any are left out. */
+    suspend fun transactionCounts(userId: UserId): Map<CategoryId, Int>
+
     /** Newest first. */
-    suspend fun transactions(
+    suspend fun movements(
         userId: UserId,
-        filter: TransactionFilter,
+        filter: MovementFilter,
         limit: Int,
         offset: Int,
-    ): TransactionPage
+    ): MovementPage
+
+    suspend fun transaction(
+        userId: UserId,
+        id: TransactionId,
+    ): MovementView?
+
+    /** Every transaction, pending included, of [categoryId]. */
+    suspend fun transactionsOf(
+        userId: UserId,
+        categoryId: CategoryId,
+    ): List<TransactionId>
+
+    /** What the account has between two dates, both included; pending ones too. */
+    suspend fun keysOf(
+        accountId: AccountId,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<MovementKey>
 }

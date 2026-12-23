@@ -24,3 +24,10 @@ data class ChangeCategoryColorCommand(
     val userId: UserId,
     val color: String,
 ) : LedgerCommand<CategoryError>
+
+/** Moves everything the category has to [replacementId], needed only if it has something. */
+data class DeleteCategoryCommand(
+    val categoryId: CategoryId,
+    val userId: UserId,
+    val replacementId: CategoryId?,
+) : LedgerCommand<CategoryError>

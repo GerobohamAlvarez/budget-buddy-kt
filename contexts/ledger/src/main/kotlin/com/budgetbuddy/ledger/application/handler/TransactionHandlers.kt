@@ -1,7 +1,10 @@
 package com.budgetbuddy.ledger.application.handler
 
 import com.budgetbuddy.ledger.application.command.DeleteTransactionCommand
+import com.budgetbuddy.ledger.application.command.ImportTransactionsCommand
+import com.budgetbuddy.ledger.application.command.MarkTransactionPaidCommand
 import com.budgetbuddy.ledger.application.command.RecordTransactionCommand
+import com.budgetbuddy.ledger.application.command.SkipOccurrenceCommand
 import com.budgetbuddy.ledger.application.command.TransactionData
 import com.budgetbuddy.ledger.application.command.UpdateTransactionCommand
 import com.budgetbuddy.ledger.domain.aggregate.Transaction
@@ -9,8 +12,10 @@ import com.budgetbuddy.ledger.domain.aggregate.TransactionError
 import com.budgetbuddy.ledger.domain.repository.AccountRepository
 import com.budgetbuddy.ledger.domain.repository.CategoryRepository
 import com.budgetbuddy.ledger.domain.repository.TransactionRepository
+import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionId
+import com.budgetbuddy.ledger.events.TransactionOrigin
 import com.budgetbuddy.sharedkernel.application.CommandHandler
 import com.budgetbuddy.sharedkernel.domain.Outcome
 import com.budgetbuddy.sharedkernel.domain.UserId
@@ -28,6 +33,7 @@ class TransactionDetailsFactory(
     ): Outcome<TransactionError, TransactionDetails> {
         val account =
             accounts.loadOwned(data.accountId, userId) ?: return Outcome.Failure(TransactionError.AccountNotFound)
+        if (account.isArchived) return Outcome.Failure(TransactionError.AccountArchived)
         val category =
             categories.loadOwned(data.categoryId, userId) ?: return Outcome.Failure(TransactionError.CategoryNotFound)
         return Outcome.Success(
@@ -53,6 +59,7 @@ class RecordTransactionHandler(
 
 class UpdateTransactionHandler(
     private val transactions: TransactionRepository,
+    private val accounts: AccountRepository,
     private val details: TransactionDetailsFactory,
 ) : CommandHandler<UpdateTransactionCommand, TransactionError> {
     override val commandType = UpdateTransactionCommand::class
@@ -61,6 +68,7 @@ class UpdateTransactionHandler(
         val transaction =
             transactions.loadOwned(command.transactionId, command.userId)
                 ?: return Outcome.Failure(TransactionError.NotFound)
+        if (accounts.isArchived(transaction.details.accountId)) return Outcome.Failure(TransactionError.AccountArchived)
         return details
             .create(command.userId, command.data)
             .flatMap { transaction.update(it) }
@@ -70,6 +78,7 @@ class UpdateTransactionHandler(
 
 class DeleteTransactionHandler(
     private val transactions: TransactionRepository,
+    private val accounts: AccountRepository,
 ) : CommandHandler<DeleteTransactionCommand, TransactionError> {
     override val commandType = DeleteTransactionCommand::class
 
@@ -77,9 +86,62 @@ class DeleteTransactionHandler(
         val transaction =
             transactions.loadOwned(command.transactionId, command.userId)
                 ?: return Outcome.Failure(TransactionError.NotFound)
+        if (accounts.isArchived(transaction.details.accountId)) return Outcome.Failure(TransactionError.AccountArchived)
         return transaction.delete().map { transactions.save(transaction) }
     }
 }
+
+class MarkTransactionPaidHandler(
+    private val transactions: TransactionRepository,
+) : CommandHandler<MarkTransactionPaidCommand, TransactionError> {
+    override val commandType = MarkTransactionPaidCommand::class
+
+    override suspend fun handle(command: MarkTransactionPaidCommand): Outcome<TransactionError, Unit> {
+        val transaction =
+            transactions.loadOwned(command.transactionId, command.userId)
+                ?: return Outcome.Failure(TransactionError.NotFound)
+        return transaction.markPaid().map { transactions.save(transaction) }
+    }
+}
+
+class SkipOccurrenceHandler(
+    private val transactions: TransactionRepository,
+) : CommandHandler<SkipOccurrenceCommand, TransactionError> {
+    override val commandType = SkipOccurrenceCommand::class
+
+    override suspend fun handle(command: SkipOccurrenceCommand): Outcome<TransactionError, Unit> {
+        val transaction =
+            transactions.loadOwned(command.transactionId, command.userId)
+                ?: return Outcome.Failure(TransactionError.NotFound)
+        return transaction.skip().map { transactions.save(transaction) }
+    }
+}
+
+class ImportTransactionsHandler(
+    private val transactions: TransactionRepository,
+    private val details: TransactionDetailsFactory,
+) : CommandHandler<ImportTransactionsCommand, TransactionError> {
+    override val commandType = ImportTransactionsCommand::class
+
+    override suspend fun handle(command: ImportTransactionsCommand): Outcome<TransactionError, Unit> {
+        val imported =
+            command.transactions.map { (id, data) ->
+                if (transactions.load(id) != null) return Outcome.Failure(TransactionError.AlreadyExists)
+                val transaction =
+                    details
+                        .create(command.userId, data)
+                        .flatMap { Transaction.record(id, command.userId, it, TransactionOrigin.IMPORTED) }
+                when (transaction) {
+                    is Outcome.Success -> transaction.value
+                    is Outcome.Failure -> return transaction
+                }
+            }
+        imported.forEach { transactions.save(it) }
+        return Outcome.Success(Unit)
+    }
+}
+
+internal suspend fun AccountRepository.isArchived(id: AccountId): Boolean = load(id)?.isArchived == true
 
 /** The transaction, only if it belongs to [userId]. */
 internal suspend fun TransactionRepository.loadOwned(

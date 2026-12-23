@@ -6,10 +6,12 @@ import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 
 import com.budgetbuddy.ledger.domain.policy.Amounts
+import com.budgetbuddy.ledger.events.AccountArchived
 import com.budgetbuddy.ledger.events.AccountEvent
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.AccountOpened
 import com.budgetbuddy.ledger.events.AccountRenamed
+import com.budgetbuddy.ledger.events.AccountRestored
 import com.budgetbuddy.ledger.events.AccountType
 import com.budgetbuddy.sharedkernel.domain.Currency
 import com.budgetbuddy.sharedkernel.domain.Money
@@ -42,6 +44,17 @@ class AccountTest : AggregateTest<Account, AccountEvent>(Account::rebuild) {
     @Test
     fun `rejects a balance beyond the limit`() =
         assertEquals(Outcome.Failure(AccountError.InvalidOpeningBalance), open("Bank", Amounts.MAX_MINOR + 1))
+
+    @Test
+    fun `archives it only with a zero balance and not in use, and restores it`() {
+        val archived = AccountArchived(id, ana)
+        given(opened).`when` { it.archive(0, isInUse = false) }.thenEvents(archived)
+        given(opened, archived).`when` { it.archive(0, isInUse = false) }.thenNoEvents()
+        given(opened).`when` { it.archive(1, isInUse = false) }.thenFailure(AccountError.BalanceNotZero)
+        given(opened).`when` { it.archive(0, isInUse = true) }.thenFailure(AccountError.InUse)
+        given(opened, archived).`when` { it.restore() }.thenEvents(AccountRestored(id, ana))
+        given(opened).`when` { it.restore() }.thenNoEvents()
+    }
 
     @Test
     fun `renames it, only if the name changes`() {

@@ -4,6 +4,7 @@ import com.budgetbuddy.ledger.application.port.LedgerView
 import com.budgetbuddy.ledger.events.AccountEvent
 import com.budgetbuddy.ledger.events.CategoryEvent
 import com.budgetbuddy.ledger.events.TransactionEvent
+import com.budgetbuddy.ledger.events.TransferEvent
 import com.budgetbuddy.sharedkernel.application.Projection
 
 class AccountProjectionHandler(
@@ -37,4 +38,15 @@ class TransactionProjectionHandler(
     override suspend fun reset() = view.clearTransactions()
 
     override suspend fun handle(event: TransactionEvent) = view.apply(event)
+}
+
+class TransferProjectionHandler(
+    private val view: LedgerView,
+) : Projection<TransferEvent> {
+    override val name = "ledger.transfers"
+    override val eventType = TransferEvent::class
+
+    override suspend fun reset() = view.clearTransfers()
+
+    override suspend fun handle(event: TransferEvent) = view.apply(event)
 }

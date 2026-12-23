@@ -10,6 +10,12 @@ sealed interface TransactionError {
 
     data object CategoryNotFound : TransactionError
 
+    /** The transactions of an archived account do not change. */
+    data object AccountArchived : TransactionError
+
+    /** Only a pending occurrence of a recurrence can be skipped. */
+    data object NotPending : TransactionError
+
     data object InvalidAmount : TransactionError
 
     /** Longer than 200 characters. */

@@ -22,3 +22,13 @@ data class RenameAccountCommand(
     val userId: UserId,
     val name: String,
 ) : LedgerCommand<AccountError>
+
+data class ArchiveAccountCommand(
+    val accountId: AccountId,
+    val userId: UserId,
+) : LedgerCommand<AccountError>
+
+data class RestoreAccountCommand(
+    val accountId: AccountId,
+    val userId: UserId,
+) : LedgerCommand<AccountError>

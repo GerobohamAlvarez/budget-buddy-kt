@@ -41,6 +41,14 @@ data class CategoryColorChanged(
     val color: Color,
 ) : CategoryEvent
 
+/** Nothing uses the category any more: what did was moved to another one. */
+@Serializable
+@SerialName("ledger.CategoryDeleted.v1")
+data class CategoryDeleted(
+    @Contextual override val categoryId: CategoryId,
+    @Contextual override val userId: UserId,
+) : CategoryEvent
+
 enum class TransactionKind : ValueObject {
     EXPENSE,
     INCOME,

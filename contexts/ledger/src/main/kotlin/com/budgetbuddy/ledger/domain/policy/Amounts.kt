@@ -7,4 +7,7 @@ object Amounts {
     const val MAX_MINOR = 100_000_000_000_00L
 
     fun isWithinLimits(amount: Money): Boolean = amount.amountMinor in -MAX_MINOR..MAX_MINOR
+
+    /** Above zero and within the limits, as every movement needs. */
+    fun isValidAmount(amount: Money): Boolean = amount.amountMinor in 1..MAX_MINOR
 }

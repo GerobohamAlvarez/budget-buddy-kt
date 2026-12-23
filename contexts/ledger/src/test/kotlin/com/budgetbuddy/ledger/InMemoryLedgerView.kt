@@ -1,30 +1,54 @@
 package com.budgetbuddy.ledger
 
+import java.time.LocalDate
 import java.time.YearMonth
 
 import com.budgetbuddy.ledger.application.port.AccountRef
 import com.budgetbuddy.ledger.application.port.AccountView
 import com.budgetbuddy.ledger.application.port.CategoryView
 import com.budgetbuddy.ledger.application.port.LedgerView
-import com.budgetbuddy.ledger.application.port.TransactionFilter
-import com.budgetbuddy.ledger.application.port.TransactionPage
-import com.budgetbuddy.ledger.application.port.TransactionView
+import com.budgetbuddy.ledger.application.port.MovementFilter
+import com.budgetbuddy.ledger.application.port.MovementKey
+import com.budgetbuddy.ledger.application.port.MovementKind
+import com.budgetbuddy.ledger.application.port.MovementPage
+import com.budgetbuddy.ledger.application.port.MovementView
+import com.budgetbuddy.ledger.application.port.RecurrenceRecord
+import com.budgetbuddy.ledger.application.port.RecurrenceView
+import com.budgetbuddy.ledger.application.port.RuleRecord
+import com.budgetbuddy.ledger.application.port.RuleView
+import com.budgetbuddy.ledger.events.AccountArchived
 import com.budgetbuddy.ledger.events.AccountEvent
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.AccountOpened
 import com.budgetbuddy.ledger.events.AccountRenamed
+import com.budgetbuddy.ledger.events.AccountRestored
+import com.budgetbuddy.ledger.events.CategorizationRuleCreated
+import com.budgetbuddy.ledger.events.CategorizationRuleDeleted
+import com.budgetbuddy.ledger.events.CategorizationRuleEvent
+import com.budgetbuddy.ledger.events.CategorizationRuleId
+import com.budgetbuddy.ledger.events.CategorizationRuleMoved
 import com.budgetbuddy.ledger.events.CategoryColorChanged
 import com.budgetbuddy.ledger.events.CategoryCreated
+import com.budgetbuddy.ledger.events.CategoryDeleted
 import com.budgetbuddy.ledger.events.CategoryEvent
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
+import com.budgetbuddy.ledger.events.RecurrenceId
 import com.budgetbuddy.ledger.events.TransactionDeleted
 import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
+import com.budgetbuddy.ledger.events.TransactionOrigin
 import com.budgetbuddy.ledger.events.TransactionRecorded
+import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.ledger.events.TransactionUpdated
+import com.budgetbuddy.ledger.events.TransferDeleted
+import com.budgetbuddy.ledger.events.TransferDetails
+import com.budgetbuddy.ledger.events.TransferEvent
+import com.budgetbuddy.ledger.events.TransferId
+import com.budgetbuddy.ledger.events.TransferRecorded
+import com.budgetbuddy.ledger.events.TransferUpdated
 import com.budgetbuddy.sharedkernel.domain.UserId
 
 /** [LedgerView] in memory, to test the context without a database. */
@@ -33,12 +57,23 @@ class InMemoryLedgerView : LedgerView {
     private val categories = mutableMapOf<CategoryId, Pair<UserId, CategoryView>>()
     private val transactions = mutableMapOf<TransactionId, Pair<UserId, TransactionDetails>>()
 
+    private val origins = mutableMapOf<TransactionId, TransactionOrigin>()
+    private val transfers = mutableMapOf<TransferId, Pair<UserId, TransferDetails>>()
+
     override suspend fun apply(event: AccountEvent) {
         when (event) {
             is AccountOpened -> {
                 accounts[event.accountId] =
                     event.userId to
                     AccountView(event.accountId, event.name, event.type, event.openingBalance.amountMinor)
+            }
+
+            is AccountArchived -> {
+                accounts.computeIfPresent(event.accountId) { _, (user, view) -> user to view.copy(archived = true) }
+            }
+
+            is AccountRestored -> {
+                accounts.computeIfPresent(event.accountId) { _, (user, view) -> user to view.copy(archived = false) }
             }
 
             is AccountRenamed -> {
@@ -58,6 +93,10 @@ class InMemoryLedgerView : LedgerView {
                 change(event.categoryId) { it.copy(name = event.name) }
             }
 
+            is CategoryDeleted -> {
+                categories -= event.categoryId
+            }
+
             is CategoryColorChanged -> {
                 change(event.categoryId) { it.copy(color = event.color.hex) }
             }
@@ -73,9 +112,18 @@ class InMemoryLedgerView : LedgerView {
 
     override suspend fun apply(event: TransactionEvent) {
         when (event) {
-            is TransactionRecorded -> transactions[event.transactionId] = event.userId to event.details
-            is TransactionUpdated -> transactions[event.transactionId] = event.userId to event.details
-            is TransactionDeleted -> transactions -= event.transactionId
+            is TransactionRecorded -> {
+                transactions[event.transactionId] = event.userId to event.details
+                origins[event.transactionId] = event.origin
+            }
+
+            is TransactionUpdated -> {
+                transactions[event.transactionId] = event.userId to event.details
+            }
+
+            is TransactionDeleted -> {
+                transactions -= event.transactionId
+            }
         }
     }
 
@@ -85,16 +133,55 @@ class InMemoryLedgerView : LedgerView {
 
     override suspend fun clearTransactions() = transactions.clear()
 
-    override suspend fun accounts(userId: UserId): List<AccountView> =
-        accounts.values.of(userId).sortedBy { it.name.lowercase() }.map { account ->
-            val moved =
-                transactions.values
-                    .of(
-                        userId,
-                    ).filter { it.accountId == account.accountId }
-                    .sumOf { it.signed() }
-            account.copy(balanceMinor = account.balanceMinor + moved)
+    override suspend fun clearTransfers() = transfers.clear()
+
+    override suspend fun apply(event: TransferEvent) {
+        when (event) {
+            is TransferRecorded -> transfers[event.transferId] = event.userId to event.details
+            is TransferUpdated -> transfers[event.transferId] = event.userId to event.details
+            is TransferDeleted -> transfers -= event.transferId
         }
+    }
+
+    override suspend fun accounts(userId: UserId): List<AccountView> =
+        accounts.values.of(userId).sortedWith(compareBy({ it.archived }, { it.name.lowercase() })).map { account ->
+            account.copy(
+                balanceMinor =
+                    account.balanceMinor + moves(account.accountId, paidOnly = true).sumOf { it.signedMinor },
+            )
+        }
+
+    private fun moves(
+        accountId: AccountId,
+        paidOnly: Boolean,
+    ): List<MovementKey> =
+        transactions.values
+            .map { it.second }
+            .filter { it.accountId == accountId && (!paidOnly || it.status == TransactionStatus.PAID) }
+            .map {
+                MovementKey(
+                    it.date,
+                    if (it.kind ==
+                        TransactionKind.INCOME
+                    ) {
+                        it.amount.amountMinor
+                    } else {
+                        -it.amount.amountMinor
+                    },
+                )
+            } +
+            transfers.values.map { it.second }.flatMap { transfer ->
+                listOfNotNull(
+                    MovementKey(transfer.date, -transfer.amount.amountMinor).takeIf {
+                        transfer.fromAccountId ==
+                            accountId
+                    },
+                    MovementKey(
+                        transfer.date,
+                        transfer.amount.amountMinor,
+                    ).takeIf { transfer.toAccountId == accountId },
+                )
+            }
 
     override suspend fun categories(
         userId: UserId,
@@ -105,47 +192,146 @@ class InMemoryLedgerView : LedgerView {
             .filter { kind == null || it.kind == kind }
             .sortedBy { it.name.lowercase() }
 
-    override suspend fun transactions(
+    override suspend fun transactionCounts(userId: UserId): Map<CategoryId, Int> =
+        transactions.values
+            .of(userId)
+            .groupingBy { it.categoryId }
+            .eachCount()
+
+    override suspend fun transaction(
         userId: UserId,
-        filter: TransactionFilter,
+        id: TransactionId,
+    ): MovementView? = transactions[id]?.takeIf { it.first == userId }?.let { view(id, it.second) }
+
+    override suspend fun transactionsOf(
+        userId: UserId,
+        categoryId: CategoryId,
+    ): List<TransactionId> =
+        transactions
+            .filterValues { (user, details) ->
+                user == userId && details.categoryId == categoryId
+            }.keys
+            .toList()
+
+    override suspend fun keysOf(
+        accountId: AccountId,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<MovementKey> = moves(accountId, paidOnly = false).filter { it.date in from..to }
+
+    override suspend fun movements(
+        userId: UserId,
+        filter: MovementFilter,
         limit: Int,
         offset: Int,
-    ): TransactionPage {
-        val found =
-            transactions.entries
-                .reversed()
-                .filter { (_, value) -> value.first == userId && filter.accepts(value.second) }
-                .sortedByDescending { it.value.second.date }
-                .map { (id, value) -> view(id, value.second) }
-        return TransactionPage(
+    ): MovementPage {
+        val all =
+            transactions.entries.filter { it.value.first == userId }.map { (id, value) -> view(id, value.second) } +
+                transfers.entries.filter { it.value.first == userId }.map { (id, value) -> view(id, value.second) }
+        val found = all.reversed().filter { filter.accepts(it) }.sortedByDescending { it.date }
+        val paid = found.filter { it.status == TransactionStatus.PAID }
+        return MovementPage(
             found.drop(offset).take(limit),
             found.size,
-            found.filter { it.category.kind == TransactionKind.INCOME }.sumOf { it.amountMinor },
-            found.filter { it.category.kind == TransactionKind.EXPENSE }.sumOf { it.amountMinor },
+            paid.filter { it.kind == MovementKind.INCOME }.sumOf { it.amountMinor },
+            paid.filter { it.kind == MovementKind.EXPENSE }.sumOf { it.amountMinor },
         )
     }
+
+    private fun account(id: AccountId) = AccountRef(id, accounts.getValue(id).second.name)
 
     private fun view(
         id: TransactionId,
         details: TransactionDetails,
-    ) = TransactionView(
-        id,
-        AccountRef(details.accountId, accounts.getValue(details.accountId).second.name),
+    ) = MovementView(
+        id.value,
+        MovementKind.valueOf(details.kind.name),
+        account(details.accountId),
+        null,
         categories.getValue(details.categoryId).second,
+        details.amount.amountMinor,
+        details.date,
+        details.description,
+        details.status,
+        origins.getValue(id),
+    )
+
+    private fun view(
+        id: TransferId,
+        details: TransferDetails,
+    ) = MovementView(
+        id.value,
+        MovementKind.TRANSFER,
+        account(details.fromAccountId),
+        account(details.toAccountId),
+        null,
         details.amount.amountMinor,
         details.date,
         details.description,
     )
 
-    private fun TransactionFilter.accepts(details: TransactionDetails) =
-        (month == null || month == YearMonth.from(details.date)) &&
-            (accountId == null || accountId == details.accountId) &&
-            (categoryId == null || categoryId == details.categoryId) &&
-            (kind == null || kind == details.kind) &&
-            (text == null || details.description.contains(text, ignoreCase = true))
-
-    private fun TransactionDetails.signed() =
-        if (kind == TransactionKind.INCOME) amount.amountMinor else -amount.amountMinor
+    private fun MovementFilter.accepts(movement: MovementView) =
+        (month == null || month == YearMonth.from(movement.date)) &&
+            (accountId == null || accountId in listOf(movement.account.accountId, movement.transferTo?.accountId)) &&
+            (categoryId == null || categoryId == movement.category?.categoryId) &&
+            (kind == null || kind == movement.kind) &&
+            (origin == null || origin == movement.origin) &&
+            (status == null || status == movement.status) &&
+            (text == null || movement.description.contains(text, ignoreCase = true))
 
     private fun <T> Collection<Pair<UserId, T>>.of(userId: UserId) = filter { it.first == userId }.map { it.second }
+}
+
+class InMemoryRecurrenceView : RecurrenceView {
+    private val stored = linkedMapOf<RecurrenceId, RecurrenceRecord>()
+
+    override suspend fun save(recurrence: RecurrenceRecord) {
+        stored[recurrence.recurrenceId] = recurrence
+    }
+
+    override suspend fun remove(id: RecurrenceId) {
+        stored -= id
+    }
+
+    override suspend fun find(id: RecurrenceId) = stored[id]
+
+    override suspend fun clear() = stored.clear()
+
+    override suspend fun of(userId: UserId) =
+        stored.values.filter { it.userId == userId }.sortedWith(compareBy(nullsLast()) { it.nextDate })
+
+    override suspend fun usersWithDue(today: LocalDate) =
+        stored.values
+            .filter { it.nextDate != null && it.nextDate!! <= today }
+            .map { it.userId }
+            .distinct()
+}
+
+class InMemoryRuleView : RuleView {
+    private val stored = linkedMapOf<CategorizationRuleId, Pair<UserId, RuleRecord>>()
+
+    override suspend fun apply(event: CategorizationRuleEvent) {
+        val id = event.categorizationRuleId
+        when (event) {
+            is CategorizationRuleCreated -> {
+                stored[id] = event.userId to RuleRecord(id, event.text, event.categoryId)
+            }
+
+            is CategorizationRuleMoved -> {
+                stored.computeIfPresent(id) { _, (user, rule) -> user to rule.copy(categoryId = event.categoryId) }
+            }
+
+            is CategorizationRuleDeleted -> {
+                stored -= id
+            }
+        }
+    }
+
+    override suspend fun clear() = stored.clear()
+
+    override suspend fun of(userId: UserId) =
+        stored.values
+            .filter { it.first == userId }
+            .map { it.second }
+            .sortedBy { it.text.lowercase() }
 }

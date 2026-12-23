@@ -13,6 +13,7 @@ import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.ledger.events.TransactionRecorded
+import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.ledger.events.TransactionUpdated
 import com.budgetbuddy.sharedkernel.domain.Currency
 import com.budgetbuddy.sharedkernel.domain.Money
@@ -59,6 +60,22 @@ class TransactionTest : AggregateTest<Transaction, TransactionEvent>(Transaction
             .thenEvents(TransactionUpdated(id, ana, details, amount(900)))
         given(recorded).`when` { it.update(details) }.thenNoEvents()
         given(recorded).`when` { it.update(amount(0)) }.thenFailure(TransactionError.InvalidAmount)
+    }
+
+    @Test
+    fun `a pending one is paid or skipped, and keeps its status in an update`() {
+        val pending = TransactionRecorded(id, ana, details.copy(status = TransactionStatus.PENDING))
+        given(pending).`when` { it.markPaid() }.thenEvents(TransactionUpdated(id, ana, pending.details, details))
+        given(pending).`when` { it.skip() }.thenEvents(TransactionDeleted(id, ana, pending.details))
+        given(pending)
+            .`when` { it.update(amount(900)) }
+            .thenEvents(
+                TransactionUpdated(id, ana, pending.details, amount(900).copy(status = TransactionStatus.PENDING)),
+            )
+        given(recorded).`when` { it.markPaid() }.thenNoEvents()
+        given(recorded).`when` { it.skip() }.thenFailure(TransactionError.NotPending)
+        given(pending, deleted).`when` { it.markPaid() }.thenFailure(TransactionError.NotFound)
+        given(pending, deleted).`when` { it.skip() }.thenFailure(TransactionError.NotFound)
     }
 
     @Test

@@ -2,11 +2,17 @@ package com.budgetbuddy.ledger.application.handler
 
 import com.budgetbuddy.ledger.application.command.ChangeCategoryColorCommand
 import com.budgetbuddy.ledger.application.command.CreateCategoryCommand
+import com.budgetbuddy.ledger.application.command.DeleteCategoryCommand
 import com.budgetbuddy.ledger.application.command.RenameCategoryCommand
 import com.budgetbuddy.ledger.application.port.LedgerView
+import com.budgetbuddy.ledger.application.port.RecurrenceView
+import com.budgetbuddy.ledger.application.port.RuleView
 import com.budgetbuddy.ledger.domain.aggregate.Category
 import com.budgetbuddy.ledger.domain.aggregate.CategoryError
+import com.budgetbuddy.ledger.domain.repository.CategorizationRuleRepository
 import com.budgetbuddy.ledger.domain.repository.CategoryRepository
+import com.budgetbuddy.ledger.domain.repository.RecurrenceRepository
+import com.budgetbuddy.ledger.domain.repository.TransactionRepository
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.sharedkernel.application.CommandHandler
@@ -61,11 +67,58 @@ class ChangeCategoryColorHandler(
     }
 }
 
+/** Deletes a category after moving its transactions, recurrences and rules to another one. */
+class DeleteCategoryHandler(
+    private val categories: CategoryRepository,
+    private val transactions: TransactionRepository,
+    private val recurrences: RecurrenceRepository,
+    private val rules: CategorizationRuleRepository,
+    private val view: LedgerView,
+    private val recurrenceView: RecurrenceView,
+    private val ruleView: RuleView,
+) : CommandHandler<DeleteCategoryCommand, CategoryError> {
+    override val commandType = DeleteCategoryCommand::class
+
+    override suspend fun handle(command: DeleteCategoryCommand): Outcome<CategoryError, Unit> {
+        val category =
+            categories.loadOwned(command.categoryId, command.userId)
+                ?: return Outcome.Failure(CategoryError.NotFound)
+        val transactionIds = view.transactionsOf(command.userId, category.id)
+        val recurrenceIds =
+            recurrenceView.of(command.userId).filter { it.details.categoryId == category.id }.map { it.recurrenceId }
+        val ruleIds = ruleView.of(command.userId).filter { it.categoryId == category.id }.map { it.ruleId }
+        if (transactionIds.isNotEmpty() || recurrenceIds.isNotEmpty() || ruleIds.isNotEmpty()) {
+            val replacement = command.replacementId ?: return Outcome.Failure(CategoryError.InUse)
+            if (!isValid(replacement, category)) return Outcome.Failure(CategoryError.InvalidReplacement)
+            transactionIds.mapNotNull { transactions.load(it) }.forEach {
+                it.reassign(replacement)
+                transactions.save(it)
+            }
+            recurrenceIds.mapNotNull { recurrences.load(it) }.forEach {
+                it.reassign(replacement)
+                recurrences.save(it)
+            }
+            ruleIds.mapNotNull { rules.load(it) }.forEach {
+                it.moveTo(replacement)
+                rules.save(it)
+            }
+        }
+        category.delete()
+        categories.save(category)
+        return Outcome.Success(Unit)
+    }
+
+    private suspend fun isValid(
+        replacement: CategoryId,
+        category: Category,
+    ): Boolean = replacement != category.id && categories.loadOwned(replacement, category.userId)?.kind == category.kind
+}
+
 /** The category, only if it belongs to [userId]. */
 internal suspend fun CategoryRepository.loadOwned(
     id: CategoryId,
     userId: UserId,
-): Category? = load(id)?.takeIf { it.userId == userId }
+): Category? = load(id)?.takeIf { it.userId == userId && !it.isDeleted }
 
 private suspend fun LedgerView.isNameTaken(
     userId: UserId,

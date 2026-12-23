@@ -26,6 +26,9 @@ data class TransactionRecorded(
     @Contextual override val transactionId: TransactionId,
     @Contextual override val userId: UserId,
     val details: TransactionDetails,
+    val origin: TransactionOrigin = TransactionOrigin.MANUAL,
+    /** The recurrence that generated it. */
+    @Contextual val recurrenceId: RecurrenceId? = null,
 ) : TransactionEvent
 
 @Serializable
@@ -54,4 +57,17 @@ data class TransactionDetails(
     @Contextual val amount: Money,
     @Contextual val date: LocalDate,
     val description: String,
+    val status: TransactionStatus = TransactionStatus.PAID,
 ) : ValueObject
+
+/** A pending transaction does not count yet in balances, reports or budgets. */
+enum class TransactionStatus : ValueObject {
+    PAID,
+    PENDING,
+}
+
+enum class TransactionOrigin : ValueObject {
+    MANUAL,
+    RECURRING,
+    IMPORTED,
+}

@@ -4,10 +4,12 @@ import java.time.LocalDate
 
 import com.budgetbuddy.ledger.domain.policy.Amounts
 import com.budgetbuddy.ledger.domain.policy.Names
+import com.budgetbuddy.ledger.events.AccountArchived
 import com.budgetbuddy.ledger.events.AccountEvent
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.AccountOpened
 import com.budgetbuddy.ledger.events.AccountRenamed
+import com.budgetbuddy.ledger.events.AccountRestored
 import com.budgetbuddy.ledger.events.AccountType
 import com.budgetbuddy.sharedkernel.domain.AggregateRoot
 import com.budgetbuddy.sharedkernel.domain.Money
@@ -20,6 +22,8 @@ class Account private constructor() : AggregateRoot<AccountId, AccountEvent>() {
     override lateinit var id: AccountId
         private set
     lateinit var userId: UserId
+        private set
+    var isArchived = false
         private set
     private lateinit var name: String
 
@@ -52,6 +56,20 @@ class Account private constructor() : AggregateRoot<AccountId, AccountEvent>() {
         return Outcome.Success(Unit)
     }
 
+    fun archive(
+        balanceMinor: Long,
+        isInUse: Boolean,
+    ): Outcome<AccountError, Unit> {
+        if (balanceMinor != 0L) return Outcome.Failure(AccountError.BalanceNotZero)
+        if (isInUse) return Outcome.Failure(AccountError.InUse)
+        if (!isArchived) record(AccountArchived(id, userId))
+        return Outcome.Success(Unit)
+    }
+
+    fun restore() {
+        if (isArchived) record(AccountRestored(id, userId))
+    }
+
     override fun apply(event: AccountEvent) {
         when (event) {
             is AccountOpened -> {
@@ -62,6 +80,14 @@ class Account private constructor() : AggregateRoot<AccountId, AccountEvent>() {
 
             is AccountRenamed -> {
                 name = event.name
+            }
+
+            is AccountArchived -> {
+                isArchived = true
+            }
+
+            is AccountRestored -> {
+                isArchived = false
             }
             // kordon:apply
         }

@@ -34,3 +34,19 @@ data class DeleteTransactionCommand(
     val transactionId: TransactionId,
     val userId: UserId,
 ) : LedgerCommand<TransactionError>
+
+data class MarkTransactionPaidCommand(
+    val transactionId: TransactionId,
+    val userId: UserId,
+) : LedgerCommand<TransactionError>
+
+data class SkipOccurrenceCommand(
+    val transactionId: TransactionId,
+    val userId: UserId,
+) : LedgerCommand<TransactionError>
+
+/** Records them all, or none if one is not valid. */
+data class ImportTransactionsCommand(
+    val userId: UserId,
+    val transactions: Map<TransactionId, TransactionData>,
+) : LedgerCommand<TransactionError>

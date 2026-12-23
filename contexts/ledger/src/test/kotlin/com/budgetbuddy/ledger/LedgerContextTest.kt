@@ -6,29 +6,67 @@ import kotlin.test.assertEquals
 
 import org.junit.jupiter.api.Test
 
+import com.budgetbuddy.identity.events.Email
+import com.budgetbuddy.identity.events.Language
+import com.budgetbuddy.identity.events.Preferences
+import com.budgetbuddy.identity.events.UserRegistered
+import com.budgetbuddy.ledger.application.command.ArchiveAccountCommand
 import com.budgetbuddy.ledger.application.command.ChangeCategoryColorCommand
 import com.budgetbuddy.ledger.application.command.CreateCategoryCommand
+import com.budgetbuddy.ledger.application.command.CreateRecurrenceCommand
+import com.budgetbuddy.ledger.application.command.CreateRuleCommand
+import com.budgetbuddy.ledger.application.command.DeleteCategoryCommand
+import com.budgetbuddy.ledger.application.command.DeleteRuleCommand
 import com.budgetbuddy.ledger.application.command.DeleteTransactionCommand
+import com.budgetbuddy.ledger.application.command.DeleteTransferCommand
+import com.budgetbuddy.ledger.application.command.GenerateDueOccurrencesCommand
+import com.budgetbuddy.ledger.application.command.ImportTransactionsCommand
 import com.budgetbuddy.ledger.application.command.LedgerCommand
+import com.budgetbuddy.ledger.application.command.MarkTransactionPaidCommand
 import com.budgetbuddy.ledger.application.command.OpenAccountCommand
 import com.budgetbuddy.ledger.application.command.RecordTransactionCommand
+import com.budgetbuddy.ledger.application.command.RecordTransferCommand
+import com.budgetbuddy.ledger.application.command.RecurrenceData
 import com.budgetbuddy.ledger.application.command.RenameAccountCommand
 import com.budgetbuddy.ledger.application.command.RenameCategoryCommand
+import com.budgetbuddy.ledger.application.command.RestoreAccountCommand
+import com.budgetbuddy.ledger.application.command.SkipOccurrenceCommand
+import com.budgetbuddy.ledger.application.command.StopRecurrenceCommand
 import com.budgetbuddy.ledger.application.command.TransactionData
+import com.budgetbuddy.ledger.application.command.UpdateRecurrenceCommand
 import com.budgetbuddy.ledger.application.command.UpdateTransactionCommand
-import com.budgetbuddy.ledger.application.port.TransactionFilter
+import com.budgetbuddy.ledger.application.command.UpdateTransferCommand
+import com.budgetbuddy.ledger.application.port.MovementFilter
+import com.budgetbuddy.ledger.application.query.CountTransactionsQuery
 import com.budgetbuddy.ledger.application.query.LedgerQuery
 import com.budgetbuddy.ledger.application.query.ListAccountsQuery
 import com.budgetbuddy.ledger.application.query.ListCategoriesQuery
-import com.budgetbuddy.ledger.application.query.ListTransactionsQuery
+import com.budgetbuddy.ledger.application.query.ListMovementsQuery
+import com.budgetbuddy.ledger.application.query.ListRecurrencesQuery
+import com.budgetbuddy.ledger.application.query.ListRulesQuery
+import com.budgetbuddy.ledger.application.query.ReviewStatementQuery
+import com.budgetbuddy.ledger.application.query.StatementRow
+import com.budgetbuddy.ledger.application.query.UsersWithDueOccurrencesQuery
 import com.budgetbuddy.ledger.domain.aggregate.AccountError
+import com.budgetbuddy.ledger.domain.aggregate.CategorizationRuleError
 import com.budgetbuddy.ledger.domain.aggregate.CategoryError
+import com.budgetbuddy.ledger.domain.aggregate.RecurrenceError
 import com.budgetbuddy.ledger.domain.aggregate.TransactionError
+import com.budgetbuddy.ledger.domain.aggregate.TransferError
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.AccountType
+import com.budgetbuddy.ledger.events.CategorizationRuleId
 import com.budgetbuddy.ledger.events.CategoryId
+import com.budgetbuddy.ledger.events.Frequency
+import com.budgetbuddy.ledger.events.RecurrenceCreated
+import com.budgetbuddy.ledger.events.RecurrenceDetails
+import com.budgetbuddy.ledger.events.RecurrenceId
 import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
+import com.budgetbuddy.ledger.events.TransactionOrigin
+import com.budgetbuddy.ledger.events.TransactionStatus
+import com.budgetbuddy.ledger.events.TransferDetails
+import com.budgetbuddy.ledger.events.TransferId
 import com.budgetbuddy.ledger.module.LedgerModule
 import com.budgetbuddy.sharedkernel.domain.Currency
 import com.budgetbuddy.sharedkernel.domain.Money
@@ -40,7 +78,15 @@ class LedgerContextTest :
     ContextTest<LedgerModule>(
         commands = LedgerCommand::class,
         queries = LedgerQuery::class,
-        module = { infra -> LedgerModule(infra.eventStore, infra.clock, InMemoryLedgerView()) },
+        module = { infra ->
+            LedgerModule(
+                infra.eventStore,
+                infra.clock,
+                InMemoryLedgerView(),
+                InMemoryRecurrenceView(),
+                InMemoryRuleView(),
+            )
+        },
     ) {
     private val ana = UserId("ana")
     private val eva = UserId("eva")
@@ -97,9 +143,9 @@ class LedgerContextTest :
             dates.forEachIndexed { index, date ->
                 assertSuccess(dispatch(RecordTransactionCommand(TransactionId("t$index"), ana, data(food, 100, date))))
             }
-            val page = ask(ListTransactionsQuery(ana, TransactionFilter(month = YearMonth.of(2026, 1)), limit = 1))
+            val page = ask(ListMovementsQuery(ana, MovementFilter(month = YearMonth.of(2026, 1)), limit = 1))
             assertEquals(2, page.total)
-            assertEquals(TransactionId("t2"), page.items.single().transactionId)
+            assertEquals("t2", page.items.single().id)
         }
 
     @Test
@@ -131,7 +177,7 @@ class LedgerContextTest :
                 dispatch(RecordTransactionCommand(TransactionId("x"), eva, data(food, 1))),
             )
             assertEquals(emptyList(), ask(ListAccountsQuery(eva)))
-            assertEquals(0, ask(ListTransactionsQuery(eva)).total)
+            assertEquals(0, ask(ListMovementsQuery(eva)).total)
         }
 
     @Test
@@ -147,5 +193,200 @@ class LedgerContextTest :
                 TransactionError.CategoryNotFound,
                 dispatch(RecordTransactionCommand(TransactionId("x"), ana, data(CategoryId("none"), 1))),
             )
+        }
+
+    private val savings = AccountId("savings")
+    private val home = CategoryId("home")
+    private val rent = RecurrenceId("rent")
+
+    private fun rentFrom(date: LocalDate) =
+        RecurrenceData(bank, food, Money(2_000, Currency.EUR), "Rent", Frequency.WEEKLY, date, null)
+
+    private suspend fun pending() =
+        ask(ListMovementsQuery(ana, MovementFilter(status = TransactionStatus.PENDING))).items.map { it.id }
+
+    @Test
+    fun `a transfer changes both balances and is neither income nor expense`() =
+        test {
+            setUp()
+            assertSuccess(dispatch(openAccount(savings)))
+            val details = TransferDetails(bank, savings, Money(4_000, Currency.EUR), today, "")
+            val id = TransferId("t")
+            assertSuccess(dispatch(RecordTransferCommand(id, ana, details)))
+            assertEquals(listOf(6_000L, 14_000L), ask(ListAccountsQuery(ana)).map { it.balanceMinor }.sorted())
+            val page = ask(ListMovementsQuery(ana, MovementFilter(accountId = savings)))
+            assertEquals(listOf(1L, 0L, 0L), listOf(page.total.toLong(), page.incomeMinor, page.expenseMinor))
+            assertSuccess(dispatch(UpdateTransferCommand(id, ana, details.copy(amount = Money(1, Currency.EUR)))))
+            assertFailure(TransferError.AlreadyExists, dispatch(RecordTransferCommand(id, ana, details)))
+            assertFailure(TransferError.NotFound, dispatch(UpdateTransferCommand(id, eva, details)))
+            assertFailure(TransferError.NotFound, dispatch(DeleteTransferCommand(id, eva)))
+            assertFailure(
+                TransferError.AccountNotFound,
+                dispatch(RecordTransferCommand(TransferId("x"), eva, details)),
+            )
+            assertSuccess(dispatch(DeleteTransferCommand(id, ana)))
+            assertEquals(listOf(10_000L, 10_000L), ask(ListAccountsQuery(ana)).map { it.balanceMinor })
+        }
+
+    @Test
+    fun `only an empty account that nothing uses is archived, and then it does not change`() =
+        test {
+            setUp()
+            val lunch = TransactionId("lunch")
+            assertFailure(AccountError.BalanceNotZero, dispatch(ArchiveAccountCommand(bank, ana)))
+            assertFailure(AccountError.NotFound, dispatch(ArchiveAccountCommand(bank, eva)))
+            assertSuccess(dispatch(RecordTransactionCommand(lunch, ana, data(food, 10_000))))
+            assertSuccess(dispatch(CreateRecurrenceCommand(rent, ana, rentFrom(today.plusYears(5)))))
+            assertFailure(AccountError.InUse, dispatch(ArchiveAccountCommand(bank, ana)))
+            assertSuccess(dispatch(StopRecurrenceCommand(rent, ana)))
+            assertSuccess(dispatch(ArchiveAccountCommand(bank, ana)))
+            assertEquals(true, ask(ListAccountsQuery(ana)).single().archived)
+            assertFailure(TransactionError.AccountArchived, dispatch(DeleteTransactionCommand(lunch, ana)))
+            assertFailure(
+                TransactionError.AccountArchived,
+                dispatch(UpdateTransactionCommand(lunch, ana, data(food, 1))),
+            )
+            assertFailure(
+                TransactionError.AccountArchived,
+                dispatch(RecordTransactionCommand(TransactionId("x"), ana, data(food, 1))),
+            )
+            assertFailure(
+                RecurrenceError.AccountArchived,
+                dispatch(CreateRecurrenceCommand(RecurrenceId("x"), ana, rentFrom(today))),
+            )
+            assertFailure(AccountError.NotFound, dispatch(RestoreAccountCommand(bank, eva)))
+            assertSuccess(dispatch(RestoreAccountCommand(bank, ana)))
+            assertSuccess(dispatch(DeleteTransactionCommand(lunch, ana)))
+        }
+
+    @Test
+    fun `deleting a category moves what it has to another of the same kind`() =
+        test {
+            setUp()
+            assertSuccess(dispatch(createCategory(home, "Home")))
+            val lunch = TransactionId("lunch")
+            assertSuccess(dispatch(RecordTransactionCommand(lunch, ana, data(food, 100))))
+            assertSuccess(dispatch(CreateRecurrenceCommand(rent, ana, rentFrom(today.plusYears(5)))))
+            assertSuccess(dispatch(CreateRuleCommand(CategorizationRuleId("r"), ana, "market", food)))
+            assertEquals(mapOf(food to 1), ask(CountTransactionsQuery(ana)))
+            assertFailure(CategoryError.InUse, dispatch(DeleteCategoryCommand(food, ana, null)))
+            for (wrong in listOf(salary, food, CategoryId("none"))) {
+                assertFailure(CategoryError.InvalidReplacement, dispatch(DeleteCategoryCommand(food, ana, wrong)))
+            }
+            assertFailure(CategoryError.NotFound, dispatch(DeleteCategoryCommand(food, eva, null)))
+            assertSuccess(dispatch(DeleteCategoryCommand(food, ana, home)))
+            assertEquals(mapOf(home to 1), ask(CountTransactionsQuery(ana)))
+            assertEquals(home, ask(ListRecurrencesQuery(ana)).single().details.categoryId)
+            assertEquals(home, ask(ListRulesQuery(ana)).single().categoryId)
+            assertFailure(CategoryError.NotFound, dispatch(DeleteCategoryCommand(food, ana, home)))
+            assertSuccess(dispatch(DeleteCategoryCommand(salary, ana, null)))
+        }
+
+    @Test
+    fun `occurrences stay out of the balance until they are paid`() =
+        test {
+            setUp()
+            val now = LocalDate.now(infra.clock)
+            assertSuccess(dispatch(CreateRecurrenceCommand(rent, ana, rentFrom(now))))
+            assertEquals(now.plusWeeks(1), ask(ListRecurrencesQuery(ana)).single().nextDate)
+            assertEquals(10_000, balance())
+            val occurrence = TransactionId(pending().single())
+            assertFailure(TransactionError.NotFound, dispatch(MarkTransactionPaidCommand(occurrence, eva)))
+            assertFailure(TransactionError.NotFound, dispatch(SkipOccurrenceCommand(occurrence, eva)))
+            assertSuccess(dispatch(MarkTransactionPaidCommand(occurrence, ana)))
+            assertEquals(8_000, balance())
+            assertFailure(TransactionError.NotPending, dispatch(SkipOccurrenceCommand(occurrence, ana)))
+            assertFailure(RecurrenceError.AlreadyExists, dispatch(CreateRecurrenceCommand(rent, ana, rentFrom(now))))
+        }
+
+    @Test
+    fun `the job generates what is due, once`() =
+        test {
+            setUp()
+            val now = LocalDate.now(infra.clock)
+            assertSuccess(dispatch(CreateRecurrenceCommand(rent, ana, rentFrom(now.plusDays(1)))))
+            assertSuccess(dispatch(GenerateDueOccurrencesCommand(ana)))
+            assertEquals(emptyList(), pending())
+            infra.eventBus.publish(
+                listOf(
+                    RecurrenceCreated(
+                        rent,
+                        ana,
+                        RecurrenceDetails(
+                            bank,
+                            food,
+                            TransactionKind.EXPENSE,
+                            Money(2_000, Currency.EUR),
+                            "Rent",
+                            Frequency.WEEKLY,
+                            now,
+                        ),
+                        now,
+                    ),
+                ),
+            )
+            assertEquals(listOf(ana), ask(UsersWithDueOccurrencesQuery))
+            assertSuccess(dispatch(UpdateRecurrenceCommand(rent, ana, rentFrom(now))))
+            assertSuccess(dispatch(GenerateDueOccurrencesCommand(ana)))
+            assertEquals(1, pending().size)
+            assertFailure(RecurrenceError.NotFound, dispatch(UpdateRecurrenceCommand(rent, eva, rentFrom(now))))
+            assertFailure(RecurrenceError.NotFound, dispatch(StopRecurrenceCommand(rent, eva)))
+        }
+
+    @Test
+    fun `imports every transaction or none`() =
+        test {
+            setUp()
+            val good = TransactionId("1") to data(food, 100)
+            val bad = TransactionId("2") to data(food, 0)
+            assertFailure(TransactionError.InvalidAmount, dispatch(ImportTransactionsCommand(ana, mapOf(good, bad))))
+            assertEquals(0, ask(ListMovementsQuery(ana)).total)
+            assertSuccess(dispatch(ImportTransactionsCommand(ana, mapOf(good))))
+            assertEquals(TransactionOrigin.IMPORTED, ask(ListMovementsQuery(ana)).items.single().origin)
+            assertFailure(TransactionError.AlreadyExists, dispatch(ImportTransactionsCommand(ana, mapOf(good))))
+        }
+
+    @Test
+    fun `a statement is reviewed with the stored movements and the rules`() =
+        test {
+            setUp()
+            assertSuccess(dispatch(createCategory(home, "Home")))
+            assertSuccess(dispatch(RecordTransactionCommand(TransactionId("coffee"), ana, data(food, 150))))
+            assertSuccess(dispatch(CreateRuleCommand(CategorizationRuleId("short"), ana, "MARKET", food)))
+            assertSuccess(dispatch(CreateRuleCommand(CategorizationRuleId("long"), ana, "market home", home)))
+            assertFailure(
+                CategorizationRuleError.DuplicatedText,
+                dispatch(CreateRuleCommand(CategorizationRuleId("x"), ana, " market ", home)),
+            )
+            val rows =
+                listOf(
+                    StatementRow(today, -150, "Coffee"),
+                    StatementRow(today, -150, "Coffee"),
+                    StatementRow(today, -900, "SuperMarket Home 12"),
+                    StatementRow(today, 900, "Market refund"),
+                )
+            val reviewed = ask(ReviewStatementQuery(ana, bank, rows))!!
+            assertEquals(listOf(true, false, false, false), reviewed.map { it.isDuplicated })
+            assertEquals(listOf(null, null, home, null), reviewed.map { it.rule?.categoryId })
+            assertEquals(null, ask(ReviewStatementQuery(eva, bank, rows)))
+            assertFailure(
+                CategorizationRuleError.NotFound,
+                dispatch(DeleteRuleCommand(CategorizationRuleId("short"), eva)),
+            )
+            assertSuccess(dispatch(DeleteRuleCommand(CategorizationRuleId("short"), ana)))
+            assertEquals(1, ask(ListRulesQuery(ana)).size)
+        }
+
+    @Test
+    fun `a new user gets categories in their language`() =
+        test {
+            val spanish = Preferences(Language.SPANISH, Currency.EUR)
+            infra.eventBus.publish(listOf(UserRegistered(ana, Email("ana@example.com"), "Ana", spanish)))
+            infra.eventBus.publish(
+                listOf(UserRegistered(eva, Email("eva@example.com"), "Eva", spanish.copy(language = Language.ENGLISH))),
+            )
+            assertEquals(10, ask(ListCategoriesQuery(ana)).size)
+            assertEquals(true, ask(ListCategoriesQuery(ana)).any { it.name == "Vivienda" })
+            assertEquals(true, ask(ListCategoriesQuery(eva)).any { it.name == "Housing" })
         }
 }

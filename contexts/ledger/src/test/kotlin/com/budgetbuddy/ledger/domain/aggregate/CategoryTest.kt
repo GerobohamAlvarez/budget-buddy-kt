@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Test
 
 import com.budgetbuddy.ledger.events.CategoryColorChanged
 import com.budgetbuddy.ledger.events.CategoryCreated
+import com.budgetbuddy.ledger.events.CategoryDeleted
 import com.budgetbuddy.ledger.events.CategoryEvent
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
@@ -33,6 +34,13 @@ class CategoryTest : AggregateTest<Category, CategoryEvent>(Category::rebuild) {
     fun `rejects a bad name and a bad colour`() {
         assertEquals(Outcome.Failure(CategoryError.InvalidName), create(name = " "))
         assertEquals(Outcome.Failure(CategoryError.InvalidColor), create(color = "red"))
+    }
+
+    @Test
+    fun `is deleted once`() {
+        val deleted = CategoryDeleted(id, ana)
+        given(created).`when` { it.delete() }.thenEvents(deleted)
+        given(created, deleted).`when` { it.delete() }.thenNoEvents()
     }
 
     @Test

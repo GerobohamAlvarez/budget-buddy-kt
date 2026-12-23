@@ -3,6 +3,7 @@ package com.budgetbuddy.ledger.domain.aggregate
 import com.budgetbuddy.ledger.domain.policy.Names
 import com.budgetbuddy.ledger.events.CategoryColorChanged
 import com.budgetbuddy.ledger.events.CategoryCreated
+import com.budgetbuddy.ledger.events.CategoryDeleted
 import com.budgetbuddy.ledger.events.CategoryEvent
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
@@ -20,6 +21,8 @@ class Category private constructor() : AggregateRoot<CategoryId, CategoryEvent>(
     lateinit var userId: UserId
         private set
     lateinit var kind: TransactionKind
+        private set
+    var isDeleted = false
         private set
     private lateinit var name: String
     private var color: Color? = null
@@ -62,6 +65,10 @@ class Category private constructor() : AggregateRoot<CategoryId, CategoryEvent>(
         return Outcome.Success(Unit)
     }
 
+    fun delete() {
+        if (!isDeleted) record(CategoryDeleted(id, userId))
+    }
+
     override fun apply(event: CategoryEvent) {
         when (event) {
             is CategoryCreated -> {
@@ -78,6 +85,10 @@ class Category private constructor() : AggregateRoot<CategoryId, CategoryEvent>(
 
             is CategoryColorChanged -> {
                 color = event.color
+            }
+
+            is CategoryDeleted -> {
+                isDeleted = true
             }
             // kordon:apply
         }

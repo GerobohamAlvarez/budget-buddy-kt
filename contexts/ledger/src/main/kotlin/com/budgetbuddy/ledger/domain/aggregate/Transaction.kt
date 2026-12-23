@@ -1,11 +1,16 @@
 package com.budgetbuddy.ledger.domain.aggregate
 
 import com.budgetbuddy.ledger.domain.policy.Amounts
+import com.budgetbuddy.ledger.domain.policy.Descriptions
+import com.budgetbuddy.ledger.events.CategoryId
+import com.budgetbuddy.ledger.events.RecurrenceId
 import com.budgetbuddy.ledger.events.TransactionDeleted
 import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionId
+import com.budgetbuddy.ledger.events.TransactionOrigin
 import com.budgetbuddy.ledger.events.TransactionRecorded
+import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.ledger.events.TransactionUpdated
 import com.budgetbuddy.sharedkernel.domain.AggregateRoot
 import com.budgetbuddy.sharedkernel.domain.Outcome
@@ -19,20 +24,21 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
         private set
     lateinit var userId: UserId
         private set
-    private lateinit var details: TransactionDetails
+    lateinit var details: TransactionDetails
+        private set
     private var deleted = false
 
     companion object {
-        const val MAX_DESCRIPTION_LENGTH = 200
-
         fun record(
             id: TransactionId,
             userId: UserId,
             details: TransactionDetails,
+            origin: TransactionOrigin = TransactionOrigin.MANUAL,
+            recurrenceId: RecurrenceId? = null,
         ): Outcome<TransactionError, Transaction> =
             valid(details).map { validDetails ->
                 val transaction = Transaction()
-                transaction.record(TransactionRecorded(id, userId, validDetails))
+                transaction.record(TransactionRecorded(id, userId, validDetails, origin, recurrenceId))
                 transaction
             }
 
@@ -43,27 +49,43 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
         }
 
         private fun valid(details: TransactionDetails): Outcome<TransactionError, TransactionDetails> {
-            val description = details.description.trim()
+            val description = Descriptions.valid(details.description)
             return when {
-                !details.amount.isPositive ||
-                    !Amounts.isWithinLimits(
-                        details.amount,
-                    )
-                -> Outcome.Failure(TransactionError.InvalidAmount)
-
-                description.length > MAX_DESCRIPTION_LENGTH -> Outcome.Failure(TransactionError.InvalidDescription)
-
+                !Amounts.isValidAmount(details.amount) -> Outcome.Failure(TransactionError.InvalidAmount)
+                description == null -> Outcome.Failure(TransactionError.InvalidDescription)
                 else -> Outcome.Success(details.copy(description = description))
             }
         }
     }
 
+    /** Changes everything but the status. */
     fun update(newDetails: TransactionDetails): Outcome<TransactionError, Unit> {
         if (deleted) return Outcome.Failure(TransactionError.NotFound)
-        return valid(newDetails).map { validDetails ->
+        return valid(newDetails.copy(status = details.status)).map { validDetails ->
             if (validDetails != details) record(TransactionUpdated(id, userId, details, validDetails))
         }
     }
+
+    /** Moves it to another category of the same kind, whatever its status. */
+    fun reassign(categoryId: CategoryId): Outcome<TransactionError, Unit> =
+        update(details.copy(categoryId = categoryId))
+
+    /** From now on it counts in balances and reports. */
+    fun markPaid(): Outcome<TransactionError, Unit> {
+        if (deleted) return Outcome.Failure(TransactionError.NotFound)
+        if (details.status == TransactionStatus.PENDING) {
+            record(TransactionUpdated(id, userId, details, details.copy(status = TransactionStatus.PAID)))
+        }
+        return Outcome.Success(Unit)
+    }
+
+    /** This time the recurring transaction does not happen. */
+    fun skip(): Outcome<TransactionError, Unit> =
+        if (!deleted && details.status != TransactionStatus.PENDING) {
+            Outcome.Failure(TransactionError.NotPending)
+        } else {
+            delete()
+        }
 
     fun delete(): Outcome<TransactionError, Unit> {
         if (deleted) return Outcome.Failure(TransactionError.NotFound)
