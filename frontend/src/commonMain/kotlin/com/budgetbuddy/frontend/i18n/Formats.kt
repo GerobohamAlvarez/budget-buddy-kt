@@ -81,7 +81,7 @@ class Formats(
     /** `dic 26` for `2026-12`, for the axis of a chart. */
     fun shortMonth(isoMonth: String): String {
         val (year, month) = isoMonth.split('-')
-        return "${language.texts.monthNames[month.toInt() - 1].take(3).lowercase()} ${year.takeLast(2)}"
+        return "${language.texts.inSentence(language.texts.monthNames[month.toInt() - 1].take(3))} ${year.takeLast(2)}"
     }
 
     /** Without cents, for a figure that is only an estimate: `12.300 €`. */

@@ -55,5 +55,12 @@ class BankStatementTest {
     }
 
     @Test
+    fun `a title with as many cells as the table is not its header`() {
+        val statement = read("Cuenta ES00;;\n;;\nFecha;Concepto;Importe\n01/12/2025;A;1,00\n")
+        assertEquals(listOf("Fecha", "Concepto", "Importe"), statement.header)
+        assertEquals(1, statement.rows.size)
+    }
+
+    @Test
     fun `a text without a table is not a statement`() = assertNull(BankStatement.read("Hello\nworld".toByteArray()))
 }

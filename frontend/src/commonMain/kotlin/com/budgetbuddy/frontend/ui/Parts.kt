@@ -197,7 +197,7 @@ fun <T> DataTable(
             columns.forEach {
                 Text(
                     it.title.uppercase(),
-                    Modifier.weight(it.weight).padding(end = 8.dp),
+                    Modifier.weight(it.weight).padding(end = 12.dp),
                     color = palette.textMuted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -213,7 +213,7 @@ fun <T> DataTable(
             ) {
                 columns.forEachIndexed { index, column ->
                     Box(
-                        Modifier.weight(column.weight).padding(end = 8.dp),
+                        Modifier.weight(column.weight).padding(end = 12.dp),
                         if (column.alignEnd) Alignment.CenterEnd else Alignment.CenterStart,
                     ) { cell(row, index) }
                 }
@@ -228,6 +228,7 @@ fun CellText(
     modifier: Modifier = Modifier,
     color: Color = LocalPalette.current.text,
     weight: FontWeight = FontWeight.Normal,
+    lines: Int = 2,
 ) {
     Text(
         text,
@@ -235,7 +236,7 @@ fun CellText(
         color = color,
         fontSize = 14.sp,
         fontWeight = weight,
-        maxLines = 2,
+        maxLines = lines,
         overflow = TextOverflow.Ellipsis,
     )
 }
@@ -264,6 +265,7 @@ fun Badge(
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
     )
 }
 

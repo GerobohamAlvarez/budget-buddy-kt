@@ -217,17 +217,17 @@ private fun Texts.change(
     previous: Long,
     previousMonth: String,
 ): String {
-    val month = monthNames[previousMonth.takeLast(2).toInt() - 1].lowercase()
+    val month = inSentence(monthNames[previousMonth.takeLast(2).toInt() - 1])
     if (previous == 0L) return nothingBefore(month)
-    val percent = ((current - previous) * 100.0 / previous).roundToInt()
+    val change = ((current - previous) * 100.0 / previous).roundToInt()
+    val sign =
+        when {
+            change > 0 -> "+"
+            change < 0 -> "−"
+            else -> ""
+        }
     return comparedTo(
-        "${if (percent > 0) {
-            "+"
-        } else if (percent < 0) {
-            "−"
-        } else {
-            ""
-        }}${percent.absoluteValue} %",
+        sign + percent(change.absoluteValue),
         month,
     )
 }
@@ -357,7 +357,11 @@ private fun SpendingPanel(
                         Box(Modifier.size(12.dp).background(color, RoundedCornerShape(4.dp)))
                         CellText(name, Modifier.weight(1f))
                         CellText(formats.money(amount), weight = FontWeight.SemiBold)
-                        Muted("${(amount * 100.0 / total).roundToInt()} %", Modifier.widthIn(min = 38.dp), 13.sp)
+                        Muted(
+                            texts.percent((amount * 100.0 / total).roundToInt()),
+                            Modifier.widthIn(min = 38.dp),
+                            13.sp,
+                        )
                     }
                 }
             }

@@ -1,4 +1,76 @@
-# budget-buddy-kt
+# Budget Buddy
+
+A personal finance app that runs on your own computer: accounts, categories, income, expenses and transfers,
+recurring bills, monthly budgets, bank statement import and a forecast for the end of the year. In Spanish and
+English, light and dark. An assistant such as Claude can use it through MCP.
+
+![Dashboard](docs/img/09-dashboard.png)
+
+## Run it
+
+You need Docker. Copy `.env.example` to `.env`, change both values and start it:
+
+```bash
+docker compose up --build -d
+```
+
+Open <http://localhost:8081>. The API is in <http://localhost:8080/api>, described in
+<http://localhost:8080/api/openapi.json>. The data stays in the `db-data` volume; every port is only open to this
+computer.
+
+## Connect an assistant (MCP)
+
+Create a token in *Perfil → Asistentes (MCP)*. It is shown only once, and can be revoked there. With a read-only token
+the assistant only sees the tools that read; no tool deletes. The same page lists what assistants have called.
+
+Claude Code:
+
+```bash
+claude mcp add --transport http budget-buddy http://localhost:8080/mcp --header "Authorization: Bearer <token>"
+```
+
+Claude Desktop starts local programs instead of calling an address, so it needs a bridge (and Node.js). In its
+`claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "budget-buddy": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:8080/mcp", "--header", "Authorization:${AUTH}"],
+      "env": { "AUTH": "Bearer <token>" }
+    }
+  }
+}
+```
+
+## Develop
+
+JDK 21. Docker must be running: the API tests use a real Postgres.
+
+```bash
+./gradlew spotlessApply
+./gradlew build
+```
+
+To try a change without building the images from scratch:
+
+```bash
+./gradlew :frontend:wasmJsBrowserDevelopmentExecutableDistribution :app:installDist
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
+```
+
+| Context | What it does |
+| --- | --- |
+| `identity` | Users, sessions, preferences and personal tokens |
+| `ledger` | Accounts, categories, transactions, transfers, recurring ones, rules and import |
+| `budgeting` | Monthly budgets and their progress |
+| `reporting` | Read only: summary, evolution and forecast |
+
+`frontend` is Compose Multiplatform for the browser, and `api` has the types and the client it shares with the server.
+Decisions are in [docs/DECISIONS.md](docs/DECISIONS.md) and the plan in [docs/PLAN.md](docs/PLAN.md).
+
+# How the code is organized
 
 ## Overview
 
@@ -12,10 +84,12 @@ yours to read and change.
 
 ```text
 budget-buddy-kt/
-├── app/              # bootstrap: builds the context modules and registers their handlers; no domain
+├── app/              # HTTP API, MCP server and read models; builds the context modules; no domain
+├── api/              # types and client of the API, shared by server and frontend
+├── frontend/         # web app, Compose Multiplatform
 ├── shared-kernel/    # DDD, CQRS and event abstractions, and the business model shared by contexts
 │   └── src/testFixtures/   # test kit: in-memory infrastructure and base test classes
-├── platform/         # cross-cutting infrastructure you add; no domain
+├── platform/         # buses, Postgres event store, projections, sessions, daily job; no domain
 ├── contexts/         # one Gradle module per bounded context
 ├── gradle/libs.versions.toml
 └── kordon.yaml       # project settings read by Kordon

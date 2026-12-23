@@ -85,7 +85,7 @@ fun <T> SelectField(
             DropdownMenu(
                 open,
                 { open = false },
-                Modifier.widthIn(min = maxWidth).heightIn(max = 360.dp),
+                Modifier.widthIn(min = maxWidth).heightIn(max = 440.dp),
                 containerColor = palette.surface,
                 border = BorderStroke(1.dp, palette.border),
             ) {

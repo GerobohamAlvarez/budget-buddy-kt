@@ -299,9 +299,9 @@ object SpanishTexts : Texts {
 
     override fun byRule(text: String): String = "Regla «$text»"
 
-    override val duplicated = "Duplicada: ya existe"
+    override val duplicated = "Duplicada"
     override val toReview = "Revisar"
-    override val unreadableRow = "No se puede leer"
+    override val unreadableRow = "Ilegible"
     override val byYou = "Elegida por ti"
     override val noCategory = "Sin categoría"
 
@@ -358,6 +358,11 @@ object SpanishTexts : Texts {
     override val worked = "Correcta"
     override val createToken = "Crear token"
     override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+
+    override fun inSentence(monthName: String): String = monthName.lowercase()
+
+    override fun percent(value: Int): String = "$value %"
+
     override val monthNames =
         listOf(
             "Enero",

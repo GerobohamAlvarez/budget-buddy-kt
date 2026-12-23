@@ -71,5 +71,6 @@ class FormatsTest {
     fun `rounds what is only an estimate`() {
         assertEquals("−1.235 €", Formats().roughMoney(-123_450))
         assertEquals("dic 26", Formats().shortMonth("2026-12"))
+        assertEquals("Dec 26", Formats(Language.ENGLISH).shortMonth("2026-12"))
     }
 }

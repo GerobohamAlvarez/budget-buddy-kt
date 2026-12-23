@@ -300,9 +300,9 @@ object EnglishTexts : Texts {
 
     override fun byRule(text: String): String = "Rule “$text”"
 
-    override val duplicated = "Duplicate: already there"
+    override val duplicated = "Duplicate"
     override val toReview = "Review"
-    override val unreadableRow = "Cannot be read"
+    override val unreadableRow = "Unreadable"
     override val byYou = "Chosen by you"
     override val noCategory = "No category"
 
@@ -360,6 +360,11 @@ object EnglishTexts : Texts {
     override val createToken = "Create token"
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+
+    override fun inSentence(monthName: String): String = monthName
+
+    override fun percent(value: Int): String = "$value%"
+
     override val monthNames =
         listOf(
             "January",

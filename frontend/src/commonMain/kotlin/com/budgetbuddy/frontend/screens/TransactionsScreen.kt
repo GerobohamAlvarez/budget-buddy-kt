@@ -5,6 +5,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -209,16 +210,16 @@ fun TransactionTable(
     val palette = LocalPalette.current
     val columns =
         listOf(
-            TableColumn(texts.date, 1.2f),
-            TableColumn(texts.description, 3.2f),
-            TableColumn(texts.category, 1.6f),
-            TableColumn(texts.account, 1.6f),
+            TableColumn(texts.date, 1.35f),
+            TableColumn(texts.description, 2.9f),
+            TableColumn(texts.category, 1.5f),
+            TableColumn(texts.account, 1.5f),
             TableColumn(texts.amount, 1.5f, alignEnd = true),
-        ) + listOfNotNull(onEdit?.let { TableColumn("", 0.9f, alignEnd = true) })
+        ) + listOfNotNull(onEdit?.let { TableColumn("", 1f, alignEnd = true) })
     DataTable(columns, items, { "transaction-${it.description}" }) { item, column ->
         when (column) {
             0 -> {
-                CellText(formats.date(item.date))
+                CellText(formats.date(item.date), lines = 1)
             }
 
             1 -> {
@@ -253,14 +254,19 @@ fun TransactionTable(
 @Composable
 private fun Description(item: TransactionDto) {
     val texts = LocalTexts.current
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CellText(
-            item.description.ifEmpty { item.category?.name ?: texts.transfer },
-            Modifier.weight(1f, fill = false),
+    val badges =
+        listOfNotNull(
+            (texts.pending to Tone.WARNING).takeIf { item.status == "pending" },
+            (texts.fromRecurrence to Tone.NEUTRAL).takeIf { item.origin == "recurring" },
+            (texts.imported to Tone.NEUTRAL).takeIf { item.origin == "imported" },
         )
-        if (item.status == "pending") Badge(texts.pending, Tone.WARNING)
-        if (item.origin == "recurring") Badge(texts.fromRecurrence)
-        if (item.origin == "imported") Badge(texts.imported)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        CellText(item.description.ifEmpty { item.category?.name ?: texts.transfer })
+        if (badges.isNotEmpty()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                badges.forEach { (text, tone) -> Badge(text, tone) }
+            }
+        }
     }
 }
 
@@ -297,6 +303,7 @@ fun Amount(item: TransactionDto) {
                 else -> palette.textMuted
             },
         weight = FontWeight.SemiBold,
+        lines = 1,
     )
 }
 

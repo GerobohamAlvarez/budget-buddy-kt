@@ -40,6 +40,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.withStyle
@@ -224,7 +225,12 @@ fun LabeledField(
             placeholder = placeholder?.let { { Text(it, color = palette.textMuted, fontSize = 15.sp) } },
             textStyle = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, color = palette.text),
             visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(imeAction = if (onSubmit == null) ImeAction.Next else ImeAction.Done),
+            keyboardOptions =
+                KeyboardOptions(
+                    // The browser then treats the field as a password too.
+                    keyboardType = if (password) KeyboardType.Password else KeyboardType.Text,
+                    imeAction = if (onSubmit == null) ImeAction.Next else ImeAction.Done,
+                ),
             keyboardActions = KeyboardActions(onDone = onSubmit?.let { submit -> { submit() } }),
         )
         error?.let { Text(it, Modifier.testTag("$tag-error"), fontSize = 13.sp, color = palette.danger) }

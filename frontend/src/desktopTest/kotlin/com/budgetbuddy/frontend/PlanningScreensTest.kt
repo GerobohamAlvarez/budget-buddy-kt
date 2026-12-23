@@ -344,6 +344,7 @@ class PlanningScreensTest {
             onNodeWithTag("import").performScrollTo()
             click("import")
             waitForTag("import-done")
+            waitUntil { server.sent("POST /api/rules").isNotEmpty() }
             assertEquals(RuleRequest("Recibo luz", "home"), server.body("POST /api/rules"))
             assertEquals(
                 ImportRequest(

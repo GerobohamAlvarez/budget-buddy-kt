@@ -8,4 +8,17 @@ Estado para retomar el trabajo. Se actualiza al cerrar cada tarea.
 - [x] T0.4 Modelo compartido
 - [x] T0.5 Ktor y middleware
 - [x] T0.6 Módulo api
-- [ ] T0.7 Front base
+- [x] T0.7 Front base
+- [x] T0.8 Docker
+- [x] Etapa 1 — Usuarios
+- [x] Etapa 2 — Persistencia
+- [x] Etapa 3 — Cuentas, categorías y transacciones
+- [x] Etapa 4 — Dashboard
+- [x] Etapa 5 — Recurrentes
+- [x] Etapa 6 — Calidad de uso
+- [x] Etapa 7 — Presupuestos
+- [x] Etapa 8 — Importar
+- [x] Etapa 9b — MCP (queda la prueba con un Claude Code con sesión: ver `BLOCKED.md`)
+- [x] Etapa 10 — T10.1, T10.5, T10.6 y T10.7
+
+Después del MVP: T10.4 (historial de cambios de una transacción) e inversiones (`INVERSIONES.md`).

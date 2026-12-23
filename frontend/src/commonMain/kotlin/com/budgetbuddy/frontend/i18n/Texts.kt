@@ -369,6 +369,11 @@ interface Texts {
     val createToken: String
     val dayNames: List<String>
     val monthNames: List<String>
+
+    /** A month name inside a sentence: Spanish writes it in lower case. */
+    fun inSentence(monthName: String): String
+
+    fun percent(value: Int): String
 }
 
 val LocalTexts = staticCompositionLocalOf<Texts> { SpanishTexts }

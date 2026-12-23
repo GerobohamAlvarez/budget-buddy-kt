@@ -119,9 +119,15 @@ class BankStatement private constructor(
                     .maxByOrNull { it.value }
                     ?.key ?: return null
             val table = lines.filter { line -> line.size == width && line.any { it.isNotEmpty() } }
-            val hasHeader = table.first().none { readAmount(it) != null }
-            val header = if (hasHeader) table.first() else List(width) { "" }
-            return BankStatement(header, if (hasHeader) table.drop(1) else table)
+            // A title can have as many cells as the table, so the header is the line just before the first data.
+            val firstData = table.indexOfFirst(::hasDateAndAmount).takeIf { it >= 0 } ?: 1
+            val header = table.getOrNull(firstData - 1) ?: List(width) { "" }
+            return BankStatement(header, table.drop(firstData))
+        }
+
+        private fun hasDateAndAmount(cells: List<String>): Boolean {
+            val dates = cells.filter { cell -> DateOrder.entries.any { readDate(cell, it) != null } }
+            return dates.isNotEmpty() && cells.any { it !in dates && readAmount(it) != null }
         }
 
         private val DATE_PARTS = Regex("""(\d{1,4})[/.\- ](\d{1,2})[/.\- ](\d{1,4})(?:[ T].*)?""")

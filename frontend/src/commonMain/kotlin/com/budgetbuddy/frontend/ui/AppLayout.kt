@@ -51,7 +51,7 @@ fun AppLayout(
                     .weight(1f)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 40.dp, vertical = 32.dp)
+                    .padding(horizontal = 28.dp, vertical = 32.dp)
                     .widthIn(max = 1160.dp),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
                 content = content,

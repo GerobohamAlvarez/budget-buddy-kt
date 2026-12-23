@@ -141,14 +141,15 @@ private fun Statement(
 
     fun import(createRules: Boolean) {
         val request = draft.toRequest(accountId)
+        val rules = if (createRules) draft.newRules() else emptyList()
         submission.run {
-            // The rules go first: if the import fails, trying again finds them there.
-            if (createRules) draft.newRules().forEach { state.createRuleIfNew(it) }
             state.api.importTransactions(request)
             preview?.let { state.rememberColumns(accountId, it) }
             imported = request.rows.size
             preview = null
             file = null
+            // Last, so a rule that fails cannot make anyone import the same rows again.
+            rules.forEach { state.createRuleIfNew(it) }
         }
     }
     imported?.let { count ->
@@ -330,10 +331,10 @@ private fun ReviewTable(
     val palette = LocalPalette.current
     val columns =
         listOf(
-            TableColumn("", 0.5f),
-            TableColumn(texts.date, 1.1f),
-            TableColumn(texts.description, 2.8f),
-            TableColumn(texts.amount, 1.3f, alignEnd = true),
+            TableColumn("", 0.6f),
+            TableColumn(texts.date, 1.35f),
+            TableColumn(texts.description, 2.4f),
+            TableColumn(texts.amount, 1.45f, alignEnd = true),
             TableColumn(texts.category, 1.9f),
             TableColumn(texts.origin, 1.8f),
         )
@@ -352,7 +353,7 @@ private fun ReviewTable(
             }
 
             1 -> {
-                CellText(item.row.date?.let(formats::date) ?: "—")
+                CellText(item.row.date?.let(formats::date) ?: "—", lines = 1)
             }
 
             2 -> {
@@ -364,6 +365,7 @@ private fun ReviewTable(
                     amount?.let { formats.money(it, signed = true) } ?: "—",
                     color = if ((amount ?: 0) < 0) palette.expense else palette.accent,
                     weight = FontWeight.SemiBold,
+                    lines = 1,
                 )
             }
 

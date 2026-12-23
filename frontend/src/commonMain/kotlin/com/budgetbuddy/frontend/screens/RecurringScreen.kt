@@ -170,13 +170,13 @@ private fun RecurrenceTable(
     val palette = LocalPalette.current
     val columns =
         listOf(
-            TableColumn(texts.description, 2.2f),
+            TableColumn(texts.description, 1.9f),
             TableColumn(texts.frequency, 2f),
             TableColumn(texts.account, 1.4f),
             TableColumn(texts.category, 1.4f),
             TableColumn(texts.amount, 1.4f, alignEnd = true),
-            TableColumn(texts.nextDate, 1.3f, alignEnd = true),
-            TableColumn("", 0.9f, alignEnd = true),
+            TableColumn(texts.nextDate, 1.5f, alignEnd = true),
+            TableColumn("", 1.1f, alignEnd = true),
         )
     DataTable(columns, data.recurrences, { "recurrence-${it.description}" }) { item, column ->
         when (column) {
@@ -212,11 +212,12 @@ private fun RecurrenceTable(
                     formats.money(if (income) item.amountMinor else -item.amountMinor, signed = true),
                     color = if (income) palette.accent else palette.expense,
                     weight = FontWeight.SemiBold,
+                    lines = 1,
                 )
             }
 
             5 -> {
-                CellText(item.nextDate?.let(formats::date) ?: texts.ended)
+                CellText(item.nextDate?.let(formats::date) ?: texts.ended, lines = 1)
             }
 
             else -> {
@@ -236,7 +237,7 @@ private fun Texts.frequencyOf(recurrence: RecurrenceDto): String {
     val (_, month, day) = recurrence.startsOn.split('-').map { it.toInt() }
     return when (recurrence.frequency) {
         "weekly" -> weeklyOn(dayNames[dayOfWeek(recurrence.startsOn)])
-        "yearly" -> yearlyOn(day, monthNames[month - 1].lowercase())
+        "yearly" -> yearlyOn(day, inSentence(monthNames[month - 1]))
         else -> monthlyOn(day)
     }
 }

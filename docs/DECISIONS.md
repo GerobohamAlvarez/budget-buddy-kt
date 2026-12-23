@@ -27,3 +27,55 @@ Se mantiene Compose Multiplatform `wasmJs` (Compose 1.13.0, Kotlin 2.5.0). Resul
 - El backend se empaqueta con `installDist` (scripts y jars) en vez de un fat jar: evita un plugin más y el
   problema de fusionar ficheros `META-INF/services`. Se arranca igual, con un solo contenedor.
 - Los puertos se publican solo en `127.0.0.1`: es una app local.
+
+- Calendario propio y mínimo (`Calendar.kt`) en vez de `kotlinx-datetime`: solo hacen falta cuatro funciones.
+
+## Dinero, cuentas y transacciones
+
+- El signo sale del tipo de la categoría: los importes se guardan siempre positivos.
+- La moneda base se bloquea con la primera transacción; las transferencias no la bloquean.
+- Qué día es «hoy» lo decide la zona horaria del servidor (`TZ`, por defecto `Europe/Madrid`).
+- Una cuenta solo se archiva con saldo cero y sin recurrentes activas ni pendientes. Mientras está archivada, sus
+  transacciones y transferencias no cambian.
+- Al registrarse se crean 10 categorías en el idioma del usuario, con un event handler sobre `UserRegistered`. La
+  maqueta además creaba una cuenta «Banco»; manda el plan: solo categorías.
+- Borrar una categoría mueve sus transacciones, recurrentes y reglas a otra del mismo tipo.
+
+## Recurrentes
+
+- Kordon limita los nombres de aggregate a 18 caracteres: `RecurringTransaction` se llama `Recurrence`.
+- Cada vencimiento es una transacción pendiente, que no cuenta en saldos ni informes hasta confirmarla.
+- El trabajo diario corre al arrancar y al cambiar el día (lo mira cada 15 minutos). Crear o editar una recurrente ya
+  genera lo que vence hoy. `POST /api/recurrences/generate` lo lanza solo para el usuario de la sesión.
+
+## Presupuestos e informes
+
+- Hay un presupuesto por categoría, desde el mes actual en adelante. Avisa desde el 80 % y al superarlo.
+- Previsión: recta por mínimos cuadrados sobre los saldos de cierre de los últimos 12 meses cerrados, con 3 como
+  mínimo. El saldo inicial de una cuenta cuenta en todos los meses, para que abrirla no parezca un ingreso. En
+  diciembre se estima el diciembre siguiente.
+
+## Importar y exportar
+
+- Una fila solo se importa con categoría: la pone una regla o el usuario. Elegirla en una fila la pone también en las
+  que tienen la misma descripción sin números.
+- Duplicado: mismo día e importe con signo en la misma cuenta, contando repeticiones.
+- Gana la regla con el texto más largo. Las reglas nuevas se guardan después de importar, para que un fallo al
+  crearlas no invite a importar otra vez.
+- El CSV se lee como UTF-8 y, si no es válido, como Windows-1252. La cabecera es la línea anterior a los primeros
+  datos. El navegador recuerda las columnas de cada cuenta.
+- El CSV exportado lleva BOM y un apóstrofo delante de lo que una hoja de cálculo tomaría por fórmula.
+
+## Acceso y MCP
+
+- La sesión lleva una huella de la contraseña: al cambiarla, las demás sesiones terminan.
+- Los tokens personales son `bb_` y 32 bytes al azar; solo se guarda su SHA-256.
+- `/mcp` es HTTP sin estado y solo admite tokens personales. Con alcance `read` las herramientas de escritura ni se
+  ven. Los importes van en céntimos; cuentas y categorías valen por nombre o por id.
+- El registro de llamadas guarda herramienta, token (su nombre), fecha y código de error, nunca los argumentos.
+- El documento OpenAPI se genera de los DTO y de una lista de endpoints; un test falla si falta o sobra una ruta.
+
+## Dependencias añadidas
+
+HikariCP (conexiones), Flyway (migraciones), commons-csv (extractos), java-jwt y bcrypt (acceso) y el SDK oficial de
+MCP para Kotlin. Solo las usan `platform` y `app`; los contextos siguen con stdlib y coroutines.
