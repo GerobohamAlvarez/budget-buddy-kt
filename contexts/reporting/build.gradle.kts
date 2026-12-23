@@ -14,6 +14,7 @@ dependencies {
     implementation(project(":shared-kernel"))
     implementation(project(":contexts:reporting:events"))
     implementation(libs.kotlinx.coroutines.core)
+    implementation(project(":contexts:ledger:events"))
     // kordon:dependencies
 
     testImplementation(testFixtures(project(":shared-kernel")))

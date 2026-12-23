@@ -1,27 +1,150 @@
 package com.budgetbuddy.reporting
 
+import java.time.YearMonth
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
 import org.junit.jupiter.api.Test
 
+import com.budgetbuddy.ledger.events.AccountId
+import com.budgetbuddy.ledger.events.AccountOpened
+import com.budgetbuddy.ledger.events.AccountType
+import com.budgetbuddy.ledger.events.CategoryId
+import com.budgetbuddy.ledger.events.TransactionDeleted
+import com.budgetbuddy.ledger.events.TransactionDetails
+import com.budgetbuddy.ledger.events.TransactionId
+import com.budgetbuddy.ledger.events.TransactionKind
+import com.budgetbuddy.ledger.events.TransactionRecorded
+import com.budgetbuddy.ledger.events.TransactionStatus
+import com.budgetbuddy.ledger.events.TransactionUpdated
 import com.budgetbuddy.reporting.application.command.ReportingCommand
+import com.budgetbuddy.reporting.application.port.CategoryTotal
+import com.budgetbuddy.reporting.application.port.MonthTotals
+import com.budgetbuddy.reporting.application.port.PendingTotals
+import com.budgetbuddy.reporting.application.query.GetEvolutionQuery
+import com.budgetbuddy.reporting.application.query.GetMonthlySummaryQuery
+import com.budgetbuddy.reporting.application.query.GetSpendingByCategoryQuery
+import com.budgetbuddy.reporting.application.query.GetYearEndForecastQuery
 import com.budgetbuddy.reporting.application.query.ReportingQuery
+import com.budgetbuddy.reporting.domain.YearEndForecast
 import com.budgetbuddy.reporting.module.ReportingModule
+import com.budgetbuddy.sharedkernel.domain.Currency
+import com.budgetbuddy.sharedkernel.domain.DomainEvent
+import com.budgetbuddy.sharedkernel.domain.Money
+import com.budgetbuddy.sharedkernel.domain.UserId
+import com.budgetbuddy.sharedkernel.domain.map
 import com.budgetbuddy.sharedkernel.testing.ContextTest
 
-/**
- * Tests of the whole reporting context: the real module on in-memory infrastructure.
- * The inherited completeness test fails if a command or query has no handler in the module.
- */
+/** Tests of the whole reporting context: the real module on in-memory infrastructure. */
 class ReportingContextTest :
     ContextTest<ReportingModule>(
         commands = ReportingCommand::class,
         queries = ReportingQuery::class,
-        module = { infra -> ReportingModule(infra.eventStore, infra.clock) },
+        module = { infra -> ReportingModule(infra.clock, InMemoryReportView()) },
     ) {
+    private val ana = UserId("ana")
+    private val eva = UserId("eva")
+    private val food = CategoryId("food")
+    private val home = CategoryId("home")
+    private val month = YearMonth.now(infra.clock)
+    private var next = 0
+
+    private suspend fun publish(vararg events: DomainEvent) = infra.eventBus.publish(events.toList())
+
+    private fun details(
+        minor: Long,
+        at: YearMonth = month,
+        category: CategoryId = food,
+        status: TransactionStatus = TransactionStatus.PAID,
+    ) = TransactionDetails(
+        AccountId("bank"),
+        category,
+        if (minor < 0) TransactionKind.EXPENSE else TransactionKind.INCOME,
+        Money(if (minor < 0) -minor else minor, Currency.EUR),
+        at.atDay(1),
+        "",
+        status,
+    )
+
+    private fun recorded(details: TransactionDetails) = TransactionRecorded(TransactionId("t${next++}"), ana, details)
+
+    private fun opened(
+        minor: Long,
+        at: YearMonth,
+    ) = AccountOpened(AccountId("a${next++}"), ana, "Bank", AccountType.BANK, Money(minor, Currency.EUR), at.atDay(1))
+
     @Test
-    fun `runs a use case of the context`() =
+    fun `the summary follows every change and leaves the pending ones apart`() =
         test {
-            // TODO(kordon): dispatch the commands of a use case and check the result, for example:
-            //   assertSuccess(dispatch(CreateOrderCommand(orderId)))
-            //   assertPublished(OrderCreated(orderId))
+            val lunch = TransactionId("lunch")
+            val pending = details(-500, status = TransactionStatus.PENDING)
+            publish(
+                recorded(details(3_000)),
+                recorded(details(-200, month.minusMonths(1))),
+                TransactionRecorded(lunch, ana, pending),
+            )
+            val before = ask(GetMonthlySummaryQuery(ana, month))
+            assertEquals(MonthTotals(month, 3_000, 0), before.current)
+            assertEquals(MonthTotals(month.minusMonths(1), 0, 200), before.previous)
+            assertEquals(PendingTotals(0, 500, 1), before.pending)
+            publish(TransactionUpdated(lunch, ana, pending, details(-600)))
+            val after = ask(GetMonthlySummaryQuery(ana, month))
+            assertEquals(600, after.current.expenseMinor)
+            assertEquals(PendingTotals(), after.pending)
+            publish(TransactionDeleted(lunch, ana, details(-600)))
+            assertEquals(0, ask(GetMonthlySummaryQuery(ana, month)).current.expenseMinor)
+            assertEquals(0, ask(GetMonthlySummaryQuery(eva, month)).current.incomeMinor)
+        }
+
+    @Test
+    fun `spending by category, the largest first`() =
+        test {
+            publish(recorded(details(-100)), recorded(details(-300, category = home)), recorded(details(-50)))
+            assertEquals(
+                listOf(CategoryTotal(home, 300), CategoryTotal(food, 150)),
+                ask(GetSpendingByCategoryQuery(ana, month)),
+            )
+            assertEquals(emptyList(), ask(GetSpendingByCategoryQuery(eva, month)))
+        }
+
+    @Test
+    fun `the evolution has 12 months with savings and net worth`() =
+        test {
+            publish(
+                opened(1_000, month),
+                recorded(details(500, month.minusMonths(20))),
+                recorded(details(300, month.minusMonths(1))),
+                recorded(details(-100)),
+            )
+            val points = ask(GetEvolutionQuery(ana, month))
+            assertEquals(12, points.size)
+            assertEquals(month.minusMonths(11), points.first().totals.month)
+            assertEquals(listOf(0L, 300L, 200L), points.takeLast(3).map { it.savedMinor })
+            assertEquals(listOf(1_500L, 1_800L, 1_700L), points.takeLast(3).map { it.netWorthMinor })
+        }
+
+    @Test
+    fun `the forecast needs three closed months`() =
+        test {
+            assertNull(ask(GetYearEndForecastQuery(ana)))
+            publish(opened(1_000, month.minusMonths(2)))
+            assertNull(ask(GetYearEndForecastQuery(ana)))
+            publish(recorded(details(100, month.minusMonths(3))))
+            assertEquals(3, ask(GetYearEndForecastQuery(ana))?.history?.size)
+            assertNull(ask(GetYearEndForecastQuery(eva)))
+        }
+
+    @Test
+    fun `the forecast adds the trend to the balance of today, and opening an account is not saving`() =
+        test {
+            publish(opened(10_000, month.minusMonths(6)))
+            (1L..6L).forEach { publish(recorded(details(100, month.minusMonths(it)))) }
+            publish(recorded(details(-50)), opened(5_000, month.minusMonths(1)))
+            val forecast = assertNotNull(ask(GetYearEndForecastQuery(ana)))
+            assertEquals(100, forecast.monthlySavingMinor)
+            assertEquals(15_550, forecast.todayMinor)
+            assertEquals(15_550 + 100 * YearEndForecast.monthsLeft(month), forecast.targetMinor)
+            assertEquals(15_100, forecast.history.first().balanceMinor)
         }
 }
