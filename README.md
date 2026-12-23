@@ -2,9 +2,11 @@
 
 A personal finance app that runs on your own computer: accounts, categories, income, expenses and transfers,
 recurring bills, monthly budgets, bank statement import and a forecast for the end of the year. In Spanish and
-English, light and dark. An assistant such as Claude can use it through MCP.
+English, light and dark, on a computer or in a window the size of a phone. An assistant such as Claude can use it through MCP.
 
 ![Dashboard](docs/img/09-dashboard.png)
+
+<img src="docs/img/16-movil-dashboard.png" width="240" alt="Dashboard on a phone"> <img src="docs/img/18-movil-transacciones.png" width="240" alt="Transactions on a phone"> <img src="docs/img/17-movil-nueva.png" width="240" alt="New transaction on a phone">
 
 ## Run it
 

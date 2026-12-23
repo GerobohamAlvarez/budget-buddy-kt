@@ -4,6 +4,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,13 +42,16 @@ import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.Badge
 import com.budgetbuddy.frontend.ui.CategoryDisc
 import com.budgetbuddy.frontend.ui.EmptyState
+import com.budgetbuddy.frontend.ui.Glyph
 import com.budgetbuddy.frontend.ui.LinkButton
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
+import com.budgetbuddy.frontend.ui.RoundButton
 import com.budgetbuddy.frontend.ui.RowAction
 import com.budgetbuddy.frontend.ui.RowAmount
 import com.budgetbuddy.frontend.ui.SearchField
@@ -70,6 +75,7 @@ fun TransactionsScreen(state: AppState) {
     val texts = LocalTexts.current
     val query = TransactionQuery.of(state.location, state.today.take(7))
     var version by remember { mutableIntStateOf(0) }
+    var searching by remember { mutableStateOf(query.text != null) }
     var creating by remember { mutableStateOf(false) }
     var edited by remember { mutableStateOf<TransactionDto?>(null) }
     var totals by remember { mutableStateOf<TransactionPageDto?>(null) }
@@ -85,8 +91,12 @@ fun TransactionsScreen(state: AppState) {
             texts.transactionTotals(it.total, formats.money(it.incomeMinor), formats.money(it.expenseMinor))
         }
     PageHeader(texts.transactions, subtitle.orEmpty()) {
-        ExportButton(state, query)
-        PrimaryButton(texts.newTransaction, { creating = true }, Modifier.testTag("new-transaction"))
+        if (LocalNarrow.current) {
+            RoundButton(Glyph.SEARCH, texts.search, "search", { searching = !searching })
+        } else {
+            ExportButton(state, query)
+            PrimaryButton(texts.newTransaction, { creating = true }, Modifier.testTag("new-transaction"))
+        }
     }
     Loaded(
         state,
@@ -101,7 +111,7 @@ fun TransactionsScreen(state: AppState) {
             }
         },
     ) { data ->
-        Filters(state, query, data)
+        Filters(state, query, data, searching)
         Panel(spacing = 4.dp) {
             if (data.page.items.isEmpty()) {
                 val missing = data.accounts.isEmpty() || data.categories.isEmpty()
@@ -132,6 +142,7 @@ private fun Filters(
     state: AppState,
     query: TransactionQuery,
     data: TransactionsData,
+    searching: Boolean,
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
@@ -151,8 +162,10 @@ private fun Filters(
                 query.month,
             ) + (1 downTo -24).map { plusMonths(current, it) }
         ).distinct().sortedDescending()
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SearchField(texts.search, typed, { typed = it }, "filter-text", Modifier.weight(1f).widthIn(min = 200.dp))
+    val search: @Composable (Modifier) -> Unit = {
+        SearchField(texts.search, typed, { typed = it }, "filter-text", it)
+    }
+    val choices: @Composable () -> Unit = {
         SelectField(
             texts.month,
             listOf<Pair<String?, String>>(null to texts.allMonths) + months.map { it to formats.month(it) },
@@ -200,6 +213,24 @@ private fun Filters(
                 "clear-filters",
                 Modifier.padding(vertical = 8.dp),
             )
+        }
+    }
+    if (LocalNarrow.current) {
+        if (searching) search(Modifier.fillMaxWidth())
+        Row(
+            Modifier.horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            choices()
+            ExportButton(state, query)
+        }
+    } else {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            search(Modifier.weight(1f).widthIn(min = 200.dp))
+            choices()
         }
     }
 }

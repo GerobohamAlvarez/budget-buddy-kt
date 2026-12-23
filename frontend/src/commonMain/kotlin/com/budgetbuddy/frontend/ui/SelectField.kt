@@ -66,8 +66,11 @@ fun <T> SelectField(
     val field = look == SelectLook.FIELD
     val missing = look == SelectLook.CELL && selected == null
     val shape = if (field) FieldShape else PillShape
+    // A filter in use stands out on a phone, where the list does not leave room to explain it.
+    val filled = look == SelectLook.PILL && selected != null && LocalNarrow.current
     val color =
         when {
+            filled -> palette.onPrimary
             missing -> palette.warning
             enabled -> palette.text
             else -> palette.textMuted
@@ -80,8 +83,13 @@ fun <T> SelectField(
                     .then(if (field) Modifier.fillMaxWidth() else Modifier.widthIn(max = 200.dp))
                     .heightIn(min = if (field) 56.dp else 48.dp)
                     .clip(shape)
-                    .background(if (look == SelectLook.CELL) Color.Transparent else palette.control)
-                    .border(1.5.dp, if (missing) palette.warning else Color.Transparent, shape)
+                    .background(
+                        when {
+                            filled -> palette.primary
+                            look == SelectLook.CELL -> Color.Transparent
+                            else -> palette.control
+                        },
+                    ).border(1.5.dp, if (missing) palette.warning else Color.Transparent, shape)
                     .clickable(enabled, role = Role.DropdownList) { open = true }
                     .testTag(tag)
                     .semantics { contentDescription = "$label: $current" }

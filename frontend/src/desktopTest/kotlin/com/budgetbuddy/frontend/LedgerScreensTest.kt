@@ -61,7 +61,7 @@ class LedgerScreensTest {
 
     @Test
     fun `accounts show their balances and a new one is created`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/accounts")
             setContent { App(server.platform) }
             waitForTag("net-worth")
@@ -83,7 +83,7 @@ class LedgerScreensTest {
 
     @Test
     fun `no accounts yet`() =
-        runComposeUiTest {
+        onComputer {
             accounts = emptyList()
             val server = server("/accounts")
             setContent { App(server.platform) }
@@ -92,7 +92,7 @@ class LedgerScreensTest {
 
     @Test
     fun `a repeated category name is shown next to the field`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/categories")
             server.failures["POST /api/categories"] = ErrorCodes.CATEGORY_NAME_TAKEN
             setContent { App(server.platform) }
@@ -111,7 +111,7 @@ class LedgerScreensTest {
 
     @Test
     fun `editing a category sends only what changed`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/categories")
             setContent { App(server.platform) }
             click("edit-Comida")
@@ -126,7 +126,7 @@ class LedgerScreensTest {
 
     @Test
     fun `records a transaction after correcting the form`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/transactions")
             setContent { App(server.platform) }
             waitForText("1 transacción · Ingresos 0,00 € · Gastos 64,20 €")
@@ -153,7 +153,7 @@ class LedgerScreensTest {
 
     @Test
     fun `deletes a transaction only after confirming`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/transactions")
             setContent { App(server.platform) }
             click("edit-Mercadona")
@@ -166,7 +166,7 @@ class LedgerScreensTest {
 
     @Test
     fun `filters go to the server and stay when coming back`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/transactions")
             setContent { App(server.platform) }
             waitForTag("filter-category")

@@ -39,7 +39,9 @@ import com.budgetbuddy.frontend.ui.EmptyState
 import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
+import com.budgetbuddy.frontend.ui.NewButton
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
@@ -75,7 +77,7 @@ fun RecurringScreen(state: AppState) {
         if (saved) version++
     }
     PageHeader(texts.recurring, texts.recurringSubtitle) {
-        PrimaryButton(texts.newRecurrence, { creating = true }, Modifier.testTag("new-recurrence"))
+        NewButton(texts.newRecurrence, texts.newOne, "new-recurrence") { creating = true }
     }
     Loaded(state, version, load = { state.loadRecurring() }) { data ->
         if (data.pending.isNotEmpty()) PendingPanel(state, data.pending, { changed = it }) { version++ }
@@ -131,6 +133,10 @@ private fun PendingPanel(
         submission.failure?.let { ErrorBanner(texts.error(it)) }
         pending.forEach { item ->
             val action = RowAction("change-${item.description}", "${texts.edit} ${item.description}") { onEdit(item) }
+            if (LocalNarrow.current) {
+                PendingCard(state, item, submission, onChange, action)
+                return@forEach
+            }
             ListRow(
                 item.description,
                 item.place(),
@@ -223,7 +229,11 @@ private fun RecurrenceRow(
     val next = item.nextDate?.let { texts.nextOn(formats.day(it, today)) } ?: texts.ended
     ListRow(
         item.description,
-        listOfNotNull(category?.name, texts.frequencyOf(item), next).joinToString(" · "),
+        if (LocalNarrow.current) {
+            texts.frequencyOf(item)
+        } else {
+            listOfNotNull(category?.name, texts.frequencyOf(item), next).joinToString(" · ")
+        },
         action = RowAction("edit-${item.description}", "${texts.edit} ${item.description}", onEdit),
         icon = { CategoryDisc(category) },
     ) {

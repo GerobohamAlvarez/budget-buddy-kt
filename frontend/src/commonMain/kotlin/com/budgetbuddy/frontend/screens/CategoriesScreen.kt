@@ -11,7 +11,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.ktor.client.request.delete
@@ -35,10 +34,11 @@ import com.budgetbuddy.frontend.ui.IconPicker
 import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
+import com.budgetbuddy.frontend.ui.NewButton
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
-import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.RowAction
 import com.budgetbuddy.frontend.ui.Segmented
 import com.budgetbuddy.frontend.ui.SelectField
@@ -55,6 +55,7 @@ fun CategoriesScreen(state: AppState) {
     val texts = LocalTexts.current
     var version by remember { mutableIntStateOf(0) }
     var creating by remember { mutableStateOf(false) }
+    var kind by remember { mutableStateOf(EXPENSE) }
     var edited by remember { mutableStateOf<CategoryDto?>(null) }
     var deleted by remember { mutableStateOf<Pair<CategoryDto, List<CategoryDto>>?>(null) }
 
@@ -65,14 +66,19 @@ fun CategoriesScreen(state: AppState) {
         if (changed) version++
     }
     PageHeader(texts.categories, texts.categoriesSubtitle) {
-        PrimaryButton(texts.newCategory, { creating = true }, Modifier.testTag("new-category"))
+        NewButton(texts.newCategory, texts.newOne, "new-category") { creating = true }
     }
     Loaded(state, version, load = { state.api.categories() }) { categories ->
         val (incomes, expenses) = categories.partition { it.kind == INCOME }
-        SideBySide(
-            1f to { CategoryPanel(texts.expenses, expenses, { category -> edited = category }, it) },
-            1f to { CategoryPanel(texts.incomes, incomes, { category -> edited = category }, it) },
-        )
+        if (LocalNarrow.current) {
+            Segmented(listOf(EXPENSE to texts.expenses, INCOME to texts.incomes), kind, { kind = it }, "filter-kind")
+            CategoryPanel(null, if (kind == INCOME) incomes else expenses, { edited = it }, Modifier)
+        } else {
+            SideBySide(
+                1f to { CategoryPanel(texts.expenses, expenses, { category -> edited = category }, it) },
+                1f to { CategoryPanel(texts.incomes, incomes, { category -> edited = category }, it) },
+            )
+        }
         edited?.let {
             CategoryDialog(state, it, it.kind, ::close) {
                 deleted = it to categories
@@ -80,13 +86,13 @@ fun CategoriesScreen(state: AppState) {
             }
         }
     }
-    if (creating) CategoryDialog(state, null, EXPENSE, ::close)
+    if (creating) CategoryDialog(state, null, kind, ::close)
     deleted?.let { DeleteCategoryDialog(state, it.first, it.second, ::close) }
 }
 
 @Composable
 private fun CategoryPanel(
-    title: String,
+    title: String?,
     categories: List<CategoryDto>,
     onEdit: (CategoryDto) -> Unit,
     modifier: Modifier,

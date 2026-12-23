@@ -10,10 +10,15 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -73,6 +78,7 @@ import com.budgetbuddy.frontend.ui.Heading
 import com.budgetbuddy.frontend.ui.LinkButton
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.MonthSwitch
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
@@ -111,12 +117,20 @@ fun DashboardScreen(state: AppState) {
     var version by remember { mutableIntStateOf(0) }
     var creating by remember { mutableStateOf(false) }
     var starting by remember { mutableStateOf(false) }
+    val narrow = LocalNarrow.current
+
+    fun show(other: String) = state.goTo("${Page.DASHBOARD.path}?month=$other")
     if (starting) {
         PageHeader(texts.hello(state.profile?.name.orEmpty()), texts.helloNote)
     } else {
         PageHeader(texts.dashboard, texts.dashboardSubtitle) {
-            MonthSwitch(month) { state.goTo("${Page.DASHBOARD.path}?month=$it") }
-            PrimaryButton(texts.newTransaction, { creating = true }, Modifier.testTag("new-transaction"))
+            if (!narrow) {
+                MonthSwitch(month, ::show)
+                PrimaryButton(texts.newTransaction, { creating = true }, Modifier.testTag("new-transaction"))
+            }
+        }
+        if (narrow) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { MonthSwitch(month, ::show) }
         }
     }
     Loaded(
@@ -164,17 +178,27 @@ private fun Overview(
     data: DashboardData,
     onChange: () -> Unit,
 ) {
-    SideBySide(
-        2.5f to { MoneyPanel(state, month, data, it) },
-        1f to { modifier ->
-            Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                PendingSummary(state, data.pending, onChange)
-                Alerts(state, data.budgets)
-                ForecastPanel(data.forecast, Modifier.weight(1f))
-            }
-        },
-        sameHeight = true,
-    )
+    if (LocalNarrow.current) {
+        val whole = Modifier.fillMaxWidth()
+        MoneyPanel(state, month, data, whole)
+        PendingSummary(state, data.pending, onChange)
+        SummaryCards(data.summary)
+        Alerts(state, data.budgets)
+        SpendingPanel(data.summary.spending, whole)
+        BudgetsPanel(state, data.budgets, whole)
+        BarsPanel(data.evolution, whole)
+        LatestPanel(state, month, data.latest, whole)
+        ForecastPanel(data.forecast, whole)
+        return
+    }
+    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        MoneyPanel(state, month, data, Modifier.weight(1f).fillMaxHeight())
+        Column(Modifier.width(290.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            PendingSummary(state, data.pending, onChange)
+            Alerts(state, data.budgets)
+            ForecastPanel(data.forecast, Modifier.weight(1f))
+        }
+    }
     SummaryCards(data.summary)
     SideBySide(
         1f to { SpendingPanel(data.summary.spending, it) },
@@ -261,7 +285,11 @@ private fun MoneyPanel(
     Panel(modifier, texts.yourMoney, spacing = 8.dp) {
         Column {
             Muted(dayOf(atMonth), size = 16.sp)
-            Heading(formats.money(atMinor), Modifier.testTag("net-worth"), size = 46.sp)
+            Heading(
+                formats.money(atMinor),
+                Modifier.testTag("net-worth"),
+                size = if (LocalNarrow.current) 38.sp else 46.sp,
+            )
             Text(
                 texts.inTheMonth(formats.money(saved, signed = true)),
                 Modifier.testTag("month-change"),
@@ -278,11 +306,13 @@ private fun MoneyPanel(
                         it.targetMonth,
                     )
             }
+        val narrow = LocalNarrow.current
+        val tall = Modifier.weight(1f).heightIn(min = 200.dp)
         AreaChart(
             shown.map { it.second },
             palette.positive,
             "${texts.yourMoney}: " + shown.joinToString { "${dayOf(it.first)} ${formats.money(it.second)}" },
-            Modifier.weight(1f).padding(top = 8.dp),
+            Modifier.padding(top = 8.dp).then(if (narrow) Modifier.height(200.dp) else tall),
             ahead,
         ) { pointed = it }
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -398,14 +428,22 @@ private fun SummaryCards(summary: MonthlySummaryDto) {
         }
     val income = texts.change(current.incomeMinor, previous.incomeMinor, previous.month)
     val expense = texts.change(current.expenseMinor, previous.expenseMinor, previous.month)
-    SideBySide(
-        1f to {
-            SummaryCard(texts.incomes, current.incomeMinor, income, "income", Glyph.DOWN, it, palette.positive)
-        },
-        1f to { SummaryCard(texts.expenses, current.expenseMinor, expense, "expense", Glyph.UP, it) },
-        1f to { SummaryCard(texts.balance, balance, rate, "balance", Glyph.TREND, it) },
-        sameHeight = true,
-    )
+    val narrow = LocalNarrow.current
+    val amounts: Array<Pair<Float, @Composable (Modifier) -> Unit>> =
+        arrayOf(
+            1f to {
+                SummaryCard(texts.incomes, current.incomeMinor, income, "income", Glyph.DOWN, it, palette.positive)
+            },
+            1f to { SummaryCard(texts.expenses, current.expenseMinor, expense, "expense", Glyph.UP, it) },
+        )
+    val rest: Pair<Float, @Composable (Modifier) -> Unit> =
+        1f to { SummaryCard(texts.balance, balance, rate, "balance", Glyph.TREND, it) }
+    if (narrow) {
+        SideBySide(*amounts, sameHeight = true, stacks = false)
+        rest.second(Modifier.fillMaxWidth())
+    } else {
+        SideBySide(*amounts, rest, sameHeight = true)
+    }
 }
 
 /** `+4 % frente a noviembre`. */
@@ -440,7 +478,7 @@ private fun SummaryCard(
             Heading(
                 LocalFormats.current.money(amountMinor),
                 Modifier.testTag("summary-$tag"),
-                size = 26.sp,
+                size = if (LocalNarrow.current) 21.sp else 26.sp,
                 color = color ?: LocalPalette.current.text,
             )
             Muted(note)
@@ -486,7 +524,7 @@ private fun SpendingPanel(
                     slices.map { DonutSlice(it.color, it.amountMinor) },
                     "${texts.spendingByCategory}: " +
                         slices.joinToString { "${it.name} ${formats.money(it.amountMinor)}" },
-                    Modifier.size(164.dp),
+                    Modifier.size(if (LocalNarrow.current) 164.dp else 136.dp),
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CellText(formats.roughMoney(total), weight = FontWeight.Bold, size = 18.sp, lines = 1)
@@ -497,13 +535,18 @@ private fun SpendingPanel(
         val legend: @Composable (Modifier) -> Unit = {
             Column(it) { slices.forEach { slice -> SliceRow(slice, total) } }
         }
-        Row(
-            Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-        ) {
-            ring()
-            legend(Modifier.weight(1f))
+        if (LocalNarrow.current) {
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ring() }
+            legend(Modifier)
+        } else {
+            Row(
+                Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                ring()
+                legend(Modifier.weight(1f))
+            }
         }
     }
 }
@@ -554,12 +597,15 @@ private fun BarsPanel(
     val formats = LocalFormats.current
     val palette = LocalPalette.current
     val shown = evolution.takeLast(BAR_MONTHS)
-    Panel(modifier, texts.incomeAndExpenses, {
+    val legend: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Legend(palette.positive, texts.incomes)
             Legend(palette.text, texts.expenses)
         }
-    }) {
+    }
+    val narrow = LocalNarrow.current
+    Panel(modifier, texts.incomeAndExpenses, { if (!narrow) legend() }) {
+        if (narrow) legend()
         BarChart(
             shown.map { BarGroup(formats.monthName(it.month), it.incomeMinor, it.expenseMinor) },
             palette.positive,

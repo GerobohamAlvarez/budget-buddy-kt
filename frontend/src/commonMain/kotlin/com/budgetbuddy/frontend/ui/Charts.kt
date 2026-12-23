@@ -6,7 +6,6 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -120,6 +119,7 @@ fun BarChart(
 /**
  * Line over an area, without axes: the figure above the chart says what each point is.
  *
+ * @param modifier has to give it a height.
  * @param ahead where a dashed line goes from the last value, and in how many steps.
  * @param onPoint the value under the pointer, or null when it leaves.
  */
@@ -145,7 +145,6 @@ fun AreaChart(
     Canvas(
         modifier
             .fillMaxWidth()
-            .heightIn(min = 180.dp)
             .semantics { contentDescription = description }
             .pointerInput(values, steps) {
                 awaitPointerEventScope {

@@ -17,7 +17,7 @@ import androidx.compose.ui.test.v2.runComposeUiTest
 class AppTest {
     @Test
     fun `shows the login without a session, in the chosen language`() =
-        runComposeUiTest {
+        onComputer {
             val platform = FakePlatform()
             setContent { App(platform) }
             onNodeWithText("Inicia sesión").assertIsDisplayed()
@@ -28,7 +28,7 @@ class AppTest {
 
     @Test
     fun `navigates with the sidebar and with the address`() =
-        runComposeUiTest {
+        onComputer {
             val platform = FakePlatform("bb.token" to "t")
             platform.location = "/accounts"
             setContent { App(platform) }
@@ -42,7 +42,7 @@ class AppTest {
 
     @Test
     fun `signing out forgets the token`() =
-        runComposeUiTest {
+        onComputer {
             val platform = FakePlatform("bb.token" to "t")
             setContent { App(platform) }
             onNodeWithTag("logout").performScrollTo().performClick()

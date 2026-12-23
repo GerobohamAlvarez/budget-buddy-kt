@@ -40,10 +40,11 @@ import com.budgetbuddy.frontend.ui.Heading
 import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
+import com.budgetbuddy.frontend.ui.NewButton
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
-import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.ProgressBar
 import com.budgetbuddy.frontend.ui.RowAction
 import com.budgetbuddy.frontend.ui.RowAmount
@@ -74,7 +75,7 @@ fun BudgetsScreen(state: AppState) {
         if (changed) version++
     }
     PageHeader(texts.budgets, texts.budgetsSubtitle(LocalFormats.current.month(state.today.take(7)))) {
-        PrimaryButton(texts.newBudget, { creating = true }, Modifier.testTag("new-budget"))
+        NewButton(texts.newBudget, texts.newBudgetShort, "new-budget") { creating = true }
     }
     Loaded(
         state,
@@ -90,8 +91,18 @@ fun BudgetsScreen(state: AppState) {
         if (data.budgets.isEmpty()) {
             Panel { EmptyState(texts.noBudgetsYet, texts.noBudgetsNote) }
         } else {
-            Totals(data.budgets)
-            CardGrid(data.budgets, CARDS_PER_ROW) { budget, card -> BudgetCard(budget, { edited = budget }, card) }
+            if (LocalNarrow.current) {
+                Available(data.budgets, state.today.take(7))
+                Panel(spacing = 18.dp) {
+                    data.budgets.forEach { budget ->
+                        val name = budget.category.name
+                        BudgetRow(budget, RowAction("edit-$name", "${texts.edit} $name") { edited = budget })
+                    }
+                }
+            } else {
+                Totals(data.budgets)
+                CardGrid(data.budgets, CARDS_PER_ROW) { budget, card -> BudgetCard(budget, { edited = budget }, card) }
+            }
         }
         Muted(texts.budgetsNote, size = 13.sp)
         if (creating) {
@@ -99,6 +110,22 @@ fun BudgetsScreen(state: AppState) {
             BudgetDialog(state, null, data.categories.filter { it.id !in taken }, ::close)
         }
         edited?.let { BudgetDialog(state, it, listOf(it.category), ::close) }
+    }
+}
+
+@Composable
+private fun Available(
+    budgets: List<BudgetDto>,
+    month: String,
+) {
+    val texts = LocalTexts.current
+    Panel(spacing = 2.dp) {
+        Muted(texts.availableIn(texts.inSentence(texts.monthNames[month.takeLast(2).toInt() - 1])))
+        Heading(
+            LocalFormats.current.money(budgets.sumOf { it.limitMinor - it.spentMinor }),
+            Modifier.testTag("total-${texts.available}"),
+            size = 32.sp,
+        )
     }
 }
 

@@ -63,6 +63,7 @@ import com.budgetbuddy.frontend.ui.rememberSubmission
 /** What a visitor without a session sees: the brand on one side and the form on the other. */
 @Composable
 fun AuthScreen(state: AppState) {
+    val texts = LocalTexts.current
     BoxWithConstraints {
         val wide = maxWidth >= 900.dp
         Row {
@@ -74,7 +75,15 @@ fun AuthScreen(state: AppState) {
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp, vertical = 48.dp),
                 contentAlignment = Alignment.Center,
-            ) { if (state.location == REGISTER) RegisterForm(state) else LoginForm(state) }
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(40.dp)) {
+                    if (!wide) {
+                        Brand()
+                        if (state.location != REGISTER) Heading(texts.claim, size = 32.sp)
+                    }
+                    if (state.location == REGISTER) RegisterForm(state) else LoginForm(state)
+                }
+            }
         }
     }
 }

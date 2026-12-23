@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -61,13 +63,33 @@ fun PageHeader(
     subtitle: String,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val narrow = LocalNarrow.current
+    Row(
+        Modifier.heightIn(min = 44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (narrow) 8.dp else 12.dp),
+    ) {
+        LocalBack.current?.let {
+            RoundButton(Glyph.BACK, LocalTexts.current.back, "back", it, background = Color.Transparent)
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Heading(title)
-            Muted(subtitle, size = 15.sp)
+            Heading(title, size = if (narrow) 28.sp else 36.sp)
+            if (!narrow && subtitle.isNotEmpty()) Muted(subtitle, size = 15.sp)
         }
         actions()
     }
+}
+
+/** The main button of a page: on a phone, only [short]. */
+@Composable
+fun NewButton(
+    text: String,
+    short: String,
+    tag: String,
+    onClick: () -> Unit,
+) {
+    val described = Modifier.testTag(tag).semantics { contentDescription = text }
+    if (LocalNarrow.current) SecondaryButton(short, onClick, described) else PrimaryButton(text, onClick, described)
 }
 
 /** What a page shows when it has no data, and what to do about it. */
@@ -115,12 +137,19 @@ fun LinkButton(
     )
 }
 
-/** The [cells] next to each other. With [sameHeight], they cannot have a select inside. */
+/** The [cells] next to each other, or on a phone one below the other. With [sameHeight], they cannot have a select inside. */
 @Composable
 fun SideBySide(
     vararg cells: Pair<Float, @Composable (Modifier) -> Unit>,
     sameHeight: Boolean = false,
+    stacks: Boolean = LocalNarrow.current,
 ) {
+    if (stacks) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            cells.forEach { (_, cell) -> cell(Modifier.fillMaxWidth()) }
+        }
+        return
+    }
     val height = if (sameHeight) Modifier.height(IntrinsicSize.Max) else Modifier
     Row(height, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         cells.forEach { (weight, cell) ->
@@ -129,40 +158,44 @@ fun SideBySide(
     }
 }
 
-/** The [items] as cards of the same width, [perRow] in each row. */
+private val CARD_WIDTH = 300.dp
+
+/** The [items] as cards of the same width: [most] in each row, or those that fit. */
 @Composable
 fun <T> CardGrid(
     items: List<T>,
-    perRow: Int,
+    most: Int,
     card: @Composable (T, Modifier) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        items.chunked(perRow).forEach { row ->
-            Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                row.forEach { card(it, Modifier.weight(1f).fillMaxHeight()) }
-                repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+    BoxWithConstraints {
+        val perRow = (maxWidth / CARD_WIDTH).toInt().coerceIn(1, most)
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            items.chunked(perRow).forEach { row ->
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    row.forEach { card(it, Modifier.weight(1f).fillMaxHeight()) }
+                    repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
+                }
             }
         }
     }
 }
 
-/** What a [ListRow] does when it is clicked: [tag] and [description] are those of a button. */
+/** What a [ListRow] does when it is clicked: [description] says it to a screen reader. */
 class RowAction(
     val tag: String,
     val description: String,
     val onClick: () -> Unit,
 )
 
-/** The whole element is a button that does [action], if there is one. */
+/** The whole element is a button that does [action], if there is one. A screen reader reads all its texts. */
 @Composable
 fun Modifier.actsAs(action: RowAction?): Modifier =
     if (action == null) {
         this
     } else {
         clip(FieldShape)
-            .clickable(role = Role.Button, onClick = action.onClick)
+            .clickable(onClickLabel = action.description, role = Role.Button, onClick = action.onClick)
             .testTag(action.tag)
-            .semantics { contentDescription = action.description }
     }
 
 /** An icon, a title with a line below, and something on the right. The row of every list of the app. */
@@ -190,10 +223,13 @@ fun ListRow(
     ) {
         icon()
         Column(Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            // With no room for both, the badge goes below instead of breaking the title.
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 CellText(
                     title,
-                    Modifier.weight(1f, fill = false),
                     color = if (muted) palette.textMuted else palette.text,
                     weight = FontWeight.SemiBold,
                     size = 16.sp,

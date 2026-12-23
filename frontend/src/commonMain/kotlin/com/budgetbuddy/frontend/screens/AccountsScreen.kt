@@ -27,6 +27,7 @@ import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.theme.categoryColor
 import com.budgetbuddy.frontend.ui.CardGrid
+import com.budgetbuddy.frontend.ui.Chevron
 import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.EmptyState
 import com.budgetbuddy.frontend.ui.ErrorBanner
@@ -37,10 +38,13 @@ import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.LinkButton
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
+import com.budgetbuddy.frontend.ui.NewButton
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
-import com.budgetbuddy.frontend.ui.PrimaryButton
+import com.budgetbuddy.frontend.ui.RowAction
+import com.budgetbuddy.frontend.ui.RowAmount
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.color
@@ -62,7 +66,7 @@ fun AccountsScreen(state: AppState) {
         if (changed) version++
     }
     PageHeader(texts.accounts, texts.accountsSubtitle) {
-        PrimaryButton(texts.newAccount, { creating = true }, Modifier.testTag("new-account"))
+        NewButton(texts.newAccount, texts.newOne, "new-account") { creating = true }
     }
     Loaded(state, version, load = { state.api.accounts() }) { accounts ->
         if (accounts.isEmpty()) {
@@ -70,7 +74,14 @@ fun AccountsScreen(state: AppState) {
         } else {
             val (archived, active) = accounts.partition { it.archived }
             NetWorth(accounts)
-            CardGrid(active, CARDS_PER_ROW) { account, card -> AccountCard(state, account, { edited = account }, card) }
+            if (LocalNarrow.current) {
+                Panel(spacing = 4.dp) { active.forEach { account -> AccountRow(account) { edited = account } } }
+            } else {
+                CardGrid(
+                    active,
+                    CARDS_PER_ROW,
+                ) { account, card -> AccountCard(state, account, { edited = account }, card) }
+            }
             if (archived.isNotEmpty()) ArchivedPanel(state, archived) { version++ }
         }
     }
@@ -136,6 +147,42 @@ private fun AccountDisc(account: AccountDto) {
 }
 
 @Composable
+private fun TransactionsLink(
+    state: AppState,
+    account: AccountDto,
+) {
+    val text = LocalTexts.current.seeTransactions
+    LinkButton(
+        text,
+        { state.goTo(TransactionQuery(month = null, accountId = account.id).toPath()) },
+        "transactions-${account.name}",
+        Modifier.offset(x = (-8).dp),
+        description = "$text: ${account.name}",
+    )
+}
+
+@Composable
+private fun AccountRow(
+    account: AccountDto,
+    onEdit: () -> Unit,
+) {
+    val texts = LocalTexts.current
+    val palette = LocalPalette.current
+    ListRow(
+        account.name,
+        texts.accountType(account.type),
+        action = RowAction("edit-${account.name}", "${texts.edit} ${account.name}", onEdit),
+        icon = { AccountDisc(account) },
+    ) {
+        RowAmount(
+            LocalFormats.current.money(account.balanceMinor),
+            if (account.balanceMinor < 0) palette.danger else palette.text,
+        )
+        Chevron()
+    }
+}
+
+@Composable
 private fun AccountCard(
     state: AppState,
     account: AccountDto,
@@ -160,13 +207,7 @@ private fun AccountCard(
             size = 26.sp,
             color = if (account.balanceMinor < 0) palette.danger else palette.text,
         )
-        LinkButton(
-            texts.seeTransactions,
-            { state.goTo(TransactionQuery(month = null, accountId = account.id).toPath()) },
-            "transactions-${account.name}",
-            Modifier.offset(x = (-8).dp),
-            description = "${texts.seeTransactions}: ${account.name}",
-        )
+        TransactionsLink(state, account)
     }
 }
 
@@ -265,5 +306,6 @@ private fun EditAccountDialog(
     ) {
         LabeledField(texts.name, name, { name = it }, "account-name", onSubmit = ::submit)
         Muted(texts.archiveNote, size = 13.sp)
+        if (LocalNarrow.current) TransactionsLink(state, account)
     }
 }

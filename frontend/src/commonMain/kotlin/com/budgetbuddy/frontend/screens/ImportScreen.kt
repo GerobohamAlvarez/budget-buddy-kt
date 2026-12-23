@@ -4,6 +4,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +53,7 @@ import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.Glyph
 import com.budgetbuddy.frontend.ui.LinkButton
 import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
@@ -59,6 +62,7 @@ import com.budgetbuddy.frontend.ui.RowAmount
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.SelectLook
+import com.budgetbuddy.frontend.ui.SideBySide
 import com.budgetbuddy.frontend.ui.TableColumn
 import com.budgetbuddy.frontend.ui.Tone
 import com.budgetbuddy.frontend.ui.color
@@ -76,8 +80,9 @@ private class ImportOptions(
 fun ImportScreen(state: AppState) {
     val texts = LocalTexts.current
     var showsRules by remember { mutableStateOf(false) }
-    PageHeader(texts.importTitle, texts.importSubtitle) {
-        SecondaryButton(texts.rules, { showsRules = true }, Modifier.testTag("rules"))
+    PageHeader(if (LocalNarrow.current) texts.import else texts.importTitle, texts.importSubtitle) {
+        val label = if (LocalNarrow.current) texts.rulesShort else texts.rules
+        SecondaryButton(label, { showsRules = true }, Modifier.testTag("rules"))
     }
     Loaded(
         state,
@@ -182,17 +187,20 @@ private fun Statement(
     }
     submission.failure?.let { ErrorBanner(texts.error(it)) }
     Panel(Modifier.fillMaxWidth(), texts.stepFile) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        val narrow = LocalNarrow.current
+        val account: @Composable (Modifier) -> Unit = {
             SelectField(
                 texts.account,
                 options.accounts.map { it.id to it.name },
                 accountId,
                 { account -> file?.let { start(it, account) } ?: run { accountId = account } },
                 "import-account",
-                Modifier.width(280.dp),
+                it,
             )
+        }
+        val chosen: @Composable (Modifier) -> Unit = {
             Row(
-                Modifier.weight(1f).padding(vertical = 6.dp),
+                it.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
@@ -209,6 +217,15 @@ private fun Statement(
                     Modifier.testTag("choose-file"),
                     enabled = !submission.running,
                 )
+            }
+        }
+        if (narrow) {
+            account(Modifier)
+            chosen(Modifier)
+        } else {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                account(Modifier.width(280.dp))
+                chosen(Modifier.weight(1f))
             }
         }
     }
@@ -259,40 +276,51 @@ private fun ColumnsPanel(
     Panel(Modifier.fillMaxWidth(), texts.stepColumns) {
         val complete = listOf(preview.dateColumn, preview.descriptionColumn, preview.amountColumn).all { it != null }
         Muted(if (complete) texts.columnNote else texts.chooseColumns)
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            val field = Modifier.weight(1f)
-            SelectField(
-                texts.date,
-                columns,
-                preview.dateColumn,
-                { onChange(preview.copy(dateColumn = it)) },
-                "column-date",
-                field,
+        val fields: List<@Composable (Modifier) -> Unit> =
+            listOf(
+                {
+                    SelectField(
+                        texts.date,
+                        columns,
+                        preview.dateColumn,
+                        { value -> onChange(preview.copy(dateColumn = value)) },
+                        "column-date",
+                        it,
+                    )
+                },
+                {
+                    SelectField(
+                        texts.description,
+                        columns,
+                        preview.descriptionColumn,
+                        { value -> onChange(preview.copy(descriptionColumn = value)) },
+                        "column-description",
+                        it,
+                    )
+                },
+                {
+                    SelectField(
+                        texts.amount,
+                        columns,
+                        preview.amountColumn,
+                        { value -> onChange(preview.copy(amountColumn = value)) },
+                        "column-amount",
+                        it,
+                    )
+                },
+                {
+                    SelectField(
+                        texts.dateFormat,
+                        DATE_FORMATS.zip(listOf(texts.dayMonthYear, texts.monthDayYear, texts.yearMonthDay)),
+                        preview.dateFormat,
+                        { value -> onChange(preview.copy(dateFormat = value)) },
+                        "column-format",
+                        it,
+                    )
+                },
             )
-            SelectField(
-                texts.description,
-                columns,
-                preview.descriptionColumn,
-                { onChange(preview.copy(descriptionColumn = it)) },
-                "column-description",
-                field,
-            )
-            SelectField(
-                texts.amount,
-                columns,
-                preview.amountColumn,
-                { onChange(preview.copy(amountColumn = it)) },
-                "column-amount",
-                field,
-            )
-            SelectField(
-                texts.dateFormat,
-                DATE_FORMATS.zip(listOf(texts.dayMonthYear, texts.monthDayYear, texts.yearMonthDay)),
-                preview.dateFormat,
-                { onChange(preview.copy(dateFormat = it)) },
-                "column-format",
-                field,
-            )
+        fields.chunked(if (LocalNarrow.current) 2 else fields.size).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { row.forEach { it(Modifier.weight(1f)) } }
         }
     }
 }
@@ -306,6 +334,7 @@ private fun ReviewPanel(
     onImport: (createRules: Boolean) -> Unit,
 ) {
     val texts = LocalTexts.current
+    val narrow = LocalNarrow.current
     var createRules by remember { mutableStateOf(true) }
     var page by remember { mutableIntStateOf(0) }
     val pages = (draft.rows.size - 1) / ROWS_PER_PAGE + 1
@@ -315,7 +344,11 @@ private fun ReviewPanel(
             .take(ROWS_PER_PAGE)
     Panel(Modifier.fillMaxWidth(), texts.stepReview) {
         Muted(texts.importCounts(draft.rows.size, draft.duplicated, draft.missing), Modifier.testTag("import-counts"))
-        ReviewTable(draft, shown, categories, onChange)
+        if (narrow) {
+            ReviewList(draft, shown, categories, onChange)
+        } else {
+            ReviewTable(draft, shown, categories, onChange)
+        }
         if (pages > 1) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SecondaryButton(texts.previous, { page-- }, Modifier.testTag("previous-page"), enabled = page > 0)
@@ -323,23 +356,76 @@ private fun ReviewPanel(
                 SecondaryButton(texts.next, { page++ }, Modifier.testTag("next-page"), enabled = page < pages - 1)
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Column(Modifier.weight(1f)) {
-                CheckRow(texts.createRules, createRules, { createRules = it }, "create-rules")
-                if (draft.missing > 0) {
-                    Muted(
-                        texts.categorizeFirst(draft.missing),
-                        Modifier.testTag("missing"),
-                        color = LocalPalette.current.warning,
+        SideBySide(
+            1f to {
+                Column(it) {
+                    CheckRow(texts.createRules, createRules, { on -> createRules = on }, "create-rules")
+                    if (draft.missing > 0) {
+                        Muted(
+                            texts.categorizeFirst(draft.missing),
+                            Modifier.testTag("missing"),
+                            color = LocalPalette.current.warning,
+                        )
+                    }
+                }
+            },
+            0.5f to {
+                Box(it, contentAlignment = Alignment.CenterEnd) {
+                    PrimaryButton(
+                        texts.importRows(draft.selected),
+                        { onImport(createRules) },
+                        (if (narrow) Modifier.fillMaxWidth() else Modifier).testTag("import"),
+                        enabled = !running && draft.selected > 0 && draft.missing == 0,
                     )
                 }
+            },
+        )
+    }
+}
+
+/** The rows on a phone: first those that wait for a category. */
+@Composable
+private fun ReviewList(
+    draft: ImportDraft,
+    shown: List<Int>,
+    categories: List<CategoryDto>,
+    onChange: (ImportDraft) -> Unit,
+) {
+    val texts = LocalTexts.current
+    val (missing, rest) = shown.partition { draft.rows[it].run { included && categoryId == null } }
+    if (missing.isNotEmpty()) CellText(texts.missingTitle(missing.size), weight = FontWeight.Bold, size = 17.sp)
+    missing.forEach { key(it) { ReviewRow(draft, it, categories, onChange) } }
+    if (missing.isNotEmpty() && rest.isNotEmpty()) CellText(texts.theRest, weight = FontWeight.Bold, size = 17.sp)
+    rest.forEach { key(it) { ReviewRow(draft, it, categories, onChange) } }
+}
+
+@Composable
+private fun ReviewRow(
+    draft: ImportDraft,
+    index: Int,
+    categories: List<CategoryDto>,
+    onChange: (ImportDraft) -> Unit,
+) {
+    val item = draft.rows[index]
+    val palette = LocalPalette.current
+    Row(Modifier.testTag("row-$index"), verticalAlignment = Alignment.CenterVertically) {
+        IncludeCheck(draft, index, onChange)
+        Column(Modifier.weight(1f)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CellText(
+                    item.row.description,
+                    Modifier.weight(1f),
+                    color = if (item.included) palette.text else palette.textMuted,
+                    weight = FontWeight.SemiBold,
+                    size = 15.sp,
+                )
+                DraftAmount(item)
             }
-            PrimaryButton(
-                texts.importRows(draft.selected),
-                { onImport(createRules) },
-                Modifier.testTag("import"),
-                enabled = !running && draft.selected > 0 && draft.missing == 0,
-            )
+            Muted(item.row.date?.let(LocalFormats.current::date) ?: "—", size = 13.sp)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CategoryChoice(draft, index, categories, onChange)
+                if (item.categoryId != null || !item.readable) RowState(item)
+            }
         }
     }
 }

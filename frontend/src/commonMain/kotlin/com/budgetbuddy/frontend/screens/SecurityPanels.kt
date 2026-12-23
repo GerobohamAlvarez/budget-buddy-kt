@@ -51,10 +51,12 @@ import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.LinkButton
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.SideBySide
 import com.budgetbuddy.frontend.ui.TableColumn
 import com.budgetbuddy.frontend.ui.Tone
 import com.budgetbuddy.frontend.ui.color
@@ -82,25 +84,29 @@ fun PasswordPanel(
     }
     Panel(modifier, texts.changePassword) {
         submission.failure?.let { ErrorBanner(texts.error(it)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LabeledField(
-                texts.currentPassword,
-                current,
-                { current = it },
-                "current-password",
-                Modifier.weight(1f),
-                password = true,
-            )
-            LabeledField(
-                texts.newPassword,
-                changed,
-                { changed = it },
-                "new-password",
-                Modifier.weight(1f),
-                password = true,
-                onSubmit = ::save,
-            )
-        }
+        SideBySide(
+            1f to {
+                LabeledField(
+                    texts.currentPassword,
+                    current,
+                    { typed -> current = typed },
+                    "current-password",
+                    it,
+                    password = true,
+                )
+            },
+            1f to {
+                LabeledField(
+                    texts.newPassword,
+                    changed,
+                    { typed -> changed = typed },
+                    "new-password",
+                    it,
+                    password = true,
+                    onSubmit = ::save,
+                )
+            },
+        )
         Muted(texts.passwordNote, size = 13.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SecondaryButton(
@@ -128,6 +134,7 @@ fun AssistantsPanel(state: AppState) {
     var creating by remember { mutableStateOf(false) }
     var revoked by remember { mutableStateOf<AccessTokenDto?>(null) }
     val submission = rememberSubmission(state)
+    val narrow = LocalNarrow.current
     Panel(
         title = texts.assistants,
         action = { SecondaryButton(texts.newToken, { creating = true }, Modifier.testTag("new-token")) },
@@ -146,13 +153,21 @@ fun AssistantsPanel(state: AppState) {
         ) { data ->
             if (data.tokens.isEmpty()) Muted(texts.noTokens)
             data.tokens.forEach { token ->
+                val issued = texts.issuedDay(formats.day(token.issuedOn, state.today))
+                val badge: @Composable () -> Unit = {
+                    Badge(texts.scope(token.scope), if (token.scope == "read") Tone.NEUTRAL else Tone.INFO)
+                }
                 ListRow(
                     token.name,
-                    texts.issuedDay(formats.day(token.issuedOn, state.today)),
+                    if (narrow) "" else issued,
                     Modifier.testTag("token-${token.name}"),
                     icon = { Disc(Glyph.CHAT, LocalPalette.current.info) },
-                    badge = {
-                        Badge(texts.scope(token.scope), if (token.scope == "read") Tone.NEUTRAL else Tone.INFO)
+                    badge = { if (!narrow) badge() },
+                    below = {
+                        if (narrow) {
+                            badge()
+                            Muted(issued)
+                        }
                     },
                 ) {
                     SecondaryButton(
@@ -193,6 +208,12 @@ private fun Texts.scope(scope: String) = if (scope == "read") scopeRead else sco
 private fun CallTable(calls: List<McpCallDto>) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
+    val time: (McpCallDto) -> String = { "${formats.date(it.calledAt.take(10))} ${it.calledAt.substring(11, 16)}" }
+    val result: (McpCallDto) -> String = { call -> call.errorCode?.let { texts.error(it) } ?: texts.worked }
+    if (LocalNarrow.current) {
+        calls.forEach { ListRow(it.tool, "${time(it)} · ${it.tokenName}\n${result(it)}", icon = {}) }
+        return
+    }
     val columns =
         listOf(
             TableColumn(texts.whenCalled, 1.4f),
@@ -202,10 +223,10 @@ private fun CallTable(calls: List<McpCallDto>) {
         )
     DataTable(columns, calls, { "call-${it.calledAt}" }) { call, column ->
         when (column) {
-            0 -> CellText("${formats.date(call.calledAt.take(10))} ${call.calledAt.substring(11, 16)}")
+            0 -> CellText(time(call))
             1 -> CellText(call.tokenName)
             2 -> CellText(call.tool)
-            else -> CellText(call.errorCode?.let { texts.error(it) } ?: texts.worked)
+            else -> CellText(result(call))
         }
     }
 }

@@ -414,6 +414,23 @@ interface Texts {
     /** What each icon of a category shows, by the name it is stored with. */
     val iconNames: Map<String, String>
     val waiting: String
+    val more: String
+    val back: String
+    val newOne: String
+    val newBudgetShort: String
+
+    fun activeCount(count: Int): String
+
+    fun categoryCount(count: Int): String
+
+    fun waitingCount(count: Int): String
+
+    fun availableIn(month: String): String
+
+    fun missingTitle(count: Int): String
+
+    val theRest: String
+    val rulesShort: String
     val dayNames: List<String>
     val monthNames: List<String>
 

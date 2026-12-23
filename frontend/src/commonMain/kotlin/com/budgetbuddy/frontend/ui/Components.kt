@@ -134,7 +134,12 @@ fun Panel(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
-        modifier.fillMaxWidth().background(LocalPalette.current.surface, PanelShape).padding(24.dp),
+        modifier
+            .fillMaxWidth()
+            .background(
+                LocalPalette.current.surface,
+                PanelShape,
+            ).padding(if (LocalNarrow.current) 18.dp else 24.dp),
         verticalArrangement = Arrangement.spacedBy(spacing),
     ) {
         title?.let {

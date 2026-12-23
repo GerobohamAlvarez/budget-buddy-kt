@@ -100,7 +100,7 @@ private fun PreferencesPanel(
     }
     Panel(modifier, texts.preferences) {
         failure?.let { ErrorBanner(texts.error(it)) }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SelectField(
                 texts.language,
                 Language.entries.map { it.code to it.label },
@@ -122,7 +122,7 @@ private fun PreferencesPanel(
                 Modifier.weight(1f),
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             SelectField(
                 texts.dateFormat,
                 listOf(

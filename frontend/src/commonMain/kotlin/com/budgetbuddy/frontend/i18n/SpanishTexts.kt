@@ -428,6 +428,30 @@ object SpanishTexts : Texts {
             "other" to "Otro",
         )
     override val waiting = "Por confirmar"
+    override val more = "Más"
+    override val back = "Volver"
+    override val newOne = "Nueva"
+    override val newBudgetShort = "Nuevo"
+
+    override fun activeCount(count: Int): String = if (count == 1) "1 activa" else "$count activas"
+
+    override fun categoryCount(count: Int): String = if (count == 1) "1 categoría" else "$count categorías"
+
+    override fun waitingCount(count: Int): String = if (count == 0) "Nada por confirmar" else "$count por confirmar"
+
+    override fun availableIn(month: String): String = "Disponible en $month"
+
+    override fun missingTitle(count: Int): String =
+        if (count ==
+            1
+        ) {
+            "Falta una categoría"
+        } else {
+            "Faltan $count categorías"
+        }
+
+    override val theRest = "El resto"
+    override val rulesShort = "Reglas"
     override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
     override fun inSentence(monthName: String): String = monthName.lowercase()

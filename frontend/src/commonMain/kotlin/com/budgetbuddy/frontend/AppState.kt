@@ -3,6 +3,7 @@ package com.budgetbuddy.frontend
 import kotlinx.coroutines.CancellationException
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -33,6 +34,7 @@ enum class Page(
     BUDGETS("/budgets", Texts::budgets),
     IMPORT("/import", Texts::import),
     PROFILE("/profile", Texts::profile),
+    MORE("/more", Texts::more),
     ;
 
     companion object {
@@ -64,6 +66,10 @@ class AppState(
     var location: String by mutableStateOf(platform.location)
         private set
 
+    /** Grows when something is recorded from outside the page in sight, so that it loads again. */
+    var changes: Int by mutableIntStateOf(0)
+        private set
+
     private val visited = mutableMapOf<Page, String>()
 
     /** Today in the calendar of the user, as `2026-12-23`. */
@@ -83,6 +89,10 @@ class AppState(
 
     /** Goes to [target] as the user left it, with its filters. */
     fun open(target: Page) = goTo(visited[target] ?: target.path)
+
+    fun reload() {
+        changes++
+    }
 
     fun goTo(path: String) {
         platform.location = path

@@ -19,8 +19,23 @@ Se mantiene Compose Multiplatform `wasmJs` (Compose 1.13.0, Kotlin 2.5.0). Resul
 
 - Los textos son una interfaz Kotlin (`Texts`) con una implementación por idioma: si falta una traducción no compila.
 - La página actual va en la dirección (`#/transactions?...`): recargar y los botones atrás y adelante funcionan.
-- Inter y Space Grotesk (licencia OFL, en `frontend/licenses`) van dentro de la app: no se pide nada a internet.
+- Inter (licencia OFL, en `frontend/licenses`) va dentro de la app: no se pide nada a internet.
 - La maqueta dice «Dashboard» en español; se mantiene.
+
+## Diseño nuevo (2026-12-24)
+
+Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen siendo los suyos.
+
+- Fondo negro o blanco, paneles grises y un botón principal en blanco o negro. El color queda para los datos: verde
+  ingresos, ámbar aviso, rojo problema, y el de cada categoría. Una prueba exige contraste de 4,5 en los dos temas.
+- El usuario elige un color y un icono por categoría; cada tema usa su propio tono de ese color. Las categorías que ya
+  existían conservan su color.
+- El icono y el total de cada día los da el servidor: el total es de todo el día aunque la página lo corte, y no suma
+  transferencias ni pendientes.
+- «Por confirmar» sustituye a «Pendiente del mes» en el dashboard, y «Balance de 12 meses» a «Ahorro acumulado».
+- Por debajo de 1120 px la app usa una columna y una barra abajo: con el menú al lado, los paneles no caben. Los
+  formularios ocupan toda la pantalla; las preguntas de borrado siguen siendo un cuadro.
+- Una fila que se puede pulsar no lleva un nombre propio: así un lector de pantalla lee también su importe.
 
 ## T0.8 — Docker
 

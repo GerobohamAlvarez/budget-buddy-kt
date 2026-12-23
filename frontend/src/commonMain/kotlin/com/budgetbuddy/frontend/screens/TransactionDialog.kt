@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionRequest
 import com.budgetbuddy.api.TransferRequest
 import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.Page
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
@@ -193,5 +195,28 @@ fun TransactionDialog(
             error = texts.errorDescription.takeIf { submission.code == ErrorCodes.INVALID_DESCRIPTION },
             onSubmit = ::submit,
         )
+    }
+}
+
+/** Records a transaction from any page, which then loads again. */
+@Composable
+fun QuickTransaction(
+    state: AppState,
+    onClose: () -> Unit,
+) {
+    var options by remember { mutableStateOf<Pair<List<AccountDto>, List<CategoryDto>>?>(null) }
+    LaunchedEffect(Unit) {
+        val failure = state.attempt { options = state.api.accounts() to state.api.categories() }
+        if (failure != null) {
+            // The list says what fails, and lets the user try again.
+            onClose()
+            state.open(Page.TRANSACTIONS)
+        }
+    }
+    options?.let { (accounts, categories) ->
+        TransactionDialog(state, null, accounts, categories) { changed ->
+            onClose()
+            if (changed) state.reload()
+        }
     }
 }

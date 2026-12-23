@@ -1,11 +1,13 @@
 package com.budgetbuddy.frontend
 
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runSkikoComposeUiTest
 import io.ktor.client.engine.mock.MockRequestHandleScope
 import io.ktor.client.engine.mock.respond
 import io.ktor.client.engine.mock.toByteArray
@@ -87,3 +89,7 @@ fun ComposeUiTest.choose(
     click(tag)
     click("$tag-$value")
 }
+
+/** The app in a window with room for the menu at the side. */
+@OptIn(ExperimentalTestApi::class)
+fun onComputer(test: suspend ComposeUiTest.() -> Unit) = runSkikoComposeUiTest(Size(1280f, 900f), block = test)

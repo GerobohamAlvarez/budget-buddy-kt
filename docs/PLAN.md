@@ -123,6 +123,9 @@ las fases del plan de Kordon. No se modifica Kordon desde este proyecto.
 
 ### Maqueta de la UI
 
+> El aspecto (colores, letra, iconos y versión móvil) cambió el 2026-12-24: manda «Diseño nuevo» de
+> `docs/DECISIONS.md`. Las pantallas y los textos siguen siendo los de esta maqueta.
+
 La maqueta del front es la referencia de diseño de todas las pantallas del MVP:
 https://claude.ai/artifact/CBeuhmkCMb8JVRrVRxHhuG (léela con la herramienta `read_artifact` o
 `read_file` del servidor de artifacts; sus archivos están en `project/*.dc.html`).

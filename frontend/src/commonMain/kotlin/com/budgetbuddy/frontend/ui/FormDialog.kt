@@ -6,15 +6,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isCtrlPressed
@@ -29,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import io.ktor.client.call.body
 import io.ktor.client.request.delete
 
 import com.budgetbuddy.frontend.i18n.LocalTexts
@@ -55,31 +59,79 @@ fun FormDialog(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val texts = LocalTexts.current
+    // On a phone a form is a page; a question stays small.
+    val fills = LocalNarrow.current && !danger
+    val body: @Composable ColumnScope.() -> Unit = {
+        submission.failure?.takeIf { submission.code !in fieldCodes }?.let { ErrorBanner(texts.error(it)) }
+        content()
+    }
+    val submitButton: @Composable (Modifier) -> Unit = {
+        PrimaryButton(submitText, onSubmit, it.testTag("dialog-submit"), !submission.running, danger)
+    }
     Dialog(onClose, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
-        Column(
+        val keys =
             Modifier
-                .padding(24.dp)
-                .widthIn(max = 540.dp)
-                .fillMaxWidth()
-                .background(LocalPalette.current.surface, RoundedCornerShape(24.dp))
                 .semantics { contentDescription = title }
                 .onPreviewKeyEvent {
                     val submits = it.key == Key.Enter && (it.isCtrlPressed || it.isMetaPressed)
                     if (submits && it.type == KeyEventType.KeyDown) onSubmit()
                     submits
-                }.verticalScroll(rememberScrollState())
-                .padding(28.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Heading(title, size = 24.sp)
-            submission.failure?.takeIf { submission.code !in fieldCodes }?.let { ErrorBanner(texts.error(it)) }
-            content()
-            if (!danger) Muted(texts.dialogKeys, size = 13.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                onDelete?.let { SecondaryButton(deleteText, it, Modifier.testTag("dialog-delete"), danger = true) }
-                Spacer(Modifier.weight(1f))
-                SecondaryButton(texts.cancel, onClose, Modifier.testTag("dialog-cancel"))
-                PrimaryButton(submitText, onSubmit, Modifier.testTag("dialog-submit"), !submission.running, danger)
+                }
+        if (fills) {
+            Column(
+                keys
+                    .fillMaxSize()
+                    .background(LocalPalette.current.background)
+                    .wrapContentWidth()
+                    .widthIn(max = COLUMN_WIDTH)
+                    .padding(16.dp),
+            ) {
+                Row(
+                    Modifier.padding(bottom = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    RoundButton(Glyph.BACK, texts.cancel, "dialog-cancel", onClose, background = Color.Transparent)
+                    Heading(title, size = 24.sp)
+                }
+                Column(
+                    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    content = body,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    submitButton(Modifier.fillMaxWidth())
+                    onDelete?.let {
+                        SecondaryButton(
+                            deleteText,
+                            it,
+                            Modifier.fillMaxWidth().testTag("dialog-delete"),
+                            danger = true,
+                        )
+                    }
+                }
+            }
+        } else {
+            Column(
+                Modifier
+                    .padding(24.dp)
+                    .widthIn(max = 540.dp)
+                    .fillMaxWidth()
+                    .background(LocalPalette.current.surface, PillShape)
+                    .then(keys)
+                    .verticalScroll(rememberScrollState())
+                    .padding(28.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Heading(title, size = 24.sp)
+                body()
+                if (!danger) Muted(texts.dialogKeys, size = 13.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    onDelete?.let { SecondaryButton(deleteText, it, Modifier.testTag("dialog-delete"), danger = true) }
+                    Spacer(Modifier.weight(1f))
+                    SecondaryButton(texts.cancel, onClose, Modifier.testTag("dialog-cancel"))
+                    submitButton(Modifier)
+                }
             }
         }
     }

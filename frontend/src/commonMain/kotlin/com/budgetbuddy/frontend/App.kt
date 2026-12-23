@@ -1,7 +1,7 @@
 package com.budgetbuddy.frontend
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -16,6 +16,7 @@ import com.budgetbuddy.frontend.screens.BudgetsScreen
 import com.budgetbuddy.frontend.screens.CategoriesScreen
 import com.budgetbuddy.frontend.screens.DashboardScreen
 import com.budgetbuddy.frontend.screens.ImportScreen
+import com.budgetbuddy.frontend.screens.MoreScreen
 import com.budgetbuddy.frontend.screens.ProfileScreen
 import com.budgetbuddy.frontend.screens.RecurringScreen
 import com.budgetbuddy.frontend.screens.TransactionsScreen
@@ -23,6 +24,8 @@ import com.budgetbuddy.frontend.theme.BudgetBuddyTheme
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.AppLayout
 import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.LocalNarrow
+import com.budgetbuddy.frontend.ui.NARROW_BELOW
 
 /** The whole app: the login without a session, and the pages behind it with one. */
 @Composable
@@ -30,12 +33,14 @@ fun App(platform: ClientPlatform) {
     val state = remember(platform) { AppState(platform) }
     BudgetBuddyTheme(state.theme) {
         CompositionLocalProvider(LocalTexts provides state.language.texts, LocalFormats provides state.formats) {
-            Box(Modifier.fillMaxSize().background(LocalPalette.current.background)) {
-                if (state.token == null) {
-                    AuthScreen(state)
-                } else {
-                    AppLayout(state) {
-                        Loaded(state, state.token, load = { state.loadProfile() }) { CurrentPage(state) }
+            BoxWithConstraints(Modifier.fillMaxSize().background(LocalPalette.current.background)) {
+                CompositionLocalProvider(LocalNarrow provides (maxWidth < NARROW_BELOW)) {
+                    if (state.token == null) {
+                        AuthScreen(state)
+                    } else {
+                        AppLayout(state) {
+                            Loaded(state, state.token, load = { state.loadProfile() }) { CurrentPage(state) }
+                        }
                     }
                 }
             }
@@ -54,5 +59,6 @@ private fun CurrentPage(state: AppState) {
         Page.RECURRING -> RecurringScreen(state)
         Page.BUDGETS -> BudgetsScreen(state)
         Page.IMPORT -> ImportScreen(state)
+        Page.MORE -> MoreScreen(state)
     }
 }

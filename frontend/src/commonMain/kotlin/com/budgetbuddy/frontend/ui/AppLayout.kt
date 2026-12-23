@@ -9,18 +9,27 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,6 +40,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.ktor.client.request.get
@@ -38,29 +48,122 @@ import io.ktor.client.request.get
 import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.Page
 import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.screens.QuickTransaction
 import com.budgetbuddy.frontend.theme.LocalPalette
 
-/** Sidebar and, next to it, the current page in a column that scrolls. */
+/** The menu and the current page, in a column that scrolls: at the side on a computer, below on a phone. */
 @Composable
 fun AppLayout(
     state: AppState,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Row {
-        Sidebar(state)
-        // A new scroll position for each page.
-        key(state.page) {
-            Column(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 12.dp, end = 28.dp, top = 28.dp, bottom = 40.dp)
-                    .widthIn(max = 1160.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
-                content = content,
-            )
+    if (LocalNarrow.current) {
+        val back: (() -> Unit)? = if (state.page in IN_BAR) null else ({ state.open(Page.MORE) })
+        CompositionLocalProvider(LocalBack provides back) {
+            Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                val column = Modifier.weight(1f).widthIn(max = COLUMN_WIDTH).padding(horizontal = 16.dp)
+                PageColumn(state, column, 14.dp, content)
+                BottomBar(state)
+            }
         }
+    } else {
+        Row {
+            Sidebar(state)
+            PageColumn(state, Modifier.weight(1f).padding(start = 12.dp, end = 28.dp), 20.dp, content)
+        }
+    }
+}
+
+@Composable
+private fun PageColumn(
+    state: AppState,
+    modifier: Modifier,
+    spacing: Dp,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    // A new scroll position for each page.
+    key(state.page) {
+        Column(
+            modifier
+                .fillMaxHeight()
+                .verticalScroll(rememberScrollState())
+                .padding(top = 28.dp, bottom = 40.dp)
+                .widthIn(max = 1160.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing),
+            content = content,
+        )
+    }
+}
+
+private val IN_BAR = listOf(Page.DASHBOARD, Page.TRANSACTIONS, Page.BUDGETS, Page.MORE)
+
+@Composable
+private fun BottomBar(state: AppState) {
+    val texts = LocalTexts.current
+    val palette = LocalPalette.current
+    var recording by remember { mutableStateOf(false) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(palette.surface)
+            .wrapContentWidth()
+            .widthIn(max = COLUMN_WIDTH)
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .semantics { contentDescription = texts.navigation },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        IN_BAR.forEachIndexed { index, page ->
+            if (index == 2) {
+                Box(
+                    Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(palette.primary)
+                        .clickable(role = Role.Button) { recording = true }
+                        .testTag("bar-new")
+                        .semantics { contentDescription = texts.newTransaction },
+                    contentAlignment = Alignment.Center,
+                ) { GlyphIcon(Glyph.ADD, 22.dp, palette.onPrimary) }
+            }
+            // A page of "More" keeps it marked.
+            val selected = state.page == page || (page == Page.MORE && state.page !in IN_BAR)
+            BarItem(page, selected) { state.open(page) }
+        }
+    }
+    if (recording) QuickTransaction(state) { recording = false }
+}
+
+@Composable
+private fun BarItem(
+    page: Page,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val palette = LocalPalette.current
+    val color = if (selected) palette.text else palette.textMuted
+    Column(
+        Modifier
+            .widthIn(min = 48.dp)
+            .clip(FieldShape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.selected = selected }
+            .testTag("nav-${page.name.lowercase()}")
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        GlyphIcon(page.glyph, 22.dp, color)
+        Text(
+            page.title(LocalTexts.current),
+            color = color,
+            fontSize = 11.sp,
+            lineHeight = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+        )
     }
 }
 
@@ -77,7 +180,7 @@ private fun Sidebar(state: AppState) {
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(Modifier.padding(start = 14.dp, bottom = 24.dp)) { Brand() }
-        Page.entries.filter { it != Page.PROFILE }.forEach { NavItem(state, it) }
+        Page.entries.filter { it != Page.PROFILE && it != Page.MORE }.forEach { NavItem(state, it) }
         Spacer(Modifier.height(16.dp))
         NavItem(state, Page.PROFILE)
         NavText(texts.logout, Glyph.LOG_OUT, selected = false, tag = "logout", onClick = state::signOut)
@@ -96,6 +199,7 @@ val Page.glyph: Glyph
             Page.BUDGETS -> Glyph.PIE
             Page.IMPORT -> Glyph.FILE
             Page.PROFILE -> Glyph.USER
+            Page.MORE -> Glyph.MENU
         }
 
 @Composable

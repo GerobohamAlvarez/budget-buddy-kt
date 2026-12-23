@@ -430,6 +430,30 @@ object EnglishTexts : Texts {
             "other" to "Other",
         )
     override val waiting = "To confirm"
+    override val more = "More"
+    override val back = "Back"
+    override val newOne = "New"
+    override val newBudgetShort = "New"
+
+    override fun activeCount(count: Int): String = "$count active"
+
+    override fun categoryCount(count: Int): String = if (count == 1) "1 category" else "$count categories"
+
+    override fun waitingCount(count: Int): String = if (count == 0) "Nothing to confirm" else "$count to confirm"
+
+    override fun availableIn(month: String): String = "Available in $month"
+
+    override fun missingTitle(count: Int): String =
+        if (count ==
+            1
+        ) {
+            "One category is missing"
+        } else {
+            "$count categories are missing"
+        }
+
+    override val theRest = "The rest"
+    override val rulesShort = "Rules"
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 

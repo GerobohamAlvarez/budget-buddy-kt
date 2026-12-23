@@ -141,7 +141,7 @@ class PlanningScreensTest {
 
     @Test
     fun `the dashboard shows the month, warns and changes of month`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/dashboard")
             setContent { App(server.platform) }
             text("summary-income", "2.000,00 €")
@@ -167,7 +167,7 @@ class PlanningScreensTest {
 
     @Test
     fun `without history there is no forecast`() =
-        runComposeUiTest {
+        onComputer {
             forecast = null
             setContent { App(server("/dashboard").platform) }
             waitForTag("no-forecast")
@@ -175,7 +175,7 @@ class PlanningScreensTest {
 
     @Test
     fun `a pending transaction is confirmed or skipped`() =
-        runComposeUiTest {
+        onComputer {
             val server =
                 server(
                     "/recurring",
@@ -192,7 +192,7 @@ class PlanningScreensTest {
 
     @Test
     fun `schedules and stops a recurring transaction`() =
-        runComposeUiTest {
+        onComputer {
             val gym =
                 RecurrenceDto(
                     "g",
@@ -238,7 +238,7 @@ class PlanningScreensTest {
 
     @Test
     fun `budgets show their level and only offer categories without one`() =
-        runComposeUiTest {
+        onComputer {
             val travel = CategoryDto("travel", "Viajes", "expense", "#2E9BC9")
             val server = server("/budgets", "PUT /api/budgets/travel" to { "" }, "DELETE /api/budgets/food" to { "" })
             server.answers["GET /api/categories"] = { json(listOf(food, home, travel)) }
@@ -260,7 +260,7 @@ class PlanningScreensTest {
 
     @Test
     fun `records a transfer between accounts in use`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/transactions", "POST /api/transfers" to { json(CreatedDto("new")) })
             setContent { App(server.platform) }
             click("new-transaction")
@@ -274,7 +274,7 @@ class PlanningScreensTest {
 
     @Test
     fun `exports the list in sight`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/transactions?month=2026-12&kind=expense", "GET /api/transactions/export" to { "a,b" })
             setContent { App(server.platform) }
             click("export")
@@ -284,7 +284,7 @@ class PlanningScreensTest {
 
     @Test
     fun `archives and restores accounts`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/accounts", "POST /api/accounts/old/restore" to { "" })
             server.failures["POST /api/accounts/bank/archive"] = ErrorCodes.ACCOUNT_BALANCE_NOT_ZERO
             setContent { App(server.platform) }
@@ -298,7 +298,7 @@ class PlanningScreensTest {
 
     @Test
     fun `deleting a category moves what it has`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/categories", "DELETE /api/categories/food" to { "" })
             setContent { App(server.platform) }
             click("edit-Comida")
@@ -310,7 +310,7 @@ class PlanningScreensTest {
 
     @Test
     fun `a statement is reviewed, imported and leaves rules`() =
-        runComposeUiTest {
+        onComputer {
             val preview =
                 StatementPreviewDto(
                     listOf("Fecha", "Concepto", "Importe"),
@@ -374,7 +374,7 @@ class PlanningScreensTest {
 
     @Test
     fun `rules are added and deleted`() =
-        runComposeUiTest {
+        onComputer {
             val server = server("/import", "GET /api/rules" to { """[{"id":"r","text":"uber","categoryId":"food"}]""" })
             server.answers["DELETE /api/rules/r"] = { "" }
             server.failures["POST /api/rules"] = ErrorCodes.RULE_TEXT_TAKEN
@@ -390,7 +390,7 @@ class PlanningScreensTest {
 
     @Test
     fun `a new password keeps this session with its new token`() =
-        runComposeUiTest {
+        onComputer {
             val server = profileServer("PUT /api/me/password" to { json(SessionDto("t2")) })
             setContent { App(server.platform) }
             waitForTag("current-password")
@@ -405,7 +405,7 @@ class PlanningScreensTest {
 
     @Test
     fun `a personal token is shown once and can be revoked`() =
-        runComposeUiTest {
+        onComputer {
             val server =
                 profileServer(
                     "POST /api/me/tokens" to { json(IssuedTokenDto("new", "bb_secret")) },

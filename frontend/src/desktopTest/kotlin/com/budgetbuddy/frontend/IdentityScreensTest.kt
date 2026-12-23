@@ -87,7 +87,7 @@ class IdentityScreensTest {
 
     @Test
     fun `signs in after a wrong password`() =
-        runComposeUiTest {
+        onComputer {
             val platform = platform()
             setContent { App(platform) }
             onNodeWithTag("submit").performScrollTo().performClick()
@@ -104,7 +104,7 @@ class IdentityScreensTest {
 
     @Test
     fun `registration checks the form and shows a repeated email next to it`() =
-        runComposeUiTest {
+        onComputer {
             setContent { App(platform()) }
             onNodeWithTag("switch-form").performClick()
             onNodeWithTag("name").performTextInput("Ana")
@@ -120,7 +120,7 @@ class IdentityScreensTest {
 
     @Test
     fun `an expired session goes back to the login`() =
-        runComposeUiTest {
+        onComputer {
             val platform = platform("bb.token" to "old")
             setContent { App(platform) }
             waitForText("Tu sesión ha caducado. Vuelve a entrar.")
@@ -129,7 +129,7 @@ class IdentityScreensTest {
 
     @Test
     fun `preferences apply at once and are saved`() =
-        runComposeUiTest {
+        onComputer {
             val platform = platform("bb.token" to "t")
             platform.location = "/profile"
             setContent { App(platform) }

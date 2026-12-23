@@ -41,7 +41,7 @@ fun <T : Any> Loaded(
     var loaded by remember { mutableStateOf<T?>(null) }
     var failure by remember { mutableStateOf<Exception?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt, *keys) {
+    LaunchedEffect(attempt, state.changes, *keys) {
         failure = state.attempt { loaded = load() }
     }
     val current = loaded
