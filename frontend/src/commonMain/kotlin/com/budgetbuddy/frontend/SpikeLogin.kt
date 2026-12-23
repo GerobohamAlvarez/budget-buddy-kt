@@ -24,7 +24,13 @@ fun SpikeLogin() {
     MaterialTheme {
         Column(Modifier.padding(32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text("Iniciar sesión", style = MaterialTheme.typography.headlineMedium)
-            OutlinedTextField(email, { email = it }, Modifier.testTag("email"), label = { Text("Correo") }, singleLine = true)
+            OutlinedTextField(
+                email,
+                { email = it },
+                Modifier.testTag("email"),
+                label = { Text("Correo") },
+                singleLine = true,
+            )
             Button({ greeting = "Hola, $email!" }, Modifier.testTag("submit")) { Text("Entrar") }
             Text(greeting, Modifier.testTag("greeting"))
         }

@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.kotlin.multiplatform) apply false
     alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.kotlin.serialization) apply false
     alias(libs.plugins.compose) apply false
     alias(libs.plugins.spotless)
 }
@@ -24,7 +25,10 @@ allprojects {
         lineEndings = LineEnding.UNIX
         kotlin {
             target("src/**/*.kt")
-            ktlint(ktlintVersion).setEditorConfigPath(editorConfig)
+            ktlint(ktlintVersion)
+                .setEditorConfigPath(editorConfig)
+                // Composables are named like types, as Compose recommends.
+                .editorConfigOverride(mapOf("ktlint_function_naming_ignore_when_annotated_with" to "Composable"))
         }
         kotlinGradle {
             target("*.gradle.kts")

@@ -20,7 +20,7 @@ dependencyResolutionManagement {
     }
 }
 
-include(":app", ":shared-kernel", ":platform", ":frontend")
+include(":app", ":shared-kernel", ":platform", ":api", ":frontend")
 
 // Every directory in contexts/ with a build.gradle.kts is a bounded context module, and its
 // events/ directory, when it has one, the module with the events of that context.

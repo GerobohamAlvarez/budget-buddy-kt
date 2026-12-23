@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    application
 }
 
 kotlin {
@@ -10,9 +11,24 @@ kotlin {
     )
 }
 
+application {
+    mainClass = "com.budgetbuddy.app.ApplicationKt"
+}
+
 dependencies {
     implementation(project(":shared-kernel"))
     implementation(project(":platform"))
+    implementation(project(":api"))
+    implementation(libs.ktor.server.core)
+    implementation(libs.ktor.server.netty)
+    implementation(libs.ktor.server.content.negotiation)
+    implementation(libs.ktor.server.status.pages)
+    implementation(libs.ktor.server.cors)
+    implementation(libs.ktor.server.call.logging)
+    implementation(libs.ktor.server.auth)
+    implementation(libs.ktor.server.auth.jwt)
+    implementation(libs.ktor.serialization.kotlinx.json)
+    implementation(libs.logback.classic)
     // Every bounded context in contexts/ (the same convention as settings.gradle.kts).
     rootProject
         .file("contexts")
@@ -24,6 +40,8 @@ dependencies {
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testImplementation(libs.kotlin.test)
+    testImplementation(libs.ktor.server.test.host)
+    testImplementation(libs.ktor.client.content.negotiation)
     testImplementation(libs.konsist)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
