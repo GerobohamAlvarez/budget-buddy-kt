@@ -745,6 +745,44 @@ class PlanningScreensTest {
             assertEquals(null, server.platform.storage["bb.token"])
         }
 
+    @Test
+    fun `backups get a password, that another computer asks for`() =
+        onComputer {
+            val installation = FakeInstallation()
+            val server = profileServer()
+            server.platform.installation = installation
+            setContent { App(server.platform) }
+            click("tab-backups")
+            waitForTag("encrypt-backups")
+            onNodeWithTag("encrypt-backups").performScrollTo()
+            click("encrypt-backups")
+            waitForTag("backup-password")
+            onNodeWithTag("backup-password").performTextInput("correct horse")
+            onNodeWithTag("backup-password-again").performTextInput("correct house")
+            click("dialog-submit")
+            waitForText("Las dos contraseñas no coinciden.")
+            assertEquals(null, installation.password)
+            onNodeWithTag("backup-password-again").performTextReplacement("correct horse")
+            click("dialog-submit")
+            waitForTag("backups-encrypted")
+            assertEquals("correct horse", installation.password)
+            waitForText("Hecha a mano · cifrada")
+
+            installation.forgotten = true
+            onNodeWithTag("restore-2026-12-23T10:00").performScrollTo()
+            click("restore-2026-12-23T10:00")
+            waitForTag("backup-password")
+            onNodeWithTag("backup-password").performTextInput("another one")
+            click("dialog-submit")
+            waitUntil {
+                onAllNodes(hasText("Esa no es la contraseña", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            }
+            assertEquals(null, installation.restored)
+            onNodeWithTag("backup-password").performTextReplacement("correct horse")
+            click("dialog-submit")
+            waitForTag("restored")
+        }
+
     private fun profileServer(vararg more: Pair<String, () -> String>) =
         server(
             "/profile",

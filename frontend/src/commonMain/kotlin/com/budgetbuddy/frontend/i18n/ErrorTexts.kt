@@ -3,11 +3,13 @@ package com.budgetbuddy.frontend.i18n
 import com.budgetbuddy.api.ApiException
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.frontend.BackupException
+import com.budgetbuddy.frontend.WrongBackupPassword
 
 /** What to tell the user about a failed call to the API. */
 fun Texts.error(failure: Exception): String =
     when (failure) {
         is ApiException -> error(failure.code)
+        is WrongBackupPassword -> errorBackupPassword
         is BackupException -> errorBackup
         else -> errorNetwork
     }

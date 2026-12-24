@@ -258,7 +258,7 @@ private fun run(
                     onRetry = { begin(app::start) },
                     onRecover =
                         { begin(app::recover) }
-                            .takeIf { taken == null && app.backups.all().isNotEmpty() },
+                            .takeIf { taken == null && app.lastUsable() != null },
                 )
             }
         }

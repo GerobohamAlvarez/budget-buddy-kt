@@ -25,7 +25,9 @@ import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.ConfirmDialog
 import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.ErrorBanner
+import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.Glyph
+import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.LocalNarrow
@@ -35,6 +37,7 @@ import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.SideBySide
+import com.budgetbuddy.frontend.ui.Submission
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val SHOWN = 5
@@ -66,13 +69,19 @@ fun BackupsPanel(
             list.backups.take(if (all) list.backups.size else SHOWN).forEach { backup ->
                 ListRow(
                     moment(backup.takenAt),
-                    texts.backupKind(backup.kind),
+                    listOfNotNull(texts.backupKind(backup.kind), texts.encrypted.takeIf { backup.encrypted })
+                        .joinToString(" · "),
                     Modifier.testTag("backup-${backup.takenAt}"),
                     icon = { Disc(Glyph.ARCHIVE, LocalPalette.current.info) },
                 ) {
                     SecondaryButton(
                         texts.restore,
-                        { restoring = Restoring(backup.path, moment(backup.takenAt)) },
+                        {
+                            submission.run {
+                                val asks = installation.needsPassword(backup.path)
+                                restoring = Restoring(backup.path, moment(backup.takenAt), asks)
+                            }
+                        },
                         Modifier.testTag("restore-${backup.takenAt}"),
                         !submission.running,
                     )
@@ -108,6 +117,7 @@ fun BackupsPanel(
             )
             RestoreFileButton(state, installation)
         }
+        Encryption(state, installation) { version++ }
         StartChoice(state, installation)
         Muted(texts.installedVersion(installation.version))
     }
@@ -124,6 +134,91 @@ fun BackupsPanel(
         )
     }
     restoring?.let { RestoreDialog(state, installation, it) { restoring = null } }
+}
+
+/** Whether the backups need a password in another computer. */
+@Composable
+private fun Encryption(
+    state: AppState,
+    installation: Installation,
+    onChange: () -> Unit,
+) {
+    val texts = LocalTexts.current
+    val submission = rememberSubmission(state)
+    var on by remember { mutableStateOf(installation.encryptsBackups) }
+    var choosing by remember { mutableStateOf(false) }
+    var stopping by remember { mutableStateOf(false) }
+    val button = if (on) texts.changeBackupPassword else texts.encryptBackups
+
+    fun change(password: String?) =
+        submission.run {
+            installation.encryptBackups(password)
+            on = password != null
+            choosing = false
+            stopping = false
+            onChange()
+        }
+    if (on) Muted(texts.backupsEncrypted, Modifier.testTag("backups-encrypted"))
+    FlowRow(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        SecondaryButton(button, { choosing = true }, Modifier.testTag("encrypt-backups"))
+        if (on) SecondaryButton(texts.stopEncrypting, { stopping = true }, Modifier.testTag("stop-encrypting"))
+    }
+    if (choosing) BackupPasswordDialog(button, submission, { choosing = false }, ::change)
+    if (stopping) {
+        ConfirmDialog(
+            texts.stopEncrypting,
+            texts.stopEncryptingQuestion,
+            texts.stopEncrypting,
+            submission,
+            { stopping = false },
+        ) { change(null) }
+    }
+}
+
+/** Asks for it twice: with a mistake in it, the backups could not be opened. */
+@Composable
+private fun BackupPasswordDialog(
+    title: String,
+    submission: Submission,
+    onClose: () -> Unit,
+    onPassword: (String) -> Unit,
+) {
+    val texts = LocalTexts.current
+    var password by remember { mutableStateOf("") }
+    var repeated by remember { mutableStateOf("") }
+    var checked by remember { mutableStateOf(false) }
+    val weak = password.length < MIN_PASSWORD_LENGTH
+
+    fun submit() {
+        checked = true
+        if (!weak && password == repeated) onPassword(password)
+    }
+    FormDialog(title, submission, onClose, ::submit) {
+        LabeledField(
+            texts.backupPassword,
+            password,
+            { password = it },
+            "backup-password",
+            password = true,
+            note = texts.passwordHint,
+            error = texts.errorWeakPassword.takeIf { checked && weak },
+            startsFocused = true,
+        )
+        LabeledField(
+            texts.repeatPassword,
+            repeated,
+            { repeated = it },
+            "backup-password-again",
+            password = true,
+            error = texts.errorRepeatPassword.takeIf { checked && password != repeated },
+            onSubmit = ::submit,
+        )
+        Muted(texts.encryptNote)
+    }
 }
 
 @Composable
@@ -165,7 +260,10 @@ fun RestoreFileButton(
         texts.restoreFile,
         {
             submission.run {
-                chosen = installation.pickBackup()?.let { Restoring(it, it.substringAfterLast('\\')) }
+                chosen =
+                    installation.pickBackup()?.let {
+                        Restoring(it, it.substringAfterLast('\\'), installation.needsPassword(it))
+                    }
             }
         },
         modifier.testTag("restore-file"),
@@ -177,6 +275,7 @@ fun RestoreFileButton(
 private class Restoring(
     val path: String,
     val name: String,
+    val asksPassword: Boolean,
 )
 
 @Composable
@@ -188,11 +287,28 @@ private fun RestoreDialog(
 ) {
     val texts = LocalTexts.current
     val submission = rememberSubmission(state)
-    ConfirmDialog(texts.restore, texts.restoreQuestion(backup.name), texts.yesRestore, submission, onClose) {
+    var password by remember { mutableStateOf("") }
+
+    fun restore() {
+        if (backup.asksPassword && password.isEmpty()) return
         submission.run {
-            installation.restore(backup.path)
+            installation.restore(backup.path, password.takeIf { backup.asksPassword })
             onClose()
             state.endRestored()
+        }
+    }
+    FormDialog(texts.restore, submission, onClose, ::restore, texts.yesRestore, danger = true) {
+        Muted(texts.restoreQuestion(backup.name))
+        if (backup.asksPassword) {
+            LabeledField(
+                texts.backupPassword,
+                password,
+                { password = it },
+                "backup-password",
+                password = true,
+                startsFocused = true,
+                onSubmit = ::restore,
+            )
         }
     }
 }

@@ -51,7 +51,26 @@ class LocalApp(
             settings[BACKUP_FOLDER] = value.path
         }
 
-    val backups = BackupFiles({ backupFolder }, clock)
+    private val backupKey get() = settings[BACKUP_KEY]?.let(BackupKey::ofText)
+
+    val backups = BackupFiles({ backupFolder }, clock) { backupKey }
+
+    val encryptsBackups: Boolean get() = settings[BACKUP_KEY] != null
+
+    /**
+     * The backups from now on need [password], or none if it is null. One is made at once: the last backup is always one
+     * that this computer can open by itself.
+     */
+    suspend fun encryptBackups(password: String?) {
+        val before = settings[BACKUP_KEY]
+        settings[BACKUP_KEY] = password?.let { BackupKey.create(it).toText() }
+        try {
+            backUp()
+        } catch (failure: Throwable) {
+            settings[BACKUP_KEY] = before
+            throw failure
+        }
+    }
 
     suspend fun start() {
         checkPort()
@@ -83,11 +102,17 @@ class LocalApp(
 
     suspend fun backUp() = backups.save(checkNotNull(database), BackupKind.MANUAL)
 
-    suspend fun restore(file: File) = backups.restore(file, checkNotNull(database), checkNotNull(backend))
+    suspend fun restore(
+        file: File,
+        password: String? = null,
+    ) = backups.restore(file, checkNotNull(database), checkNotNull(backend), password)
+
+    /** The last backup that does not need to ask for a password. */
+    fun lastUsable(): File? = backups.all().map { File(it.path) }.firstOrNull { !backups.needsPassword(it) }
 
     /** Starts again with the last backup. The database that does not work stays in its folder, with another name. */
     suspend fun recover() {
-        val last = File(backups.all().first().path)
+        val last = checkNotNull(lastUsable()) { "There is no backup that can be opened" }
         stop()
         if (folder.database.exists()) {
             val moment = LocalDateTime.now(clock).format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
@@ -153,6 +178,7 @@ class LocalApp(
         const val STOP_MS = 2_000L
         const val LAST_VERSION = "lastVersion"
         const val BACKUP_FOLDER = "backupFolder"
+        const val BACKUP_KEY = "backupKey"
         const val SECRET_BYTES = 32
 
         fun secret(): String = HexFormat.of().formatHex(ByteArray(SECRET_BYTES).also(SecureRandom()::nextBytes))

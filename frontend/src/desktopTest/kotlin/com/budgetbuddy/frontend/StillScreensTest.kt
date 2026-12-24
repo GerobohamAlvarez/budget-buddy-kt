@@ -268,6 +268,9 @@ class StillScreensTest {
     fun `the import stays still`() = page("/import", "choose-file")
 
     @Test
+    fun `the password of the backups fits`() = dialog("/profile", "tab-backups", "encrypt-backups")
+
+    @Test
     fun `the profile stays still`() = page("/profile", "profile-save", "password", "assistants", "backups")
 
     @Test

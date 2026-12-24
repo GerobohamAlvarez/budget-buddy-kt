@@ -8,8 +8,19 @@ interface Installation {
 
     suspend fun backUp()
 
+    val encryptsBackups: Boolean
+
+    /** From now on a backup opens in another computer only with [password]; with null, without any. */
+    suspend fun encryptBackups(password: String?)
+
+    /** Whether the user has to write the password of the backup in [path] to restore it. */
+    suspend fun needsPassword(path: String): Boolean
+
     /** Replaces all the data of the app, of every user, with those of the backup in [path]. */
-    suspend fun restore(path: String)
+    suspend fun restore(
+        path: String,
+        password: String? = null,
+    )
 
     /** Lets the user choose the file of a backup; null if they give up. */
     suspend fun pickBackup(): String?
@@ -35,6 +46,7 @@ class BackupInfo(
     val path: String,
     val takenAt: String,
     val kind: BackupKind,
+    val encrypted: Boolean = false,
 )
 
 enum class BackupKind(
@@ -47,6 +59,9 @@ enum class BackupKind(
 }
 
 /** Something of the [Installation] did not work, and nothing changed. */
-class BackupException(
+open class BackupException(
     cause: Throwable? = null,
 ) : Exception(cause)
+
+/** The password is not that of the backup, or the file is damaged: nobody can tell which. */
+class WrongBackupPassword : BackupException()

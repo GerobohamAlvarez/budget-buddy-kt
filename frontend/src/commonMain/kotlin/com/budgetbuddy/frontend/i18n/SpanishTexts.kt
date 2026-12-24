@@ -863,7 +863,7 @@ object SpanishTexts : Texts {
     override val backups = "Copias de seguridad"
     override val backupsNote =
         "Se hace una al día y otra antes de cada actualización. Tienen los datos de todos los usuarios de " +
-            "este ordenador, sin cifrar. Si la carpeta está en otro disco o en la nube, también te sirven si se " +
+            "este ordenador. Si la carpeta está en otro disco o en la nube, también te sirven si se " +
             "rompe el ordenador."
     override val noBackups = "Aún no hay copias."
     override val backupFolderMissing = "No se encuentra la carpeta de las copias. Conecta el disco o elige otra."
@@ -888,6 +888,32 @@ object SpanishTexts : Texts {
     override val yesRestore = "Sí, restaurar"
     override val restored = "Datos recuperados. Entra con el correo y la contraseña que tenías en esa copia."
     override val errorBackup = "No se ha podido completar. Tus datos siguen como estaban."
+    override val errorBackupPassword =
+        "Esa no es la contraseña de esta copia, o el archivo está dañado. Tus datos siguen como " +
+            "estaban."
+    override val encryptBackups =
+        "Cifrar las copias"
+    override val backupPassword =
+        "Contraseña de las copias"
+    override val repeatPassword =
+        "Repite la contraseña"
+    override val errorRepeatPassword =
+        "Las dos contraseñas no coinciden."
+    override val encryptNote =
+        "Este ordenador la recuerda. En otro, o si borras los datos de la app, tendrás que " +
+            "escribirla para restaurar. Si la olvidas, nadie podrá abrir esas copias. Las que ya tienes " +
+            "siguen como están."
+    override val changeBackupPassword =
+        "Cambiar la contraseña de las copias"
+    override val stopEncrypting =
+        "Dejar de cifrar"
+    override val stopEncryptingQuestion =
+        "Las copias nuevas se podrán abrir sin contraseña. Las que ya están cifradas la seguirán " +
+            "necesitando, también en este ordenador."
+    override val encrypted =
+        "cifrada"
+    override val backupsEncrypted =
+        "Las copias nuevas se cifran con tu contraseña."
     override val startWithComputer = "Abrir al encender el ordenador"
     override val no = "No"
     override val yesHidden = "Sí, junto al reloj"

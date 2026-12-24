@@ -267,7 +267,7 @@ fun currencyOptions(): List<Pair<String, String>> =
 
 private const val LOGIN = "/login"
 private const val REGISTER = "/register"
-private const val MIN_PASSWORD_LENGTH = 10
+internal const val MIN_PASSWORD_LENGTH = 10
 private val FIELD_CODES =
     setOf(
         ErrorCodes.INVALID_NAME,

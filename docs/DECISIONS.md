@@ -160,7 +160,11 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
   consultas ya son suyas; pasar a SQLite sería reescribirlas. Viene de `embedded-postgres-binaries`, con las bibliotecas
   de Visual C++ del JDK al lado, porque un Windows nuevo puede no tenerlas.
 - Una copia guarda solo los eventos y las llamadas de los asistentes. Lo demás se calcula, así que una copia vale para
-  cualquier versión posterior de la app y de Postgres. No va cifrada.
+  cualquier versión posterior de la app y de Postgres.
+- Cifrar las copias es opcional: AES-256-GCM con una clave sacada de la contraseña (PBKDF2, 600.000 vueltas). La
+  contraseña no se guarda; la clave sí, en `settings.properties`, porque las copias automáticas no pueden preguntar. No
+  protege de quien ya entra en este ordenador, que tiene la base de datos al lado. Al activar, cambiar o quitar la
+  contraseña se hace una copia, para que la última siempre se abra aquí sin preguntar.
 - Las copias son de toda la app, no de un usuario, y no están en la API: ningún asistente puede hacerlas ni restaurarlas.
 - Pasar a otra versión mayor de Postgres exige crear la base de datos de nuevo y restaurar la copia de antes de
   actualizar: sus ficheros no son compatibles entre versiones mayores.

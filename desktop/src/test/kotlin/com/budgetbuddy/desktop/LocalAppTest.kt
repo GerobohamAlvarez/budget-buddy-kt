@@ -27,6 +27,7 @@ import com.budgetbuddy.api.NewTokenRequest
 import com.budgetbuddy.api.RegisterRequest
 import com.budgetbuddy.frontend.BackupException
 import com.budgetbuddy.frontend.BackupKind
+import com.budgetbuddy.frontend.WrongBackupPassword
 
 /** The whole app without its window, with the Postgres of the installer. */
 @EnabledOnOs(OS.WINDOWS)
@@ -122,6 +123,52 @@ class LocalAppTest {
             assertFailsWith<ApiException> { client(broken).login(LoginRequest("ana@example.com", "wrong password")) }
             client(broken).login(LoginRequest("ana@example.com", "correct horse"))
             Unit
+        }
+
+    @Test
+    fun `backups with a password open here by themselves, and in another computer with it`() =
+        runBlocking<Unit> {
+            val first = create()
+            first.start()
+            token = client(first).register(RegisterRequest("ana@example.com", "correct horse", "Ana")).token
+            client(first).openAccount(NewAccountRequest("Nómina", "bank", 10_000))
+            val installation = DesktopInstallation(first, "1.0.0")
+            installation.encryptBackups("battery staple")
+            val backup = installation.backups().backups.first()
+            assertTrue(backup.encrypted)
+            assertFalse(installation.needsPassword(backup.path))
+            assertFalse(folder.settings["backupKey"].orEmpty().contains("battery"))
+
+            // Without a folder to keep them nothing changes.
+            val good = first.backupFolder
+            first.backupFolder = File(temporary, "file").apply { writeText("not a folder") }
+            assertFailsWith<BackupException> { installation.encryptBackups(null) }
+            assertTrue(installation.encryptsBackups)
+            first.backupFolder = good
+
+            // The database breaks: the last backup comes back without asking.
+            first.stop()
+            assertTrue(File(folder.database, "global/pg_control").delete())
+            val broken = create()
+            assertFailsWith<IllegalStateException> { broken.start() }
+            broken.recover()
+            assertEquals(listOf("Nómina"), client(broken).names())
+            broken.stop()
+
+            val file = File(temporary, "copy.bbcopy").also { File(backup.path).copyTo(it) }
+            val other = DataFolder(File(temporary, "other"))
+            val port = ServerSocket(0).use { it.localPort }
+            val another = LocalApp(other, "1.0.0", port).also { app = it }
+            another.start()
+            val there = DesktopInstallation(another, "1.0.0")
+            assertTrue(there.needsPassword(file.path))
+            assertFailsWith<WrongBackupPassword> { there.restore(file.path, "battery stable") }
+            assertTrue(there.backups().backups.isEmpty())
+            there.restore(file.path, "battery staple")
+            token = null
+            val client = client(another)
+            token = client.login(LoginRequest("ana@example.com", "correct horse")).token
+            assertEquals(listOf("Nómina"), client.names())
         }
 
     @Test

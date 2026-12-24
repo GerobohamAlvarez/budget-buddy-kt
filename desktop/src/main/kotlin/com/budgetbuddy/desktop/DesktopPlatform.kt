@@ -26,6 +26,7 @@ import com.budgetbuddy.frontend.BackupList
 import com.budgetbuddy.frontend.ClientPlatform
 import com.budgetbuddy.frontend.Installation
 import com.budgetbuddy.frontend.PickedFile
+import com.budgetbuddy.frontend.WrongBackupPassword
 
 /** [ClientPlatform] of the app for Windows: the backend of this computer, and its files and clock. */
 class DesktopPlatform(
@@ -108,9 +109,18 @@ class DesktopInstallation(
 
     override suspend fun backUp() = attempt { app.backUp() }
 
-    override suspend fun restore(path: String) = attempt { app.restore(File(path)) }
+    override val encryptsBackups: Boolean get() = app.encryptsBackups
 
-    override suspend fun pickBackup(): String? = attempt { chooseFile("*.zip", app.backupFolder)?.path }
+    override suspend fun encryptBackups(password: String?) = attempt { app.encryptBackups(password) }
+
+    override suspend fun needsPassword(path: String) = attempt { app.backups.needsPassword(File(path)) }
+
+    override suspend fun restore(
+        path: String,
+        password: String?,
+    ) = attempt { app.restore(File(path), password) }
+
+    override suspend fun pickBackup(): String? = attempt { chooseFile("*.zip;*.bbcopy", app.backupFolder)?.path }
 
     override suspend fun chooseFolder(): Boolean =
         attempt {
@@ -131,6 +141,8 @@ class DesktopInstallation(
             withContext(Dispatchers.IO) { action() }
         } catch (cancelled: CancellationException) {
             throw cancelled
+        } catch (_: BackupLocked) {
+            throw WrongBackupPassword()
         } catch (failure: Exception) {
             LoggerFactory.getLogger("desktop").error("It did not work", failure)
             throw BackupException(failure)

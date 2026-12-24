@@ -862,7 +862,7 @@ object EnglishTexts : Texts {
     override val backups = "Backups"
     override val backupsNote =
         "One is made each day and another before each update. They have the data of every user of this " +
-            "computer, not encrypted. If the folder is in another disk or in the cloud, they also help if the " +
+            "computer. If the folder is in another disk or in the cloud, they also help if the " +
             "computer breaks."
     override val noBackups = "There are no backups yet."
     override val backupFolderMissing =
@@ -888,6 +888,32 @@ object EnglishTexts : Texts {
     override val yesRestore = "Yes, restore"
     override val restored = "Data restored. Sign in with the email and password you had in that backup."
     override val errorBackup = "It could not be completed. Your data are as they were."
+    override val errorBackupPassword =
+        "That is not the password of this backup, or the file is damaged. Your data are as they " +
+            "were."
+    override val encryptBackups =
+        "Encrypt the backups"
+    override val backupPassword =
+        "Password of the backups"
+    override val repeatPassword =
+        "Repeat the password"
+    override val errorRepeatPassword =
+        "The two passwords are not the same."
+    override val encryptNote =
+        "This computer remembers it. In another one, or if you delete the data of the app, you will " +
+            "have to write it to restore. If you forget it, nobody can open those backups. The ones you " +
+            "already have stay as they are."
+    override val changeBackupPassword =
+        "Change the password of the backups"
+    override val stopEncrypting =
+        "Stop encrypting"
+    override val stopEncryptingQuestion =
+        "New backups will open without a password. Those already encrypted will still need it, also " +
+            "in this computer."
+    override val encrypted =
+        "encrypted"
+    override val backupsEncrypted =
+        "New backups are encrypted with your password."
     override val startWithComputer = "Open when the computer starts"
     override val no = "No"
     override val yesHidden = "Yes, next to the clock"

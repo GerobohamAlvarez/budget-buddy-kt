@@ -798,6 +798,17 @@ interface Texts {
     val yesRestore: String
     val restored: String
     val errorBackup: String
+    val errorBackupPassword: String
+    val encryptBackups: String
+    val backupPassword: String
+    val repeatPassword: String
+    val errorRepeatPassword: String
+    val encryptNote: String
+    val changeBackupPassword: String
+    val stopEncrypting: String
+    val stopEncryptingQuestion: String
+    val encrypted: String
+    val backupsEncrypted: String
     val startWithComputer: String
     val no: String
     val yesHidden: String
