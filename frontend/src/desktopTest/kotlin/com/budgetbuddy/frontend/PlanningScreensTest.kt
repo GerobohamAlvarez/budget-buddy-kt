@@ -7,9 +7,11 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
@@ -54,6 +56,7 @@ import com.budgetbuddy.api.ProposalDto
 import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.RecurrenceRequest
 import com.budgetbuddy.api.RuleCategoryRequest
+import com.budgetbuddy.api.RuleDto
 import com.budgetbuddy.api.RuleMatchesDto
 import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.SavingsGoalDto
@@ -209,9 +212,13 @@ class PlanningScreensTest {
             text("evolution-saved", "+6,00 €")
             click("tab-general")
             click("range-FORECAST")
-            waitForText("Diciembre 2027")
+            val end = hasContentDescription(", Diciembre 2027 ", substring = true)
+            waitUntil(timeoutMillis = PATIENCE) { onAllNodes(end).fetchSemanticsNodes().size == 1 }
             click("period-previous")
-            waitUntil { "month=2026-11" in server.sent("GET /api/reports/summary").last().query }
+            waitUntil(timeoutMillis = PATIENCE) {
+                "month=2026-11" in
+                    server.sent("GET /api/reports/summary").last().query
+            }
             onNodeWithTag("period").assertContentDescriptionEquals("Elegir periodo: Noviembre 2026")
         }
 
@@ -244,7 +251,7 @@ class PlanningScreensTest {
             waitForText("Se confirmarán 3 transacciones por un total de −2.100,00 €.")
             server.failures.clear()
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/recurrences").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/recurrences").size == 2 }
             assertEquals(1, server.sent("POST /api/transactions/r4/pay").size)
             assertEquals(1, server.sent("POST /api/transactions/r0/pay").size)
         }
@@ -294,7 +301,7 @@ class PlanningScreensTest {
                 )
             setContent { App(server.platform) }
             click("pay-Alquiler")
-            waitUntil { server.sent("GET /api/recurrences").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/recurrences").size == 2 }
             click("skip-Alquiler")
             waitForText("Alquiler saltada esta vez")
             assertEquals(1, server.sent("POST /api/transactions/r1/skip").size)
@@ -340,7 +347,7 @@ class PlanningScreensTest {
             choose("frequency", "yearly")
             onNodeWithTag("ends-on").performTextInput("23/12/2028")
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/recurrences").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/recurrences").size == 2 }
             assertEquals(
                 RecurrenceRequest("bank", "salary", 185_000, "Nómina", "yearly", "2026-12-23", "2028-12-23"),
                 server.body("POST /api/recurrences"),
@@ -349,7 +356,7 @@ class PlanningScreensTest {
             click("dialog-delete")
             waitForText("Sí, detener")
             click("dialog-submit")
-            waitUntil { server.sent("DELETE /api/recurrences/g").size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("DELETE /api/recurrences/g").size == 1 }
         }
 
     @Test
@@ -368,11 +375,11 @@ class PlanningScreensTest {
             waitForTag("budget-limit-error")
             onNodeWithTag("budget-limit").performTextInput("120,5")
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/budgets").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/budgets").size == 2 }
             assertEquals(BudgetRequest(12_050), server.body("PUT /api/budgets/travel"))
             click("edit-Comida")
             click("dialog-delete")
-            waitUntil { server.sent("DELETE /api/budgets/food").size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("DELETE /api/budgets/food").size == 1 }
         }
 
     @Test
@@ -409,7 +416,7 @@ class PlanningScreensTest {
             choose("goal-account", "bank")
             onNodeWithTag("goal-saved").assertDoesNotExist()
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/goals").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/goals").size == 2 }
             assertEquals(
                 SavingsGoalRequest("Casa", 500_000, "2027-12-31", 0, "bank", "home", "#BE185D"),
                 server.body("POST /api/goals"),
@@ -417,19 +424,19 @@ class PlanningScreensTest {
             click("edit-Viaje")
             onNodeWithTag("goal-saved").performTextReplacement("150")
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/goals").size == 3 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/goals").size == 3 }
             assertEquals(15_000, server.body<SavingsGoalRequest>("PUT /api/goals/trip").savedMinor)
             click("edit-Viaje")
             click("dialog-delete")
             click("undo")
-            waitUntil { server.sent("POST /api/goals").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/goals").size == 2 }
             onNodeWithTag("plan-Moto").assertDoesNotExist()
             click("complete-Coche")
-            waitUntil { server.sent("POST /api/goals/car/complete").size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/goals/car/complete").size == 1 }
             click("undo")
-            waitUntil { server.sent("POST /api/goals/car/reopen").size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/goals/car/reopen").size == 1 }
             click("reopen-Moto")
-            waitUntil { server.sent("POST /api/goals/done/reopen").size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/goals/done/reopen").size == 1 }
         }
 
     @Test
@@ -441,7 +448,7 @@ class PlanningScreensTest {
             click("kind-transfer")
             onNodeWithTag("amount").performTextInput("50")
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/transactions").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/transactions").size == 2 }
             assertEquals(TransferRequest("bank", "cash", 5_000, "2026-12-23"), server.body("POST /api/transfers"))
             click("export")
         }
@@ -452,7 +459,7 @@ class PlanningScreensTest {
             val server = server("/transactions?month=2026-12&kind=expense", "GET /api/transactions/export" to { "a,b" })
             setContent { App(server.platform) }
             click("export")
-            waitUntil { server.platform.savedFiles == mapOf("budget-buddy.csv" to "a,b") }
+            waitUntil(timeoutMillis = PATIENCE) { server.platform.savedFiles == mapOf("budget-buddy.csv" to "a,b") }
             assertEquals("month=2026-12&kind=expense", server.sent("GET /api/transactions/export").single().query)
         }
 
@@ -467,7 +474,7 @@ class PlanningScreensTest {
             waitForTag("error")
             click("dialog-cancel")
             click("restore-Vieja")
-            waitUntil { server.sent("GET /api/accounts").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/accounts").size == 2 }
         }
 
     @Test
@@ -479,7 +486,10 @@ class PlanningScreensTest {
             click("dialog-delete")
             waitForTag("replacement")
             click("dialog-submit")
-            waitUntil { server.sent("DELETE /api/categories/food").singleOrNull()?.query == "replacement=home" }
+            waitUntil(timeoutMillis = PATIENCE) {
+                server.sent("DELETE /api/categories/food").singleOrNull()?.query ==
+                    "replacement=home"
+            }
         }
 
     @Test
@@ -511,6 +521,8 @@ class PlanningScreensTest {
                     "/import",
                     "POST /api/imports/preview" to { json(preview) },
                     "POST /api/imports" to { "" },
+                    "GET /api/rules" to { json(listOf(RuleDto("m", "mercadona", "food"))) },
+                    "PUT /api/rules/m/category" to { "" },
                     "POST /api/rules" to { json(CreatedDto("rule")) },
                 )
             server.platform.file = PickedFile("banco.csv", "YQ==")
@@ -522,16 +534,19 @@ class PlanningScreensTest {
             onNodeWithTag("category-1").performScrollTo()
             choose("category-1", "home")
             waitForText("5 filas · 1 duplicadas · 0 sin categoría")
+            onNodeWithTag("category-0").performScrollTo()
+            choose("category-0", "home")
             onNodeWithTag("import").performScrollTo()
             click("import")
             waitForTag("import-done")
-            waitUntil { server.sent("POST /api/rules").isNotEmpty() }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/rules").isNotEmpty() }
             assertEquals(RuleRequest("Recibo luz", "home"), server.body("POST /api/rules"))
+            assertEquals(RuleCategoryRequest("home"), server.body("PUT /api/rules/m/category"))
             assertEquals(
                 ImportRequest(
                     "bank",
                     listOf(
-                        ImportRowDto("2026-12-01", "MERCADONA 12", -5_210, "food"),
+                        ImportRowDto("2026-12-01", "MERCADONA 12", -5_210, "home"),
                         ImportRowDto("2026-12-02", "Recibo luz 0012", -4_000, "home"),
                         ImportRowDto("2026-11-02", "Recibo luz 0011", -4_100, "home"),
                     ),
@@ -539,7 +554,7 @@ class PlanningScreensTest {
                 server.body("POST /api/imports"),
             )
             click("choose-file")
-            waitUntil { server.sent("POST /api/imports/preview").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/imports/preview").size == 2 }
             assertEquals(
                 StatementRequest("bank", "YQ==", 0, 1, 2, "dd/MM/yyyy"),
                 ApiJson.decodeFromString(server.sent("POST /api/imports/preview").last().body),
@@ -605,7 +620,7 @@ class PlanningScreensTest {
             click("dialog-submit")
             text("rule-text-error", "Ya tienes una regla con ese texto.")
             click("delete-uber")
-            waitUntil { server.sent("GET /api/rules").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/rules").size == 2 }
         }
 
     @Test
@@ -626,7 +641,7 @@ class PlanningScreensTest {
             choose("rule-category", "food")
             click("dialog-submit")
             waitForText("Ya tienes 3 transacciones con «uber» en otra categoría.")
-            click("apply-rule")
+            click("dialog-submit")
             waitForText("3 transacciones pasan a Comida")
             assertEquals(1, server.sent("POST /api/rules/rule/apply").size)
             onNodeWithTag("rule-offer").assertDoesNotExist()
@@ -670,20 +685,20 @@ class PlanningScreensTest {
             click("dialog-submit")
             text("issued-token", "bb_secret")
             click("copy-issued-token")
-            waitUntil { server.platform.copied == "bb_secret" }
+            waitUntil(timeoutMillis = PATIENCE) { server.platform.copied == "bb_secret" }
             click("copy-issued-command")
-            waitUntil {
+            waitUntil(timeoutMillis = PATIENCE) {
                 server.platform.copied
                     .orEmpty()
                     .endsWith("Bearer bb_secret\"")
             }
             assertEquals(NewTokenRequest("Mi Claude", "read_write"), server.body("POST /api/me/tokens"))
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/me/tokens").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/me/tokens").size == 2 }
             onNodeWithTag("revoke-Portátil").performScrollTo()
             click("revoke-Portátil")
             click("dialog-submit")
-            waitUntil { server.sent("DELETE /api/me/tokens/a").size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("DELETE /api/me/tokens/a").size == 1 }
         }
 
     @Test
@@ -692,7 +707,9 @@ class PlanningScreensTest {
             val today = AccessTokenDto("a", "Claude", "read", "2026-12-23", "2027-06-21")
             setContent { App(profileServer("GET /api/me/tokens" to { json(listOf(today)) }).platform) }
             click("tab-assistants")
-            waitUntil { onAllNodes(hasText("Creado hoy", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+            waitUntil(timeoutMillis = PATIENCE) {
+                onAllNodes(hasText("Creado hoy", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            }
             onNodeWithTag("new-token").performScrollTo()
             click("new-token")
             waitForTag("token-name")
@@ -710,12 +727,12 @@ class PlanningScreensTest {
             val server = profileServer("GET /api/me/tokens" to { json(tokens) }, "DELETE /api/me/tokens" to { "" })
             setContent { App(server.platform) }
             click("tab-assistants")
-            waitUntil {
+            waitUntil(timeoutMillis = PATIENCE) {
                 onAllNodes(
                     hasText("Caduca el 30/05/2027", substring = true),
                 ).fetchSemanticsNodes().isNotEmpty()
             }
-            waitUntil {
+            waitUntil(timeoutMillis = PATIENCE) {
                 onAllNodes(
                     hasText("Caducó el 23/12/2026", substring = true),
                 ).fetchSemanticsNodes().isNotEmpty()
@@ -725,7 +742,7 @@ class PlanningScreensTest {
             waitForTag("dialog-submit")
             assertEquals(0, server.sent("DELETE /api/me/tokens").size)
             click("dialog-submit")
-            waitUntil { server.sent("DELETE /api/me/tokens").size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("DELETE /api/me/tokens").size == 1 }
         }
 
     @Test
@@ -737,12 +754,15 @@ class PlanningScreensTest {
             waitForTag("ai-warning")
             click("new-token")
             choose("token-assistant", "LM_STUDIO")
-            waitUntil { onAllNodes(hasTestTag("ai-warning")).fetchSemanticsNodes().size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { onAllNodes(hasTestTag("ai-warning")).fetchSemanticsNodes().size == 2 }
             click("dialog-submit")
             waitForTag("copy-issued-command")
             assertEquals(NewTokenRequest("LM Studio", "advice"), server.body("POST /api/me/tokens"))
             click("copy-issued-command")
-            waitUntil { "\"Authorization\": \"Bearer bb_secret\"" in server.platform.copied.orEmpty() }
+            waitUntil(timeoutMillis = PATIENCE) {
+                "\"Authorization\": \"Bearer bb_secret\"" in
+                    server.platform.copied.orEmpty()
+            }
         }
 
     private val proposal =
@@ -774,15 +794,15 @@ class PlanningScreensTest {
             onNode(last).assertDoesNotExist()
             onNodeWithTag("all-of-p1").performScrollTo()
             click("all-of-p1")
-            waitUntil { onAllNodes(last).fetchSemanticsNodes().size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { onAllNodes(last).fetchSemanticsNodes().size == 1 }
             onNodeWithTag("approve-p1").performScrollTo()
             click("approve-p1")
-            waitUntil { server.sent("POST /api/me/proposals/p1/approve").size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/me/proposals/p1/approve").size == 1 }
             waitForText("Cambio aprobado")
-            waitUntil { server.sent("GET /api/me/proposals").size == 3 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/me/proposals").size == 3 }
             onNodeWithTag("discard-p2").performScrollTo()
             click("discard-p2")
-            waitUntil { server.sent("DELETE /api/me/proposals/p2").size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("DELETE /api/me/proposals/p2").size == 1 }
         }
 
     private val overview =
@@ -872,7 +892,7 @@ class PlanningScreensTest {
                 url = "http://localhost:8080/mcp"
                 http_headers = { "Authorization" = "Bearer bb_secret" }
                 """.trimIndent()
-            waitUntil { server.platform.copied == expected }
+            waitUntil(timeoutMillis = PATIENCE) { server.platform.copied == expected }
         }
 
     @Test
@@ -926,7 +946,7 @@ class PlanningScreensTest {
             waitForTag("backup-password")
             onNodeWithTag("backup-password").performTextInput("another one")
             click("dialog-submit")
-            waitUntil {
+            waitUntil(timeoutMillis = PATIENCE) {
                 onAllNodes(hasText("Esa no es la contraseña", substring = true)).fetchSemanticsNodes().isNotEmpty()
             }
             assertEquals(null, installation.restored)
@@ -992,11 +1012,37 @@ class PlanningScreensTest {
             waitForText("Ya tienes 2 transacciones con «uber» en otra categoría.")
             assertEquals(RuleCategoryRequest("home"), server.body("PUT /api/rules/r/category"))
             assertEquals(0, server.sent("DELETE /api/rules/r").size)
+            click("leave-them")
             click("edit-uber")
             onNodeWithTag("rule-text").performTextReplacement("uber eats")
             click("dialog-submit")
-            waitUntil { server.sent("DELETE /api/rules/r").isNotEmpty() }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("DELETE /api/rules/r").isNotEmpty() }
             assertEquals(RuleRequest("uber eats", "food"), server.body("POST /api/rules"))
+        }
+
+    @Test
+    fun `with many rules, the one that is edited and what it would change are in sight`() =
+        onComputer {
+            val rules = List(40) { RuleDto("r$it", "tienda $it", "food") }
+            val server = server("/categories", "GET /api/rules" to { json(rules) })
+            server.answers["PUT /api/rules/r39/category"] = { "" }
+            server.answers["GET /api/rules/r39/matches"] = { json(RuleMatchesDto(12)) }
+            server.answers["POST /api/rules/r39/apply"] = { "" }
+            setContent { App(server.platform) }
+            click("rules")
+            waitForTag("edit-tienda 39")
+            onNodeWithTag("edit-tienda 39").performScrollTo()
+            click("edit-tienda 39")
+            waitForTag("cancel-rule")
+            onNodeWithTag("rule-text").assertIsDisplayed()
+            choose("rule-category", "home")
+            click("dialog-submit")
+            waitForTag("rule-offer")
+            onNodeWithTag("rule-offer").assertIsDisplayed()
+            click("dialog-submit")
+            waitForText("12 transacciones pasan a Casa")
+            onNodeWithTag("rule-applied").assertIsDisplayed()
+            assertEquals(1, server.sent("POST /api/rules/r39/apply").size)
         }
 
     @Test
@@ -1028,13 +1074,16 @@ class PlanningScreensTest {
             click("tab-general")
 
             click("period-all")
-            waitUntil { asked() == "to=2026-12-23" }
+            waitUntil(timeoutMillis = PATIENCE) { asked() == "to=2026-12-23" }
             click("period")
             click("period-previous-year")
             click("period-whole-year")
-            waitUntil { asked() == "from=2025-01-01&to=2025-12-31&againstFrom=2024-01-01&againstTo=2024-12-31" }
+            waitUntil(timeoutMillis = PATIENCE) {
+                asked() ==
+                    "from=2025-01-01&to=2025-12-31&againstFrom=2024-01-01&againstTo=2024-12-31"
+            }
             click("period-previous")
-            waitUntil { asked().startsWith("from=2024-01-01&to=2024-12-31") }
+            waitUntil(timeoutMillis = PATIENCE) { asked().startsWith("from=2024-01-01&to=2024-12-31") }
 
             click("period")
             click("period-dates")
@@ -1045,11 +1094,17 @@ class PlanningScreensTest {
             waitForText("La fecha final va después de la inicial.")
             onNodeWithTag("period-to").performTextReplacement("29/05/2024")
             click("dialog-submit")
-            waitUntil { asked() == "from=2024-05-20&to=2024-05-29&againstFrom=2024-05-10&againstTo=2024-05-19" }
+            waitUntil(timeoutMillis = PATIENCE) {
+                asked() ==
+                    "from=2024-05-20&to=2024-05-29&againstFrom=2024-05-10&againstTo=2024-05-19"
+            }
 
             click("period")
             click("period-month-2")
-            waitUntil { "month=2024-02" in server.sent("GET /api/reports/summary").last().query }
+            waitUntil(timeoutMillis = PATIENCE) {
+                "month=2024-02" in
+                    server.sent("GET /api/reports/summary").last().query
+            }
             waitForText("Ahorras el 33 % de lo que ingresas")
         }
 

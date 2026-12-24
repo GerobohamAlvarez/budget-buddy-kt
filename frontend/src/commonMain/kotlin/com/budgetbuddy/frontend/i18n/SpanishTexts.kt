@@ -300,7 +300,7 @@ object SpanishTexts : Texts {
         missing: Int,
     ): String = "$total filas · $duplicated duplicadas · $missing sin categoría"
 
-    override val createRules = "Crear reglas con las categorías que asigne ahora"
+    override val createRules = "Guardar como reglas las categorías que asigne ahora"
 
     override fun importRows(count: Int): String = "Importar $count transacciones"
 
@@ -576,8 +576,28 @@ object SpanishTexts : Texts {
     override val becomesTransfer = "Al guardar pasa a ser una transferencia: deja de contar como gasto o ingreso."
     override val stopsBeingTransfer = "Al guardar deja de ser una transferencia y cuenta como gasto o ingreso."
     override val alikeTitle = "¿Cambiar también las demás?"
-    override val alikeSaved = "La que has editado ya está guardada."
     override val alikeRule = "Usar esa categoría en lo próximo que importe"
+    override val changeRules = "Sí, cambiar"
+    override val categorySaved = "El cambio que acabas de hacer ya está guardado."
+
+    override fun staleRulesTitle(count: Int): String =
+        if (count == 1) "¿Cambiar también la regla?" else "¿Cambiar también las reglas?"
+
+    override fun staleRules(
+        rules: List<String>,
+        category: String,
+    ): String {
+        val names = rules.joinToString { "«$it»" }
+        return if (rules.size == 1) {
+            "Al importar, tu regla $names pone otra categoría. ¿Que ponga $category a partir de ahora?"
+        } else {
+            "Al importar, tus reglas $names ponen otra categoría. ¿Que pongan $category a partir de ahora?"
+        }
+    }
+
+    override fun alsoItsRule(rule: String): String = "Cambiar también la regla «$rule» para lo próximo que importe"
+
+    override val leaveThem = "Dejarlas como están"
     override val stopEditing = "Dejar de editar"
     override val createCategoryHere = "+ Nueva categoría"
     override val seeMissing = "Ver solo las que faltan"
@@ -825,6 +845,7 @@ object SpanishTexts : Texts {
     override fun pricesLoaded(count: Int): String = if (count == 1) "1 valor cargado" else "$count valores cargados"
 
     override val inAccounts = "En cuentas"
+    override val inBalance = "Saldo"
     override val inFunds = "En fondos"
     override val unsoldGain = "Ganancia sin vender"
     override val forecastFundsNote = "La previsión cuenta los fondos por lo que te costaron."

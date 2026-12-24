@@ -22,9 +22,11 @@ import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.CreatedDto
 import com.budgetbuddy.api.DayTotalDto
 import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.FundDto
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
 import com.budgetbuddy.api.OpeningBalanceRequest
+import com.budgetbuddy.api.PortfolioDto
 import com.budgetbuddy.api.ReassignRequest
 import com.budgetbuddy.api.RuleCategoryRequest
 import com.budgetbuddy.api.RuleDto
@@ -89,11 +91,29 @@ class LedgerScreensTest {
             choose("account-type", "savings")
             onNodeWithTag("account-balance").performTextInput("-1.200,5")
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/accounts").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/accounts").size == 2 }
             assertEquals(
                 NewAccountRequest("Ahorro", "savings", -120_050),
                 ApiJson.decodeFromString(server.sent("POST /api/accounts").single().body),
             )
+        }
+
+    @Test
+    fun `the funds count in the net worth and in their account`() =
+        onComputer {
+            val server = server("/accounts")
+            val priced = FundDto("f1", "World", "IE000ZYRH0Q7", "bank", "10", 40_000, 45_000)
+            val unpriced = priced.copy(id = "f2", costMinor = 10_000, valueMinor = null)
+            server.answers["GET /api/funds"] = { json(PortfolioDto(listOf(priced, unpriced))) }
+            setContent { App(server.platform) }
+            waitForTag("net-worth")
+            onNodeWithTag("net-worth").assertTextEquals("1.734,50 €")
+            onNodeWithTag("in-accounts").assertTextEquals("1.184,50 €")
+            onNodeWithTag("in-funds").assertTextEquals("550,00 €")
+            onNodeWithTag("unsold-gain").assertTextEquals("+50,00 €")
+            onNodeWithTag("balance-Banco").assertTextEquals("1.784,50 €")
+            onNode(hasText("1.234,50 €")).assertExists()
+            onNodeWithTag("balance-Visa").assertTextEquals("−50,00 €")
         }
 
     @Test
@@ -133,7 +153,7 @@ class LedgerScreensTest {
             click("color-#15803D")
             click("icon-food")
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/categories").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/categories").size == 2 }
             assertEquals(1, server.sent("PUT /api/categories/food/color").size)
             assertEquals(1, server.sent("PUT /api/categories/food/icon").size)
             assertEquals(0, server.sent("PUT /api/categories/food/name").size)
@@ -162,7 +182,7 @@ class LedgerScreensTest {
             onNodeWithTag("category-error").assertExists()
             choose("category", "salary")
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/transactions").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/transactions").size == 2 }
             assertEquals(
                 TransactionRequest("visa", "salary", 1_250, "2026-12-05", "Premio"),
                 ApiJson.decodeFromString(server.sent("POST /api/transactions").single().body),
@@ -185,7 +205,7 @@ class LedgerScreensTest {
             onNodeWithTag("date").assert(hasText("30/11/2026"))
             choose("category", "food")
             click("dialog-submit")
-            waitUntil { server.sent("POST /api/transactions").size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/transactions").size == 1 }
             val sent = ApiJson.decodeFromString<TransactionRequest>(server.sent("POST /api/transactions").single().body)
             assertEquals("visa" to "2026-11-30", sent.accountId to sent.date)
         }
@@ -225,7 +245,7 @@ class LedgerScreensTest {
             click("undo")
             waitForText("Deshecho")
             assertEquals(1, server.sent("POST /api/transactions/t1/restore").size)
-            waitUntil { server.sent("GET /api/transactions").size == 3 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/transactions").size == 3 }
             // And it goes away by itself, after some seconds that take longer to simulate on a busy computer.
             waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("notice")).fetchSemanticsNodes().isEmpty() }
         }
@@ -252,9 +272,9 @@ class LedgerScreensTest {
             setContent { App(server.platform) }
             waitForTag("filter-text")
             onNodeWithTag("filter-text").performTextInput("merca")
-            waitUntil { "text=merca" in server.sent("GET /api/transactions").last().query }
+            waitUntil(timeoutMillis = PATIENCE) { "text=merca" in server.sent("GET /api/transactions").last().query }
             click("filter-text-clear")
-            waitUntil { "month=2026-12" in server.sent("GET /api/transactions").last().query }
+            waitUntil(timeoutMillis = PATIENCE) { "month=2026-12" in server.sent("GET /api/transactions").last().query }
         }
 
     @Test
@@ -349,9 +369,9 @@ class LedgerScreensTest {
             waitForTag("filter-category")
             assertTrue("month=2026-12" in server.sent("GET /api/transactions").single().query)
             choose("filter-category", "food")
-            waitUntil { "category=food" in server.sent("GET /api/transactions").last().query }
+            waitUntil(timeoutMillis = PATIENCE) { "category=food" in server.sent("GET /api/transactions").last().query }
             onNodeWithTag("filter-text").performTextInput("merca dona")
-            waitUntil { "text=merca" in server.sent("GET /api/transactions").last().query }
+            waitUntil(timeoutMillis = PATIENCE) { "text=merca" in server.sent("GET /api/transactions").last().query }
             assertTrue("month" !in server.sent("GET /api/transactions").last().query)
             click("nav-accounts")
             waitForTag("net-worth")
@@ -359,7 +379,7 @@ class LedgerScreensTest {
             waitForTag("clear-filters")
             assertTrue("category=food" in server.platform.location)
             click("clear-filters")
-            waitUntil { "category" !in server.sent("GET /api/transactions").last().query }
+            waitUntil(timeoutMillis = PATIENCE) { "category" !in server.sent("GET /api/transactions").last().query }
         }
 
     @Test
@@ -371,7 +391,7 @@ class LedgerScreensTest {
             server.platform.newTransaction()
             waitForTag("dialog-body")
             click("dialog-cancel")
-            waitUntil { onAllNodesWithTag("dialog-body").fetchSemanticsNodes().isEmpty() }
+            waitUntil(timeoutMillis = PATIENCE) { onAllNodesWithTag("dialog-body").fetchSemanticsNodes().isEmpty() }
             // It is over the page the user had.
             onNodeWithTag("net-worth").assertExists()
         }
@@ -411,7 +431,7 @@ class LedgerScreensTest {
             click("kind-transfer")
             onNodeWithTag("converts").assertExists()
             click("dialog-submit")
-            waitUntil { server.sent("POST /api/transactions/t1/transfer").isNotEmpty() }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/transactions/t1/transfer").isNotEmpty() }
             assertEquals(
                 TransferRequest("bank", "visa", 6_420, "2026-12-22", "Mercadona"),
                 server.body("POST /api/transactions/t1/transfer"),
@@ -420,7 +440,7 @@ class LedgerScreensTest {
             click("kind-income")
             choose("category", "salary")
             click("dialog-submit")
-            waitUntil { server.sent("POST /api/transfers/t4/transaction").isNotEmpty() }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/transfers/t4/transaction").isNotEmpty() }
             assertEquals(
                 TransactionRequest("visa", "salary", 900, "2026-12-22", "Hucha"),
                 server.body("POST /api/transfers/t4/transaction"),
@@ -443,9 +463,52 @@ class LedgerScreensTest {
             waitForText("¿Cambiar también las demás?")
             assertEquals(1, server.sent("PUT /api/transactions/t1").size)
             click("dialog-submit")
-            waitUntil { server.sent("POST /api/transactions/category").isNotEmpty() }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/transactions/category").isNotEmpty() }
             assertEquals(ReassignRequest(listOf("t2"), "leisure"), server.body("POST /api/transactions/category"))
             assertEquals(RuleCategoryRequest("leisure"), server.body("PUT /api/rules/r/category"))
+        }
+
+    @Test
+    fun `without others like it, the rule is offered all the same`() =
+        onComputer {
+            transactions = transactions.map { it.copy(description = "Mercadona Valencia") }
+            val server = server("/transactions")
+            server.answers["GET /api/rules"] =
+                { json(listOf(RuleDto("r", "mercadona", "food"), RuleDto("i", "mercadona valencia", "salary"))) }
+            server.answers["PUT /api/rules/r/category"] = { "" }
+            setContent { App(server.platform) }
+            click("edit-Mercadona Valencia")
+            choose("category", "leisure")
+            click("dialog-submit")
+            waitForText("¿Cambiar también la regla?")
+            assertEquals(0, server.sent("PUT /api/rules/r/category").size)
+            click("dialog-submit")
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("PUT /api/rules/r/category").isNotEmpty() }
+            assertEquals(RuleCategoryRequest("leisure"), server.body("PUT /api/rules/r/category"))
+        }
+
+    @Test
+    fun `after changing several, their rules are offered too`() =
+        onComputer {
+            transactions = transactions +
+                TransactionDto("t2", "bank", "Banco", food, 900, "2026-12-22", "Uber", "expense")
+            val server = server("/transactions")
+            server.answers["GET /api/rules"] =
+                { json(listOf(RuleDto("r", "mercadona", "food"), RuleDto("u", "uber", "leisure"))) }
+            server.answers["PUT /api/rules/r/category"] = { "" }
+            server.answers["POST /api/transactions/category"] = { "" }
+            setContent { App(server.platform) }
+            click("select")
+            click("mark-Uber")
+            click("select-page")
+            click("change-category")
+            choose("category", "leisure")
+            click("dialog-submit")
+            waitForTag("stale-rules")
+            click("dialog-submit")
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("PUT /api/rules/r/category").isNotEmpty() }
+            assertEquals(RuleCategoryRequest("leisure"), server.body("PUT /api/rules/r/category"))
+            assertEquals(0, server.sent("PUT /api/rules/u/category").size)
         }
 
     @Test
@@ -457,15 +520,15 @@ class LedgerScreensTest {
             fun asked() = server.sent("GET /api/transactions").last().query
             click("period")
             click("period-pill-year")
-            waitUntil { "from=2026-01-01&to=2026-12-23" in asked() }
+            waitUntil(timeoutMillis = PATIENCE) { "from=2026-01-01&to=2026-12-23" in asked() }
             click("period")
             repeat(2) { click("period-previous-year") }
             click("period-whole-year")
-            waitUntil { "from=2024-01-01&to=2024-12-31" in asked() }
+            waitUntil(timeoutMillis = PATIENCE) { "from=2024-01-01&to=2024-12-31" in asked() }
             onNodeWithTag("filter-text").performTextInput("merca")
-            waitUntil { "text=merca" in asked() }
+            waitUntil(timeoutMillis = PATIENCE) { "text=merca" in asked() }
             assertTrue("from=2024-01-01&to=2024-12-31" in asked())
             click("clear-filters")
-            waitUntil { "month=2026-12" in asked() }
+            waitUntil(timeoutMillis = PATIENCE) { "month=2026-12" in asked() }
         }
 }

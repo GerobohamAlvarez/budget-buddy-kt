@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.sp
 import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.ReassignRequest
+import com.budgetbuddy.api.RuleDto
 import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionFilterDto
@@ -21,33 +22,43 @@ import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
-/** The other transactions with [text] that are not in [category], where one like them has just gone. */
+/** The transactions of the same merchant in another category, and the [rule] that gives another one to them. */
 class Alike(
     val text: String,
     val category: CategoryDto,
     val items: List<TransactionDto>,
+    val rule: RuleDto?,
+    /** There is no rule for them. */
+    val isNew: Boolean,
 )
 
 /** The most that the server changes at once. */
 private const val MAX_ALIKE = 200
 private const val MIN_TEXT = 2
 
-/** Those of the same merchant as [description], or null if there are none to change. */
+/** What else could go to [category], as [transaction] has: others like it and its rule. Null if there is nothing. */
 suspend fun AppState.findAlike(
-    id: String,
-    description: String,
+    transaction: TransactionDto,
     category: CategoryDto,
     accounts: List<AccountDto>,
+    categories: List<CategoryDto>,
 ): Alike? {
+    val description = transaction.description
+    val rules = api.rules()
+    val rule = rules.against(category, listOf(description), categories).firstOrNull()
     val text = ImportDraft.ruleTextOf(description)
-    if (text.length < MIN_TEXT || !description.contains(text, ignoreCase = true)) return null
     val archived = accounts.filter { it.archived }.map { it.id }
     val items =
-        api
-            .transactions(TransactionFilterDto(kind = category.kind, text = text), MAX_ALIKE)
-            .items
-            .filter { it.id != id && it.category?.id != category.id && it.accountId !in archived }
-    return Alike(text, category, items).takeIf { items.isNotEmpty() }
+        if (text.length < MIN_TEXT || !description.contains(text, ignoreCase = true)) {
+            emptyList()
+        } else {
+            api
+                .transactions(TransactionFilterDto(kind = category.kind, text = text), MAX_ALIKE)
+                .items
+                .filter { it.id != transaction.id && it.category?.id != category.id && it.accountId !in archived }
+        }
+    val isNew = rules.none { description.contains(it.text, ignoreCase = true) }
+    return Alike(text, category, items, rule, isNew).takeIf { items.isNotEmpty() || rule != null }
 }
 
 /** Offers to change them as well, and to remember it for what is imported. */
@@ -57,8 +68,11 @@ fun AlikeDialog(
     alike: Alike,
     onClose: () -> Unit,
 ) {
+    if (alike.items.isEmpty() && alike.rule != null) {
+        return StaleRulesDialog(state, listOf(alike.rule), alike.category, onClose)
+    }
     val texts = LocalTexts.current
-    var createsRule by remember { mutableStateOf(true) }
+    var changesRule by remember { mutableStateOf(true) }
     val submission = rememberSubmission(state)
 
     fun submit() {
@@ -68,26 +82,22 @@ fun AlikeDialog(
                 before.forEach { (id, moved) -> state.api.reassignTransactions(ReassignRequest(moved, id)) }
             }
         submission.run(done) {
-            if (createsRule) state.remember(alike.text, alike.category.id)
+            if (changesRule) {
+                when {
+                    alike.rule != null -> state.api.changeRuleCategory(alike.rule.id, alike.category.id)
+                    alike.isNew -> state.api.createRule(RuleRequest(alike.text, alike.category.id))
+                }
+            }
             state.api.reassignTransactions(ReassignRequest(alike.items.map { it.id }, alike.category.id))
             onClose()
         }
     }
     FormDialog(texts.alikeTitle, submission, onClose, ::submit, texts.applyRule(alike.category.name), asks = true) {
         Muted(texts.ruleOffer(alike.items.size, alike.text))
-        CheckRow(texts.alikeRule, createsRule, { createsRule = it }, "alike-rule")
-        Muted(texts.alikeSaved, size = 13.sp)
-    }
-}
-
-/** A rule for [text]; if there is one, it changes its category. */
-private suspend fun AppState.remember(
-    text: String,
-    categoryId: String,
-) {
-    val rule = api.rules().firstOrNull { it.text.equals(text, ignoreCase = true) }
-    when {
-        rule == null -> api.createRule(RuleRequest(text, categoryId))
-        rule.categoryId != categoryId -> api.changeRuleCategory(rule.id, categoryId)
+        if (alike.rule != null || alike.isNew) {
+            val label = alike.rule?.let { texts.alsoItsRule(it.text) } ?: texts.alikeRule
+            CheckRow(label, changesRule, { changesRule = it }, "alike-rule")
+        }
+        Muted(texts.categorySaved, size = 13.sp)
     }
 }

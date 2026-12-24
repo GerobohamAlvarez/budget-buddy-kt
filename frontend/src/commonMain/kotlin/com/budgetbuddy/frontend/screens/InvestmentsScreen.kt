@@ -313,6 +313,7 @@ private fun ValuePanel(
                 .then(if (LocalNarrow.current) Modifier.height(200.dp) else Modifier.weight(1f)),
             before = history.size - days.size,
             against = days.map { it.costMinor },
+            dates = history.map { it.day },
         ) { index ->
             val point = days[index]
             val gain = point.valueMinor - point.costMinor
@@ -324,10 +325,6 @@ private fun ValuePanel(
                     TipLine(texts.difference, formats.money(gain, signed = true), color = gainColor(gain)),
                 ),
             )
-        }
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Muted(formats.day(history.first().day, state.today))
-            if (history.size > 1) Muted(formats.day(history.last().day, state.today))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             LegendLine(texts.whatTheyAreWorth, palette.positive, dashed = false)

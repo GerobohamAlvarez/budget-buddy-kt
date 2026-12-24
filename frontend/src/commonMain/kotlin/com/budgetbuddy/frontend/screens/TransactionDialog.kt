@@ -184,7 +184,7 @@ fun TransactionDialog(
                 transaction?.category != null && category != null && transaction.category?.id != category.id
             if (recategorized && !transfers && others.isEmpty()) {
                 // Without them the change is saved all the same.
-                state.attempt { alike = state.findAlike(transaction.id, description, category, accounts) }
+                state.attempt { alike = state.findAlike(transaction, category, accounts, categories) }
             }
             if (alike == null) onClose(true)
         }

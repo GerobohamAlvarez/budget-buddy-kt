@@ -1,7 +1,6 @@
 package com.budgetbuddy.frontend.screens
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.ktor.client.request.delete
 
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.ErrorCodes
@@ -37,7 +35,7 @@ import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
-/** What a new rule would change among the transactions that were already there. */
+/** What a new or changed rule would change among the transactions that were already there. */
 private class RuleOffer(
     val rule: RuleDto,
     val count: Int,
@@ -63,6 +61,7 @@ fun RulesDialog(
 
     fun edit(rule: RuleDto?) {
         edited = rule
+        applied = null
         text = rule?.text.orEmpty()
         categoryId = rule?.categoryId
         checked = false
@@ -104,60 +103,26 @@ fun RulesDialog(
     fun remove(rule: RuleDto) =
         submission.run {
             state.api.deleteRule(rule.id)
-            if (offer?.rule?.id == rule.id) offer = null
-            if (edited?.id == rule.id) edit(null)
             version++
         }
+    // One thing at a time: with many rules, what is under them or over them is out of sight.
+    val asked = offer
+    if (asked != null) {
+        val name = categories.firstOrNull { it.id == asked.rule.categoryId }?.name.orEmpty()
+        FormDialog(texts.rules, submission, onClose, { apply(asked) }, texts.applyRule(name)) {
+            Muted(texts.ruleOffer(asked.count, asked.rule.text), Modifier.testTag("rule-offer"))
+            LinkButton(texts.leaveThem, { offer = null }, "leave-them")
+        }
+        return
+    }
     FormDialog(
         texts.rules,
         submission,
         onClose,
         ::submit,
-        if (edited ==
-            null
-        ) {
-            texts.addRule
-        } else {
-            texts.save
-        },
+        if (edited == null) texts.addRule else texts.save,
         textCodes,
     ) {
-        Loaded(state, version, load = { state.api.rules() }) { rules ->
-            if (rules.isEmpty()) Muted(texts.noRules)
-            rules.forEach { rule ->
-                val category = categories.firstOrNull { it.id == rule.categoryId }
-                ListRow(
-                    rule.text,
-                    category?.name.orEmpty(),
-                    Modifier.testTag("rule-${rule.text}"),
-                    icon = { CategoryDisc(category) },
-                ) {
-                    LinkButton(
-                        texts.edit,
-                        { edit(rule) },
-                        "edit-${rule.text}",
-                        Modifier.padding(end = 16.dp),
-                        description = "${texts.edit} ${rule.text}",
-                    )
-                    LinkButton(
-                        texts.delete,
-                        { remove(rule) },
-                        "delete-${rule.text}",
-                        description = "${texts.delete} ${rule.text}",
-                        danger = true,
-                    )
-                }
-            }
-        }
-        offer?.let {
-            val name = categories.firstOrNull { category -> category.id == it.rule.categoryId }?.name.orEmpty()
-            Column(Modifier.testTag("rule-offer")) {
-                Muted(texts.ruleOffer(it.count, it.rule.text))
-                LinkButton(texts.applyRule(name), { apply(it) }, "apply-rule")
-            }
-        }
-        applied?.let { Muted(it, Modifier.testTag("rule-applied")) }
-        HorizontalDivider(color = LocalPalette.current.track)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LabeledField(
                 texts.ruleText,
@@ -181,6 +146,35 @@ fun RulesDialog(
         }
         if (edited == null) {
             Muted(texts.rulesNote, size = 13.sp)
+            applied?.let { Muted(it, Modifier.testTag("rule-applied")) }
+            HorizontalDivider(color = LocalPalette.current.track)
+            Loaded(state, version, load = { state.api.rules() }) { rules ->
+                if (rules.isEmpty()) Muted(texts.noRules)
+                rules.forEach { rule ->
+                    val category = categories.firstOrNull { it.id == rule.categoryId }
+                    ListRow(
+                        rule.text,
+                        category?.name.orEmpty(),
+                        Modifier.testTag("rule-${rule.text}"),
+                        icon = { CategoryDisc(category) },
+                    ) {
+                        LinkButton(
+                            texts.edit,
+                            { edit(rule) },
+                            "edit-${rule.text}",
+                            Modifier.padding(end = 16.dp),
+                            description = "${texts.edit} ${rule.text}",
+                        )
+                        LinkButton(
+                            texts.delete,
+                            { remove(rule) },
+                            "delete-${rule.text}",
+                            description = "${texts.delete} ${rule.text}",
+                            danger = true,
+                        )
+                    }
+                }
+            }
         } else {
             LinkButton(texts.stopEditing, { edit(null) }, "cancel-rule")
         }

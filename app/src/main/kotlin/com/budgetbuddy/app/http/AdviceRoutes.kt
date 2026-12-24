@@ -81,7 +81,7 @@ internal suspend fun Backend.financialOverview(userId: UserId): FinancialOvervie
         habits.expenseMinor,
         queryBus.ask(ListSpendingToReviewQuery(userId)).repeatedMonthlyMinor,
         available,
-        funds(userId).sumOf { it.valueMinor ?: 0 },
+        funds(userId).sumOf { it.valueMinor ?: it.costMinor },
         habits.cushionTenths,
         habits.dearest.run { MonthAmountsDto(month.toString(), incomeMinor, expenseMinor) },
         habits.spending.mapNotNull { spent ->

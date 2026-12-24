@@ -24,6 +24,7 @@ import io.ktor.client.request.get
 
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.ReassignRequest
+import com.budgetbuddy.api.RuleDto
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.Notice
@@ -138,6 +139,7 @@ private fun ChangeCategoryDialog(
     val texts = LocalTexts.current
     var categoryId by remember { mutableStateOf<String?>(null) }
     var checked by remember { mutableStateOf(false) }
+    var stale by remember { mutableStateOf(emptyList<RuleDto>()) }
     val submission = rememberSubmission(state)
     val choice = CategoryChoice(emptyList(), categories.filter { it.kind == items.first().kind }, "", categoryId)
 
@@ -152,8 +154,13 @@ private fun ChangeCategoryDialog(
             }
         submission.run(done) {
             state.api.reassignTransactions(ReassignRequest(items.map { it.id }, category.id))
-            onClose(true)
+            // Without them the change is made all the same.
+            state.attempt { stale = state.api.rules().against(category, items.map { it.description }, categories) }
+            if (stale.isEmpty()) onClose(true)
         }
+    }
+    choice.category?.takeIf { stale.isNotEmpty() }?.let { category ->
+        return StaleRulesDialog(state, stale, category) { onClose(true) }
     }
     FormDialog(texts.newCategoryOf(items.size), submission, { onClose(false) }, ::submit) {
         CategoryField(choice, checked, { categoryId = it })

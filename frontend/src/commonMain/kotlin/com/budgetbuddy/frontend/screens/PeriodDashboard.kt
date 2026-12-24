@@ -172,16 +172,13 @@ private fun WorthPanel(
             "${texts.yourMoney}: " +
                 worth.joinToString { "${formats.day(it.day, state.today)} ${formats.money(it.netWorthMinor)}" },
             Modifier.padding(top = 8.dp).then(if (phone) Modifier.height(200.dp) else Modifier.weight(1f)),
+            dates = worth.map { it.day },
         ) { index ->
             val point = worth[index]
             ChartTip(
                 formats.day(point.day, state.today),
                 listOf(TipLine(texts.yourMoney, formats.money(point.netWorthMinor), palette.positive)),
             )
-        }
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Muted(formats.day(worth.first().day, state.today))
-            Muted(formats.day(last.day, state.today))
         }
         last.fundsMinor?.let { Breakdown(last.netWorthMinor, it, last.fundsCostMinor ?: 0) }
     }

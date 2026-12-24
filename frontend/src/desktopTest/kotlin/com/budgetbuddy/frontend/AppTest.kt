@@ -72,10 +72,10 @@ class AppTest {
         onComputer {
             val server = FakeServer("/more", "POST /api/me/session" to { json(SessionDto("newer")) })
             setContent { App(server.platform) }
-            waitUntil { server.platform.storage["bb.token"] == "newer" }
-            waitUntil { server.sent("GET /api/me").isNotEmpty() }
+            waitUntil(timeoutMillis = PATIENCE) { server.platform.storage["bb.token"] == "newer" }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/me").isNotEmpty() }
             click("nav-accounts")
-            waitUntil { server.sent("GET /api/accounts").isNotEmpty() }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/accounts").isNotEmpty() }
             assertEquals(1, server.sent("POST /api/me/session").size)
         }
 

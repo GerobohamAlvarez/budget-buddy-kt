@@ -78,12 +78,12 @@ class IdentityScreensTest {
 
     private fun platform(vararg stored: Pair<String, String>) = FakePlatform(*stored) { server(it) }
 
-    private fun ComposeUiTest.waitForTag(tag: String) = waitUntil { nodes(tag) > 0 }
+    private fun ComposeUiTest.waitForTag(tag: String) = waitUntil(timeoutMillis = PATIENCE) { nodes(tag) > 0 }
 
     private fun ComposeUiTest.nodes(tag: String) = onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().size
 
     private fun ComposeUiTest.waitForText(text: String) =
-        waitUntil { onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = PATIENCE) { onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun `signs in after a wrong password`() =
@@ -139,7 +139,10 @@ class IdentityScreensTest {
             waitForText("Profile and preferences")
             onNodeWithTag("pref-theme").performClick()
             onNodeWithTag("pref-theme-dark").performClick()
-            waitUntil { platform.storage["bb.theme"] == "dark" && requests.count { "preferences" in it } == 2 }
+            waitUntil(timeoutMillis = PATIENCE) {
+                platform.storage["bb.theme"] == "dark" &&
+                    requests.count { "preferences" in it } == 2
+            }
             onNodeWithTag("profile-name").performTextReplacement("Ana B")
             onNodeWithTag("profile-save").performClick()
             waitForTag("profile-saved")

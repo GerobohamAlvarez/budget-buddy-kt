@@ -119,7 +119,7 @@ class InvestmentScreensTest {
             ) = PortfolioPointDto("2026-12-${day.toString().padStart(2, '0')}", value, if (value == 0L) 0 else 17_248)
             portfolio = PortfolioDto(listOf(world), List(22) { day(it + 1, if (it < 11) 0 else 17_000L + it) })
             setContent { App(server("/investments").platform) }
-            waitForText("1 de diciembre")
+            waitForTag("funds-value")
             val chart = onNode(hasContentDescription("Valor de tus fondos", substring = true))
             chart.performMouseInput { moveTo(Offset(width * 0.98f, height / 2f)) }
             waitForText("170,21 €")
@@ -191,7 +191,7 @@ class InvestmentScreensTest {
             waitForText("Guardar igualmente")
             server.failures.clear()
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/funds").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/funds").size == 2 }
             assertEquals(OrderRequest("buy", "2026-12-23", 20_000, "12.4200", true), server.body(route))
         }
 
@@ -212,7 +212,7 @@ class InvestmentScreensTest {
             waitForTag("order-units-error")
             server.failures.clear()
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/funds").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/funds").size == 2 }
             assertEquals(OrderRequest("sell", "2026-12-10", 13_000, "8.0000"), server.body("PUT $route"))
             click("order-o2")
             click("dialog-delete")
@@ -287,7 +287,7 @@ class InvestmentScreensTest {
             assertEquals(0, server.sent(route).size)
             onNodeWithTag("order-executed").performTextReplacement("21/12/2026")
             click("dialog-submit")
-            waitUntil { server.sent(route).size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent(route).size == 1 }
             val expected = OrderRequest("buy", "2026-12-23", 20_000, "12.42", executedOn = "2026-12-21")
             assertEquals(expected, server.body(route))
         }
@@ -385,7 +385,7 @@ class InvestmentScreensTest {
             choose("order-source", "bank")
             server.failures["POST /api/transfers"] = ErrorCodes.ACCOUNT_NOT_FOUND
             click("dialog-submit")
-            waitUntil { server.sent("POST /api/transfers").size == 1 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("POST /api/transfers").size == 1 }
             waitForIdle()
             server.failures.clear()
             server.answers["POST /api/transfers"] = { json(CreatedDto("move")) }

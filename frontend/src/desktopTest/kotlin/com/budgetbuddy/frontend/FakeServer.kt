@@ -23,6 +23,7 @@ import com.budgetbuddy.api.ApiJson
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.ErrorDto
 import com.budgetbuddy.api.FinancialOverviewResponse
+import com.budgetbuddy.api.PortfolioDto
 import com.budgetbuddy.api.PreferencesDto
 import com.budgetbuddy.api.ProfileDto
 
@@ -46,6 +47,7 @@ class FakeServer(
             "GET /api/me" to { json(ProfileDto("ana@example.com", "Ana", PreferencesDto(), false)) },
             "GET /api/me/about" to { json(AboutUserDto()) },
             "GET /api/me/proposals" to { "[]" },
+            "GET /api/funds" to { json(PortfolioDto(emptyList())) },
             "GET /api/reports/overview" to { json(FinancialOverviewResponse(null)) },
             *routes,
         )
@@ -75,11 +77,16 @@ class FakeServer(
 
 inline fun <reified T> json(value: T): String = ApiJson.encodeToString(value)
 
-@OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.waitForTag(tag: String) = waitUntil { onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+/** How long a test waits for something: more than the usual second, as the computer can be building the rest. */
+const val PATIENCE = 5_000L
 
 @OptIn(ExperimentalTestApi::class)
-fun ComposeUiTest.waitForText(text: String) = waitUntil { onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+fun ComposeUiTest.waitForTag(tag: String) =
+    waitUntil(timeoutMillis = PATIENCE) { onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty() }
+
+@OptIn(ExperimentalTestApi::class)
+fun ComposeUiTest.waitForText(text: String) =
+    waitUntil(timeoutMillis = PATIENCE) { onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
 /** Waits for the element and clicks it. */
 @OptIn(ExperimentalTestApi::class)

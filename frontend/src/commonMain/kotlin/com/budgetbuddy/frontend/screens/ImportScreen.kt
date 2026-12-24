@@ -29,10 +29,7 @@ import androidx.compose.ui.unit.sp
 import io.ktor.client.request.request
 
 import com.budgetbuddy.api.AccountDto
-import com.budgetbuddy.api.ApiException
 import com.budgetbuddy.api.CategoryDto
-import com.budgetbuddy.api.ErrorCodes
-import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.StatementPreviewDto
 import com.budgetbuddy.api.StatementRequest
 import com.budgetbuddy.frontend.AppState
@@ -193,7 +190,13 @@ private fun Statement(
             preview = null
             file = null
             // Last, so a rule that fails cannot make anyone import the same rows again.
-            rules.forEach { state.createRuleIfNew(it) }
+            if (rules.isNotEmpty()) {
+                val known = state.api.rules()
+                rules.forEach { rule ->
+                    val category = options.categories.firstOrNull { it.id == rule.categoryId } ?: return@forEach
+                    state.remember(rule.text, category, known, options.categories)
+                }
+            }
         }
     }
     var creatingFor by remember { mutableStateOf<Int?>(null) }
@@ -298,14 +301,6 @@ private fun AppState.rememberColumns(
     "columns.$accountId",
     preview.run { "$dateColumn|$descriptionColumn|$amountColumn|$dateFormat" },
 )
-
-private suspend fun AppState.createRuleIfNew(rule: RuleRequest) {
-    try {
-        api.createRule(rule)
-    } catch (failure: ApiException) {
-        if (failure.code != ErrorCodes.RULE_TEXT_TAKEN) throw failure
-    }
-}
 
 @Composable
 private fun ColumnsPanel(

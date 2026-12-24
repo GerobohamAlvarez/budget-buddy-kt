@@ -89,7 +89,7 @@ class PhoneTest {
             onNodeWithTag("amount").performTextInput("12,5")
             choose("category", "food")
             click("dialog-submit")
-            waitUntil { server.sent("GET /api/transactions").size == 2 }
+            waitUntil(timeoutMillis = PATIENCE) { server.sent("GET /api/transactions").size == 2 }
             assertEquals(
                 TransactionRequest("bank", "food", 1_250, "2026-12-23", ""),
                 ApiJson.decodeFromString(server.sent("POST /api/transactions").single().body),
@@ -105,12 +105,14 @@ class PhoneTest {
             click("search")
             waitForTag("filter-text")
             onNodeWithTag("filter-text").performTextInput("cena")
-            waitUntil { "text=cena" in server.sent("GET /api/transactions").last().query }
+            waitUntil(timeoutMillis = PATIENCE) { "text=cena" in server.sent("GET /api/transactions").last().query }
             runOnIdle { server.platform.goTo("/categories") }
             waitForTag("edit-Comida")
             click("filter-kind-income")
             waitForTag("edit-Salario")
-            waitUntil { onAllNodes(hasTestTag("edit-Comida")).fetchSemanticsNodes().isEmpty() }
+            waitUntil(
+                timeoutMillis = PATIENCE,
+            ) { onAllNodes(hasTestTag("edit-Comida")).fetchSemanticsNodes().isEmpty() }
         }
 
     @Test

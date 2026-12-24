@@ -302,7 +302,7 @@ object EnglishTexts : Texts {
         missing: Int,
     ): String = "$total rows · $duplicated duplicates · $missing without a category"
 
-    override val createRules = "Create rules with the categories I choose now"
+    override val createRules = "Keep as rules the categories I choose now"
 
     override fun importRows(count: Int): String = "Import $count transactions"
 
@@ -579,8 +579,28 @@ object EnglishTexts : Texts {
     override val becomesTransfer = "Once saved it is a transfer: it no longer counts as an expense or income."
     override val stopsBeingTransfer = "Once saved it is no longer a transfer: it counts as an expense or income."
     override val alikeTitle = "Change the others too?"
-    override val alikeSaved = "The one you edited is already saved."
     override val alikeRule = "Use that category in what I import next"
+    override val changeRules = "Yes, change"
+    override val categorySaved = "The change you have just made is already saved."
+
+    override fun staleRulesTitle(count: Int): String =
+        if (count == 1) "Change the rule too?" else "Change the rules too?"
+
+    override fun staleRules(
+        rules: List<String>,
+        category: String,
+    ): String {
+        val names = rules.joinToString { "“$it”" }
+        return if (rules.size == 1) {
+            "When you import, your rule $names gives another category. Should it give $category from now on?"
+        } else {
+            "When you import, your rules $names give another category. Should they give $category from now on?"
+        }
+    }
+
+    override fun alsoItsRule(rule: String): String = "Also change the rule “$rule” for what I import next"
+
+    override val leaveThem = "Leave them as they are"
     override val stopEditing = "Stop editing"
     override val createCategoryHere = "+ New category"
     override val seeMissing = "See only those missing"
@@ -826,6 +846,7 @@ object EnglishTexts : Texts {
     override fun pricesLoaded(count: Int): String = if (count == 1) "1 price loaded" else "$count prices loaded"
 
     override val inAccounts = "In accounts"
+    override val inBalance = "Balance"
     override val inFunds = "In funds"
     override val unsoldGain = "Unsold gain"
     override val forecastFundsNote = "The forecast counts the funds as what they cost you."

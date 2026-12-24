@@ -524,8 +524,20 @@ interface Texts {
     val becomesTransfer: String
     val stopsBeingTransfer: String
     val alikeTitle: String
-    val alikeSaved: String
     val alikeRule: String
+    val changeRules: String
+    val categorySaved: String
+
+    fun staleRulesTitle(count: Int): String
+
+    fun staleRules(
+        rules: List<String>,
+        category: String,
+    ): String
+
+    fun alsoItsRule(rule: String): String
+
+    val leaveThem: String
     val stopEditing: String
     val createCategoryHere: String
     val seeMissing: String
@@ -762,6 +774,7 @@ interface Texts {
     fun pricesLoaded(count: Int): String
 
     val inAccounts: String
+    val inBalance: String
     val inFunds: String
     val unsoldGain: String
     val forecastFundsNote: String

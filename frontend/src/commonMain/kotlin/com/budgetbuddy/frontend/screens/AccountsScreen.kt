@@ -1,5 +1,11 @@
 package com.budgetbuddy.frontend.screens
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -13,11 +19,13 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.FundDto
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.Notice
@@ -29,6 +37,7 @@ import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.theme.categoryColor
 import com.budgetbuddy.frontend.ui.CardGrid
+import com.budgetbuddy.frontend.ui.CellText
 import com.budgetbuddy.frontend.ui.Chevron
 import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.EmptyState
@@ -57,6 +66,26 @@ import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val CARDS_PER_ROW = 3
 
+private class AccountsData(
+    val accounts: List<AccountDto>,
+    private val funds: List<FundDto>,
+) {
+    /** A fund without prices yet is worth what it cost, as in the dashboard. */
+    val fundsMinor: Long = funds.sumOf { it.worthMinor }
+    val fundsCostMinor: Long = funds.sumOf { it.costMinor }
+
+    fun fundsOf(account: AccountDto): Long = funds.filter { it.accountId == account.id }.sumOf { it.worthMinor }
+
+    private val FundDto.worthMinor: Long get() = valueMinor ?: costMinor
+}
+
+private suspend fun AppState.loadAccounts(): AccountsData =
+    coroutineScope {
+        val accounts = async { api.accounts() }
+        val funds = async { api.portfolio().funds }
+        AccountsData(accounts.await(), funds.await())
+    }
+
 @Composable
 fun AccountsScreen(state: AppState) {
     val texts = LocalTexts.current
@@ -72,20 +101,31 @@ fun AccountsScreen(state: AppState) {
     PageHeader(texts.accounts, texts.accountsSubtitle) {
         NewButton(texts.newAccount, texts.newOne, "new-account") { creating = true }
     }
-    Loaded(state, version, load = { state.api.accounts() }) { accounts ->
+    Loaded(state, version, load = { state.loadAccounts() }) { data ->
+        val accounts = data.accounts
         if (accounts.isEmpty()) {
             Panel { EmptyState(texts.noAccounts, texts.noAccountsNote) }
         } else {
             val (archived, active) = accounts.partition { it.archived }
-            NetWorth(accounts)
+            NetWorth(data)
             if (LocalNarrow.current) {
-                Panel(spacing = 4.dp) { active.forEach { account -> AccountRow(account) { edited = account } } }
+                Panel(spacing = 4.dp) {
+                    active.forEach { account -> AccountRow(account, data.fundsOf(account)) { edited = account } }
+                }
             } else {
                 ScrollArea(Modifier.fillsPage(), 16.dp) {
                     CardGrid(
                         active,
                         CARDS_PER_ROW,
-                    ) { account, card -> AccountCard(state, account, { edited = account }, card) }
+                    ) { account, card ->
+                        AccountCard(
+                            state,
+                            account,
+                            data.fundsOf(account),
+                            { edited = account },
+                            card,
+                        )
+                    }
                     if (archived.isNotEmpty()) ArchivedPanel(state, archived) { version++ }
                 }
             }
@@ -97,10 +137,12 @@ fun AccountsScreen(state: AppState) {
 }
 
 @Composable
-private fun NetWorth(accounts: List<AccountDto>) {
+private fun NetWorth(data: AccountsData) {
+    val netWorthMinor = data.accounts.sumOf { it.balanceMinor } + data.fundsMinor
     Panel(spacing = 2.dp) {
         Muted(LocalTexts.current.netWorth)
-        Heading(LocalFormats.current.money(accounts.sumOf { it.balanceMinor }), Modifier.testTag("net-worth"))
+        Heading(LocalFormats.current.money(netWorthMinor), Modifier.testTag("net-worth"))
+        if (data.fundsMinor > 0) Breakdown(netWorthMinor, data.fundsMinor, data.fundsCostMinor)
     }
 }
 
@@ -171,19 +213,26 @@ private fun TransactionsLink(
 @Composable
 private fun AccountRow(
     account: AccountDto,
+    fundsMinor: Long,
     onEdit: () -> Unit,
 ) {
     val texts = LocalTexts.current
     val palette = LocalPalette.current
+    val formats = LocalFormats.current
+    val totalMinor = account.balanceMinor + fundsMinor
     ListRow(
         account.name,
-        texts.accountType(account.type),
+        if (fundsMinor > 0) {
+            "${texts.inBalance} ${formats.money(account.balanceMinor)}\n${texts.funds} ${formats.money(fundsMinor)}"
+        } else {
+            texts.accountType(account.type)
+        },
         action = RowAction("edit-${account.name}", "${texts.edit} ${account.name}", onEdit),
         icon = { AccountDisc(account) },
     ) {
         RowAmount(
-            LocalFormats.current.money(account.balanceMinor),
-            if (account.balanceMinor < 0) palette.danger else palette.text,
+            formats.money(totalMinor),
+            if (totalMinor < 0) palette.danger else palette.text,
         )
         Chevron()
     }
@@ -193,6 +242,7 @@ private fun AccountRow(
 private fun AccountCard(
     state: AppState,
     account: AccountDto,
+    fundsMinor: Long,
     onEdit: () -> Unit,
     modifier: Modifier,
 ) {
@@ -208,12 +258,24 @@ private fun AccountCard(
                     .semantics { contentDescription = "${texts.edit} ${account.name}" },
             )
         }
+        val formats = LocalFormats.current
+        val totalMinor = account.balanceMinor + fundsMinor
         Heading(
-            LocalFormats.current.money(account.balanceMinor),
+            formats.money(totalMinor),
             Modifier.testTag("balance-${account.name}"),
             size = 26.sp,
-            color = if (account.balanceMinor < 0) palette.danger else palette.text,
+            color = if (totalMinor < 0) palette.danger else palette.text,
         )
+        if (fundsMinor > 0) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                listOf(texts.inBalance to account.balanceMinor, texts.inFunds to fundsMinor).forEach { (name, minor) ->
+                    Column(Modifier.weight(1f)) {
+                        Muted(name, size = 13.sp)
+                        CellText(formats.money(minor), weight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
         TransactionsLink(state, account)
     }
 }

@@ -106,6 +106,7 @@ import com.budgetbuddy.frontend.ui.Tone
 import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.fillsPage
 import com.budgetbuddy.frontend.ui.glyph
+import com.budgetbuddy.frontend.ui.monthsAfter
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 internal const val LATEST = 4
@@ -424,19 +425,17 @@ private fun MoneyPanel(
         AreaChart(
             shown.map { it.second },
             palette.positive,
-            "${texts.yourMoney}: " + shown.joinToString { "${dayOf(it.first)} ${formats.money(it.second)}" },
+            "${texts.yourMoney}: " + shown.joinToString { "${dayOf(it.first)} ${formats.money(it.second)}" } +
+                ahead?.let { ", ${formats.month(forecast.targetMonth)} ${formats.money(it.first)}" }.orEmpty(),
             Modifier.padding(top = 8.dp).then(if (phone) Modifier.height(200.dp) else tall),
             ahead,
+            dates = shown.map { it.first } + monthsAfter(atMonth, ahead?.second ?: 0),
         ) { index ->
             val (title, amountMinor) =
                 shown.getOrNull(index)?.let { dayOf(it.first) to it.second }
                     ?: (formats.month(forecast!!.targetMonth) to forecast.targetMinor)
             val label = if (index < shown.size) texts.yourMoney else texts.outlook
             ChartTip(title, listOf(TipLine(label, formats.money(amountMinor), palette.positive)))
-        }
-        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-            Muted(dayOf(shown.first().first))
-            Muted(ahead?.let { formats.month(forecast.targetMonth) } ?: dayOf(shown.last().first))
         }
         if (phone) ranges()
         if (funds != null) {
