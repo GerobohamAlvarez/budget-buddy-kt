@@ -49,6 +49,7 @@ import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.CategorySpendingDto
 import com.budgetbuddy.api.EvolutionMonthDto
 import com.budgetbuddy.api.ForecastDto
+import com.budgetbuddy.api.MonthComparisonDto
 import com.budgetbuddy.api.MonthlySummaryDto
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionFilterDto
@@ -110,6 +111,7 @@ private class DashboardData(
     val pending: List<TransactionDto>,
     val accounts: List<AccountDto>,
     val categories: List<CategoryDto>,
+    val comparison: MonthComparisonDto,
 )
 
 @Composable
@@ -161,6 +163,7 @@ private suspend fun AppState.loadDashboard(month: String): DashboardData =
         val pending = async { api.transactions(TransactionFilterDto(status = "pending"), MAX_PENDING) }
         val accounts = async { api.accounts() }
         val categories = async { api.categories() }
+        val comparison = async { api.comparison(month) }
         DashboardData(
             summary.await(),
             budgets.await(),
@@ -170,6 +173,7 @@ private suspend fun AppState.loadDashboard(month: String): DashboardData =
             pending.await().items.sortedBy { it.date },
             accounts.await(),
             categories.await(),
+            comparison.await(),
         )
     }
 
@@ -188,6 +192,7 @@ private fun Overview(
         Alerts(state, data.budgets)
         SpendingPanel(data.summary.spending, whole)
         BudgetsPanel(state, data.budgets, whole)
+        ComparisonPanel(data.comparison, month)
         BarsPanel(data.evolution, whole)
         LatestPanel(state, month, data.latest, whole)
         ForecastPanel(data.forecast, whole)
@@ -207,6 +212,7 @@ private fun Overview(
         1f to { BudgetsPanel(state, data.budgets, it) },
         sameHeight = true,
     )
+    ComparisonPanel(data.comparison, month)
     SideBySide(
         1f to { BarsPanel(data.evolution, it) },
         1f to { LatestPanel(state, month, data.latest, it) },

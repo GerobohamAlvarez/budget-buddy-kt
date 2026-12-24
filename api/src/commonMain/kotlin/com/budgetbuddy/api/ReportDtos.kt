@@ -64,3 +64,19 @@ data class ForecastDto(
 data class ForecastResponse(
     val forecast: ForecastDto?,
 )
+
+/** What was spent in each category against its average in [averagedMonths] (`yyyy-MM`), the furthest over it first. */
+@Serializable
+data class MonthComparisonDto(
+    val averagedMonths: List<String> = emptyList(),
+    val categories: List<CategoryComparisonDto> = emptyList(),
+)
+
+/** [earlierMinor] has what was spent in each of the averaged months. */
+@Serializable
+data class CategoryComparisonDto(
+    val category: CategoryDto,
+    val amountMinor: Long,
+    val averageMinor: Long,
+    val earlierMinor: List<Long>,
+)

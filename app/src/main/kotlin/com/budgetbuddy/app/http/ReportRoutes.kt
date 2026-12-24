@@ -7,22 +7,27 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 
+import com.budgetbuddy.api.CategoryComparisonDto
 import com.budgetbuddy.api.CategorySpendingDto
 import com.budgetbuddy.api.EvolutionMonthDto
 import com.budgetbuddy.api.ForecastDto
 import com.budgetbuddy.api.ForecastResponse
 import com.budgetbuddy.api.MonthAmountsDto
 import com.budgetbuddy.api.MonthBalanceDto
+import com.budgetbuddy.api.MonthComparisonDto
 import com.budgetbuddy.api.MonthlySummaryDto
 import com.budgetbuddy.api.PendingDto
 import com.budgetbuddy.app.Backend
+import com.budgetbuddy.ledger.application.port.CategoryView
 import com.budgetbuddy.ledger.application.query.ListCategoriesQuery
 import com.budgetbuddy.reporting.application.port.MonthTotals
+import com.budgetbuddy.reporting.application.query.CompareMonthsQuery
 import com.budgetbuddy.reporting.application.query.Forecast
 import com.budgetbuddy.reporting.application.query.GetEvolutionQuery
 import com.budgetbuddy.reporting.application.query.GetMonthlySummaryQuery
 import com.budgetbuddy.reporting.application.query.GetSpendingByCategoryQuery
 import com.budgetbuddy.reporting.application.query.GetYearEndForecastQuery
+import com.budgetbuddy.reporting.application.query.MonthComparison
 import com.budgetbuddy.sharedkernel.domain.UserId
 
 fun Route.reportRoutes(backend: Backend) {
@@ -43,6 +48,11 @@ fun Route.reportRoutes(backend: Backend) {
             },
         )
     }
+    get("/reports/comparison") {
+        val month = call.monthOrCurrent(backend)
+        val comparison = backend.queryBus.ask(CompareMonthsQuery(call.userId, month))
+        call.respond(comparison?.toDto(backend.queryBus.ask(ListCategoriesQuery(call.userId))) ?: MonthComparisonDto())
+    }
     get("/reports/forecast") {
         call.respond(ForecastResponse(backend.queryBus.ask(GetYearEndForecastQuery(call.userId))?.toDto()))
     }
@@ -61,6 +71,18 @@ internal suspend fun Backend.monthlySummary(
         summary.pending.run { PendingDto(incomeMinor, expenseMinor, count) },
         spending.mapNotNull { spent ->
             categories[spent.categoryId]?.let { CategorySpendingDto(it.toDto(), spent.amountMinor) }
+        },
+    )
+}
+
+private fun MonthComparison.toDto(categories: List<CategoryView>): MonthComparisonDto {
+    val byId = categories.associateBy { it.categoryId }
+    return MonthComparisonDto(
+        averagedMonths.map { it.toString() },
+        this.categories.mapNotNull { compared ->
+            byId[compared.categoryId]?.let {
+                CategoryComparisonDto(it.toDto(), compared.amountMinor, compared.averageMinor, compared.earlierMinor)
+            }
         },
     )
 }

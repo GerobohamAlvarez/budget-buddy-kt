@@ -22,6 +22,8 @@ import com.budgetbuddy.reporting.application.command.ReportingCommand
 import com.budgetbuddy.reporting.application.port.CategoryTotal
 import com.budgetbuddy.reporting.application.port.MonthTotals
 import com.budgetbuddy.reporting.application.port.PendingTotals
+import com.budgetbuddy.reporting.application.query.CategoryComparison
+import com.budgetbuddy.reporting.application.query.CompareMonthsQuery
 import com.budgetbuddy.reporting.application.query.GetEvolutionQuery
 import com.budgetbuddy.reporting.application.query.GetMonthlySummaryQuery
 import com.budgetbuddy.reporting.application.query.GetSpendingByCategoryQuery
@@ -106,6 +108,23 @@ class ReportingContextTest :
                 ask(GetSpendingByCategoryQuery(ana, month)),
             )
             assertEquals(emptyList(), ask(GetSpendingByCategoryQuery(eva, month)))
+        }
+
+    @Test
+    fun `a month is compared with the average of the earlier ones`() =
+        test {
+            assertNull(ask(CompareMonthsQuery(ana, month)))
+            publish(recorded(details(-300, month.minusMonths(2))), recorded(details(-90, month.minusMonths(1), home)))
+            publish(recorded(details(-200)))
+            assertNull(ask(CompareMonthsQuery(ana, month.minusMonths(1))))
+            val comparison = assertNotNull(ask(CompareMonthsQuery(ana, month)))
+            assertEquals(listOf(month.minusMonths(2), month.minusMonths(1)), comparison.averagedMonths)
+            assertEquals(
+                listOf(CategoryComparison(food, 200, listOf(300, 0)), CategoryComparison(home, 0, listOf(0, 90))),
+                comparison.categories,
+            )
+            assertEquals(listOf(150L, 45L), comparison.categories.map { it.averageMinor })
+            assertNull(ask(CompareMonthsQuery(eva, month)))
         }
 
     @Test

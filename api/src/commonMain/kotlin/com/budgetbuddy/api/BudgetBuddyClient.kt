@@ -309,6 +309,10 @@ class BudgetBuddyClient(
     suspend fun evolution(month: String? = null): List<EvolutionMonthDto> =
         get("/reports/evolution", "month" to month).body()
 
+    /** Empty until there are two months before [month]. */
+    suspend fun comparison(month: String? = null): MonthComparisonDto =
+        get("/reports/comparison", "month" to month).body()
+
     suspend fun forecast(): ForecastDto? = get("/reports/forecast").body<ForecastResponse>().forecast
 
     /** Ends every other session; the new one replaces this. */

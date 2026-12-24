@@ -546,6 +546,14 @@ object SpanishTexts : Texts {
 
     override val errorTooMuch = "Las partes suman más que el total."
     override val errorInvalidSplit = "Una compra se divide en dos partes o más."
+    override val comparison = "Frente a lo habitual"
+    override val average = "Media"
+    override val difference = "Diferencia"
+
+    override fun comparisonNote(count: Int): String = "La media es la de los $count meses anteriores."
+
+    override fun averageOf(amount: String): String = "Media: $amount"
+
     override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
     override fun inSentence(monthName: String): String = monthName.lowercase()

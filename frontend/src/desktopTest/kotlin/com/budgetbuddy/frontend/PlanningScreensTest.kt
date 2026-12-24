@@ -20,6 +20,7 @@ import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.ApiJson
 import com.budgetbuddy.api.BudgetDto
 import com.budgetbuddy.api.BudgetRequest
+import com.budgetbuddy.api.CategoryComparisonDto
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.CategorySpendingDto
 import com.budgetbuddy.api.CreatedDto
@@ -33,6 +34,7 @@ import com.budgetbuddy.api.IssuedTokenDto
 import com.budgetbuddy.api.McpCallDto
 import com.budgetbuddy.api.MonthAmountsDto
 import com.budgetbuddy.api.MonthBalanceDto
+import com.budgetbuddy.api.MonthComparisonDto
 import com.budgetbuddy.api.MonthlySummaryDto
 import com.budgetbuddy.api.NewTokenRequest
 import com.budgetbuddy.api.PasswordRequest
@@ -112,6 +114,17 @@ class PlanningScreensTest {
                 ),
             )
         },
+        "GET /api/reports/comparison" to {
+            json(
+                MonthComparisonDto(
+                    listOf("2026-09", "2026-10", "2026-11"),
+                    listOf(
+                        CategoryComparisonDto(food, 43_687, 35_687, listOf(30_000, 40_000, 37_061)),
+                        CategoryComparisonDto(home, 0, 70_000, listOf(70_000, 70_000, 70_000)),
+                    ),
+                ),
+            )
+        },
         "GET /api/reports/evolution" to {
             json(
                 List(
@@ -159,6 +172,9 @@ class PlanningScreensTest {
             waitForText("+25 % frente a noviembre")
             waitForText("Sin datos de noviembre")
             waitForText("Ahorras el 33 % de lo que ingresas")
+            waitForText("La media es la de los 3 meses anteriores.")
+            text("difference-Comida", "+80,00 €")
+            text("difference-Casa", "−700,00 €")
             onNodeWithTag("range-FORECAST").performScrollTo()
             click("range-FORECAST")
             waitForText("Diciembre 2027")

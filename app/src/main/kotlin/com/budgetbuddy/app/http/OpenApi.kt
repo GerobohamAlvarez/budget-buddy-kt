@@ -33,6 +33,7 @@ import com.budgetbuddy.api.ImportRequest
 import com.budgetbuddy.api.IssuedTokenDto
 import com.budgetbuddy.api.LoginRequest
 import com.budgetbuddy.api.McpCallDto
+import com.budgetbuddy.api.MonthComparisonDto
 import com.budgetbuddy.api.MonthlySummaryDto
 import com.budgetbuddy.api.NameRequest
 import com.budgetbuddy.api.NewAccountRequest
@@ -223,6 +224,13 @@ private val endpoints =
                 "/reports/evolution",
                 "The 12 months that end in the given one",
                 response = listOfSchema<EvolutionMonthDto>(),
+                query = MONTH,
+            ),
+            Endpoint(
+                Get,
+                "/reports/comparison",
+                "What was spent in each category against its average",
+                response = schema<MonthComparisonDto>(),
                 query = MONTH,
             ),
             Endpoint(Get, "/reports/forecast", "Balance expected in December", response = schema<ForecastResponse>()),

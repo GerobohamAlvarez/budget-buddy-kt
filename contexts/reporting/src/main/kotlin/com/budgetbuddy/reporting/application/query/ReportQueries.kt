@@ -2,6 +2,7 @@ package com.budgetbuddy.reporting.application.query
 
 import java.time.YearMonth
 
+import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.reporting.application.port.CategoryTotal
 import com.budgetbuddy.reporting.application.port.MonthTotals
 import com.budgetbuddy.reporting.application.port.PendingTotals
@@ -23,6 +24,30 @@ data class GetSpendingByCategoryQuery(
     val userId: UserId,
     val month: YearMonth,
 ) : ReportingQuery<List<CategoryTotal>>
+
+/** What was spent in [month] in each category against what is usual. Null without two earlier months. */
+data class CompareMonthsQuery(
+    val userId: UserId,
+    val month: YearMonth,
+) : ReportingQuery<MonthComparison?>
+
+/**
+ * [averagedMonths] is how many earlier months the averages come from, up to 6. [categories] has first
+ * those that go furthest over their average.
+ */
+data class MonthComparison(
+    val averagedMonths: List<YearMonth>,
+    val categories: List<CategoryComparison>,
+)
+
+/** [earlierMinor] has what was spent in each of the averaged months, the oldest first. */
+data class CategoryComparison(
+    val categoryId: CategoryId,
+    val amountMinor: Long,
+    val earlierMinor: List<Long>,
+) {
+    val averageMinor: Long get() = earlierMinor.sum() / earlierMinor.size
+}
 
 /** The 12 months that end in [until]. */
 data class GetEvolutionQuery(

@@ -504,6 +504,14 @@ interface Texts {
 
     val errorTooMuch: String
     val errorInvalidSplit: String
+    val comparison: String
+    val average: String
+    val difference: String
+
+    fun comparisonNote(count: Int): String
+
+    fun averageOf(amount: String): String
+
     val dayNames: List<String>
     val monthNames: List<String>
 

@@ -99,6 +99,7 @@ class PlanningApiTest : ApiTest() {
                 "DELETE /budgets/x",
                 "GET /reports/summary",
                 "GET /reports/evolution",
+                "GET /reports/comparison",
                 "GET /reports/forecast",
                 "GET /rules",
                 "POST /rules",
@@ -265,6 +266,12 @@ class PlanningApiTest : ApiTest() {
             assertEquals(-100 to 9_600L, forecast.monthlySavingMinor.toInt() to forecast.todayMinor)
             assertEquals(100, ana.monthlySummary().previous.expenseMinor)
             assertNull(signedIn("eva").forecast())
+            val food = ana.comparison().categories.single()
+            assertEquals(
+                listOf(0L, 100L, 4L),
+                food.run { listOf(amountMinor, averageMinor, earlierMinor.size.toLong()) },
+            )
+            assertEquals(emptyList(), ana.comparison("2020-01").categories)
         }
 
     @Test

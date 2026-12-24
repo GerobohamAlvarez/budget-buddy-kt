@@ -2,6 +2,7 @@ package com.budgetbuddy.reporting.module
 
 import java.time.Clock
 
+import com.budgetbuddy.reporting.application.handler.CompareMonthsHandler
 import com.budgetbuddy.reporting.application.handler.GetEvolutionHandler
 import com.budgetbuddy.reporting.application.handler.GetMonthlySummaryHandler
 import com.budgetbuddy.reporting.application.handler.GetSpendingByCategoryHandler
@@ -35,6 +36,7 @@ class ReportingModule(
             GetSpendingByCategoryHandler(view),
             GetEvolutionHandler(view),
             GetYearEndForecastHandler(view, clock),
+            CompareMonthsHandler(view),
             // kordon:query-handlers
         )
     override val eventHandlers: List<EventHandler<*>> =

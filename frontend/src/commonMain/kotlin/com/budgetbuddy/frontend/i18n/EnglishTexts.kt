@@ -548,6 +548,14 @@ object EnglishTexts : Texts {
 
     override val errorTooMuch = "The parts add up to more than the total."
     override val errorInvalidSplit = "A purchase is divided in two parts or more."
+    override val comparison = "Against the usual"
+    override val average = "Average"
+    override val difference = "Difference"
+
+    override fun comparisonNote(count: Int): String = "The average is that of the $count months before."
+
+    override fun averageOf(amount: String): String = "Average: $amount"
+
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 

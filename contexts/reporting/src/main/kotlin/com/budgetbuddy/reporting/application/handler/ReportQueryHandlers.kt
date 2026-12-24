@@ -6,16 +6,20 @@ import java.time.YearMonth
 import com.budgetbuddy.reporting.application.port.CategoryTotal
 import com.budgetbuddy.reporting.application.port.MonthTotals
 import com.budgetbuddy.reporting.application.port.ReportView
+import com.budgetbuddy.reporting.application.query.CategoryComparison
+import com.budgetbuddy.reporting.application.query.CompareMonthsQuery
 import com.budgetbuddy.reporting.application.query.Forecast
 import com.budgetbuddy.reporting.application.query.GetEvolutionQuery
 import com.budgetbuddy.reporting.application.query.GetMonthlySummaryQuery
 import com.budgetbuddy.reporting.application.query.GetSpendingByCategoryQuery
 import com.budgetbuddy.reporting.application.query.GetYearEndForecastQuery
 import com.budgetbuddy.reporting.application.query.MonthBalance
+import com.budgetbuddy.reporting.application.query.MonthComparison
 import com.budgetbuddy.reporting.application.query.MonthPoint
 import com.budgetbuddy.reporting.application.query.MonthlySummary
 import com.budgetbuddy.reporting.domain.YearEndForecast
 import com.budgetbuddy.sharedkernel.application.QueryHandler
+import com.budgetbuddy.sharedkernel.domain.UserId
 
 class GetMonthlySummaryHandler(
     private val view: ReportView,
@@ -38,6 +42,39 @@ class GetSpendingByCategoryHandler(
     override val queryType = GetSpendingByCategoryQuery::class
 
     override suspend fun handle(query: GetSpendingByCategoryQuery) = view.spending(query.userId, query.month)
+}
+
+/** A month without expenses in a category lowers its average; those before the first transaction do not count. */
+class CompareMonthsHandler(
+    private val view: ReportView,
+) : QueryHandler<CompareMonthsQuery, MonthComparison?> {
+    override val queryType = CompareMonthsQuery::class
+
+    override suspend fun handle(query: CompareMonthsQuery): MonthComparison? {
+        val first =
+            view
+                .months(query.userId)
+                .firstOrNull()
+                ?.month ?: return null
+        val earlier = (AVERAGED_MONTHS downTo 1).map { query.month.minusMonths(it) }.filter { it >= first }
+        if (earlier.size < 2) return null
+        val current = spent(query.userId, query.month)
+        val before = earlier.map { spent(query.userId, it) }
+        val categories =
+            (before + current).flatMap { it.keys }.distinct().map { category ->
+                CategoryComparison(category, current[category] ?: 0, before.map { it[category] ?: 0 })
+            }
+        return MonthComparison(earlier, categories.sortedByDescending { it.amountMinor - it.averageMinor })
+    }
+
+    private suspend fun spent(
+        userId: UserId,
+        month: YearMonth,
+    ) = view.spending(userId, month).associate { it.categoryId to it.amountMinor }
+
+    private companion object {
+        const val AVERAGED_MONTHS = 6L
+    }
 }
 
 class GetEvolutionHandler(
