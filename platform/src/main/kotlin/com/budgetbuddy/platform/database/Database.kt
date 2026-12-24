@@ -99,12 +99,14 @@ class Database(
             user: String,
             password: String,
             maxConnections: Int = 10,
+            waitMs: Long = 30_000,
         ): Database {
             val config = HikariConfig()
             config.jdbcUrl = url
             config.username = user
             config.password = password
             config.maximumPoolSize = maxConnections
+            config.connectionTimeout = waitMs
             return Database(HikariDataSource(config))
         }
     }
