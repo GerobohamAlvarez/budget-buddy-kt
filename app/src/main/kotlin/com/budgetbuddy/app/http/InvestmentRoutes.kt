@@ -1,7 +1,6 @@
 package com.budgetbuddy.app.http
 
 import java.math.BigDecimal
-import java.time.YearMonth
 import java.util.Base64
 
 import io.ktor.http.HttpStatusCode
@@ -42,7 +41,7 @@ import com.budgetbuddy.investments.application.command.DeletePriceCommand
 import com.budgetbuddy.investments.application.command.LoadPricesCommand
 import com.budgetbuddy.investments.application.command.RecordOrderCommand
 import com.budgetbuddy.investments.application.query.FundPosition
-import com.budgetbuddy.investments.application.query.GetPortfolioHistoryQuery
+import com.budgetbuddy.investments.application.query.GetDailyPortfolioQuery
 import com.budgetbuddy.investments.application.query.GetPortfolioQuery
 import com.budgetbuddy.investments.application.query.ListPricesQuery
 import com.budgetbuddy.investments.application.query.PricedOrder
@@ -143,15 +142,10 @@ private suspend fun Backend.load(
 internal suspend fun Backend.funds(userId: UserId): List<FundDto> =
     queryBus.ask(GetPortfolioQuery(userId)).map { it.toDto() }
 
-/** From the month of the first order, up to a year. */
-private suspend fun Backend.portfolioHistory(userId: UserId): List<PortfolioPointDto> {
-    val first = queryBus.ask(GetPortfolioQuery(userId)).flatMap { it.orders }.minOfOrNull { it.details.date }
-    val now = YearMonth.now(clock)
-    val from = maxOf(YearMonth.from(first ?: return emptyList()), now.minusMonths(MONTHS - 1))
-    return queryBus.ask(GetPortfolioHistoryQuery(userId, from, now)).map {
+private suspend fun Backend.portfolioHistory(userId: UserId): List<PortfolioPointDto> =
+    queryBus.ask(GetDailyPortfolioQuery(userId)).map {
         PortfolioPointDto(it.day.toString(), it.valueMinor, it.costMinor)
     }
-}
 
 private fun FundPosition.toDto() =
     FundDto(
@@ -343,5 +337,4 @@ private fun FundError.toApiError(): ApiError =
         }
     }
 
-private const val MONTHS = 12L
 private const val MAX_PRICES = 10_000

@@ -11,14 +11,13 @@ data class FundRequest(
     val accountId: String,
 )
 
-/** Every fund of the user, and how all of them went at the end of each month, up to 12. */
+/** Every fund of the user, and how all of them went each day from the month of the first order, up to a year. */
 @Serializable
 data class PortfolioDto(
     val funds: List<FundDto>,
     val history: List<PortfolioPointDto> = emptyList(),
 )
 
-/** [day] is the end of a month, or today. */
 @Serializable
 data class PortfolioPointDto(
     val day: String,

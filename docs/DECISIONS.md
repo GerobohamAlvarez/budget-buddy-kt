@@ -112,6 +112,8 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
 - La moneda base tiene que ser el euro para crear un fondo.
 - En Transacciones una orden es un movimiento propio (`buy`, `sell`), con el nombre del fondo, que no suma en gastos ni
   ingresos. En el CSV exportado sale con ese tipo.
+- La gráfica de Inversiones va día a día desde el 1 del mes de la primera orden, con un máximo de 12 meses. Un día sin
+  valor, como un domingo, usa el último conocido. Lo anterior a la primera orden queda vacío: a cero, aplanaría el resto.
 - Al cerrar un mes sin ningún valor conocido, un fondo cuenta por su coste: si no, comprarlo parecería perder el dinero.
   En su pantalla sale como «sin valor».
 - El patrimonio y la previsión los une la API, como el saldo de los objetivos: `investments` da cada mes el valor, el

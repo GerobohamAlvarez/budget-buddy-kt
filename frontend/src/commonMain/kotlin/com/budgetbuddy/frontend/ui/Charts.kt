@@ -156,6 +156,7 @@ fun BarChart(
  *
  * @param modifier has to give it a height.
  * @param ahead where a dashed line goes from the last value, and in how many steps.
+ * @param before how many steps there are before the first value, that stay empty.
  * @param against other values to compare with, as a quiet dashed line.
  * @param tipOf what each value is; after the last one comes the end of [ahead].
  */
@@ -166,16 +167,17 @@ fun AreaChart(
     description: String,
     modifier: Modifier = Modifier,
     ahead: Pair<Long, Int>? = null,
+    before: Int = 0,
     against: List<Long> = emptyList(),
     tipOf: (@Composable (Int) -> ChartTip)? = null,
 ) {
-    val steps = (values.size - 1 + (ahead?.second ?: 0)).coerceAtLeast(1)
+    val steps = (before + values.size - 1 + (ahead?.second ?: 0)).coerceAtLeast(1)
     val inset = 8.dp
     val quiet = LocalPalette.current.textMuted
     PointedChart(
         listOf(values, against, ahead),
         { position ->
-            val nearest = (position.x / (size.width - inset.toPx()) * steps).roundToInt()
+            val nearest = (position.x / (size.width - inset.toPx()) * steps).roundToInt() - before
             val nearEnd = ahead != null && nearest - values.lastIndex > ahead.second / 2
             if (nearEnd) values.size else nearest.coerceIn(0, values.lastIndex)
         },
@@ -194,7 +196,7 @@ fun AreaChart(
                 index: Int,
                 value: Long,
             ) = Offset(
-                step * index,
+                step * (before + index),
                 if (all.max() ==
                     low
                 ) {

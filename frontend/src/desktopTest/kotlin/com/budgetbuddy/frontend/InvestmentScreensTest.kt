@@ -6,11 +6,14 @@ import kotlin.test.assertEquals
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -105,6 +108,25 @@ class InvestmentScreensTest {
             waitForText("3 de diciembre · 18,8206 part. a 15,9400 €")
             waitForText("−300,00 €")
             waitForText("+126,40 €")
+        }
+
+    @Test
+    fun `the chart has every day, and is empty before the first order`() =
+        onComputer {
+            fun day(
+                day: Int,
+                value: Long,
+            ) = PortfolioPointDto("2026-12-${day.toString().padStart(2, '0')}", value, if (value == 0L) 0 else 17_248)
+            portfolio = PortfolioDto(listOf(world), List(22) { day(it + 1, if (it < 11) 0 else 17_000L + it) })
+            setContent { App(server("/investments").platform) }
+            waitForText("1 de diciembre")
+            val chart = onNode(hasContentDescription("Valor de tus fondos", substring = true))
+            chart.performMouseInput { moveTo(Offset(width * 0.98f, height / 2f)) }
+            waitForText("170,21 €")
+            // Where there is nothing it says the nearest day that has something.
+            chart.performMouseInput { moveTo(Offset(width * 0.02f, height / 2f)) }
+            waitForText("12 de diciembre")
+            waitForText("170,11 €")
         }
 
     @Test

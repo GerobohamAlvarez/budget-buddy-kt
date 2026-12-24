@@ -8,6 +8,7 @@ import com.budgetbuddy.investments.application.handler.CreateFundHandler
 import com.budgetbuddy.investments.application.handler.DeleteOrderHandler
 import com.budgetbuddy.investments.application.handler.DeletePriceHandler
 import com.budgetbuddy.investments.application.handler.FundProjectionHandler
+import com.budgetbuddy.investments.application.handler.GetDailyPortfolioHandler
 import com.budgetbuddy.investments.application.handler.GetPortfolioHandler
 import com.budgetbuddy.investments.application.handler.GetPortfolioHistoryHandler
 import com.budgetbuddy.investments.application.handler.ListPricesHandler
@@ -53,6 +54,7 @@ class InvestmentsModule(
             ListPricesHandler(view),
             ReviewPricesHandler(view),
             GetPortfolioHistoryHandler(view, clock),
+            GetDailyPortfolioHandler(view, clock),
             // kordon:query-handlers
         )
     override val eventHandlers: List<EventHandler<*>> =

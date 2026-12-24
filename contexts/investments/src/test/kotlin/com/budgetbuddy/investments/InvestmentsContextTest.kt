@@ -17,6 +17,7 @@ import com.budgetbuddy.investments.application.command.InvestmentsCommand
 import com.budgetbuddy.investments.application.command.LoadPricesCommand
 import com.budgetbuddy.investments.application.command.RecordOrderCommand
 import com.budgetbuddy.investments.application.query.FundPosition
+import com.budgetbuddy.investments.application.query.GetDailyPortfolioQuery
 import com.budgetbuddy.investments.application.query.GetPortfolioHistoryQuery
 import com.budgetbuddy.investments.application.query.GetPortfolioQuery
 import com.budgetbuddy.investments.application.query.InvestmentsQuery
@@ -248,6 +249,30 @@ class InvestmentsContextTest :
             assertFailure(FundError.FutureDate, load(price(-1, "15")))
             assertFailure(FundError.NotFound, dispatch(LoadPricesCommand(eva, mapOf(world to loaded))))
             assertEquals(2, ask(ListPricesQuery(ana, world)).size)
+        }
+
+    @Test
+    fun `each day has the last price known, from the start of the month of the first order`() =
+        test {
+            setUp()
+            assertEquals(emptyList(), ask(GetDailyPortfolioQuery(ana)))
+            val first = YearMonth.from(today).minusMonths(1).atDay(10)
+
+            fun ago(day: LocalDate) = today.toEpochDay() - day.toEpochDay()
+            assertSuccess(record(order(OrderSide.BUY, ago(first), 10_000, "10")))
+            assertSuccess(load(price(ago(first.plusDays(2)), "11"), price(ago(first.plusDays(5)), "9")))
+            val days = ask(GetDailyPortfolioQuery(ana))
+            assertEquals(first.withDayOfMonth(1), days.first().day)
+            assertEquals(today, days.last().day)
+            assertEquals(ago(days.first().day) + 1, days.size.toLong())
+            assertEquals(
+                listOf(0L, 10_000L, 10_000L, 11_000L, 11_000L, 11_000L, 9_000L, 9_000L),
+                days.filter { it.day in first.minusDays(1)..first.plusDays(6) }.map { it.valueMinor },
+            )
+            assertEquals(listOf(0L, 10_000L), days.map { it.costMinor }.distinct())
+            assertSuccess(record(order(OrderSide.BUY, ago(first.minusYears(3)), 10_000, "10")))
+            val year = ask(GetDailyPortfolioQuery(ana))
+            assertEquals(YearMonth.from(today).minusMonths(11).atDay(1), year.first().day)
         }
 
     @Test

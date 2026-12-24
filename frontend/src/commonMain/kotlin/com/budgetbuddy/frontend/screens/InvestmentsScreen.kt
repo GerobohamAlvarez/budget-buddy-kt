@@ -236,7 +236,7 @@ private fun Investments(
     }
 }
 
-/** What the funds were worth at the end of each month against what they cost. */
+/** What the funds were worth each day against what they cost. */
 @Composable
 private fun ValuePanel(
     state: AppState,
@@ -269,17 +269,22 @@ private fun ValuePanel(
             unpriced > 0 -> Muted(texts.countedAtCost(unpriced))
             pricedOn != null -> Muted(texts.withPriceOf(texts.inSentence(formats.day(pricedOn, state.today))))
         }
+        // Before the first order there is nothing to draw: as zeros, they would flatten all the rest.
+        val days = history.dropWhile { it.valueMinor == 0L && it.costMinor == 0L }.ifEmpty { history }
+        // Somebody who hears it does not want every day.
+        val told = days.filterIndexed { index, it -> index == days.lastIndex || days[index + 1].day.endsWith("-01") }
         AreaChart(
-            history.map { it.valueMinor },
+            days.map { it.valueMinor },
             palette.positive,
             "${texts.fundsValue}: " +
-                history.joinToString { "${formats.day(it.day, state.today)} ${formats.money(it.valueMinor)}" },
+                told.joinToString { "${formats.day(it.day, state.today)} ${formats.money(it.valueMinor)}" },
             Modifier
                 .padding(top = 8.dp)
                 .then(if (LocalNarrow.current) Modifier.height(200.dp) else Modifier.weight(1f)),
-            against = history.map { it.costMinor },
+            before = history.size - days.size,
+            against = days.map { it.costMinor },
         ) { index ->
-            val point = history[index]
+            val point = days[index]
             val gain = point.valueMinor - point.costMinor
             ChartTip(
                 formats.day(point.day, state.today),

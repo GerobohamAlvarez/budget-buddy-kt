@@ -28,7 +28,7 @@ import com.budgetbuddy.investments.events.FundId
 import com.budgetbuddy.sharedkernel.application.QueryHandler
 import com.budgetbuddy.sharedkernel.domain.UserId
 
-private suspend fun InvestmentsView.fundOrders(userId: UserId): Map<FundId, List<FundOrder>> =
+internal suspend fun InvestmentsView.fundOrders(userId: UserId): Map<FundId, List<FundOrder>> =
     orders(userId).mapValues { (_, orders) -> orders.map { FundOrder(it.orderId, it.accountId, it.details) } }
 
 /** The aggregate never records orders that do not add up. */
@@ -40,6 +40,16 @@ private fun List<FundOrder>.position() = checkNotNull(Position.of(this)) { "More
  */
 private fun List<FundOrder>.settledBy(day: LocalDate): Position =
     Position.of(filter { it.details.date <= day }) ?: filter { it.taxDate <= day }.position()
+
+/** What was left on [day] and what it was worth with the last price known then, or what it cost if there was none. */
+internal fun List<FundOrder>.valuedOn(
+    day: LocalDate,
+    prices: List<DatedPrice>,
+): Pair<Position, Long> {
+    val position = settledBy(day)
+    val price = prices.lastOrNull { it.date <= day }?.price
+    return position to (price?.valueMinor(position.units) ?: position.costMinor)
+}
 
 class GetPortfolioHandler(
     private val view: InvestmentsView,
@@ -137,12 +147,7 @@ class GetPortfolioHistoryHandler(
             .takeWhile { it <= minOf(query.until, YearMonth.from(today)) }
             .map { month ->
                 val day = minOf(month.atEndOfMonth(), today)
-                val funds =
-                    orders.map { (fundId, all) ->
-                        val position = all.settledBy(day)
-                        val price = prices[fundId]?.lastOrNull { it.date <= day }?.price
-                        position to (price?.valueMinor(position.units) ?: position.costMinor)
-                    }
+                val funds = orders.map { (fundId, all) -> all.valuedOn(day, prices[fundId].orEmpty()) }
                 PortfolioMonth(
                     month,
                     day,
