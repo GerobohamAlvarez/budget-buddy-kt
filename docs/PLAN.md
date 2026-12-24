@@ -578,6 +578,29 @@ también la de liquidación por si hubiera que cambiar (ver `docs/DECISIONS.md`)
 Fuera de esta etapa: traspasos entre fondos, descarga automática del NAV, estimar los días sin NAV, importar órdenes,
 otros formatos, acciones, ETF, dividendos y otras divisas (ver «Más adelante» en `docs/INVERSIONES.md`).
 
+### Etapa 12 — App para Windows (W1–W8)
+
+Aprobada el 2026-12-24. Toda la app en un ordenador, sin Docker, navegador ni servidor. La versión web sigue igual.
+
+- **T12.1 App de escritorio (W1).** Módulo `desktop`: una ventana que arranca el backend y un Postgres propio, accesibles
+  solo desde el ordenador. Los datos, en una carpeta del usuario separada del programa.
+- **T12.2 Copias (W2).** Una al día, otra antes de actualizar y otra antes de restaurar. Restaurar es todo o nada.
+  Carpeta a elegir. Si la base de datos no abre, se aparta (nunca se borra) y se vuelve a la última copia.
+- **T12.3 Junto al reloj (W3).** Cerrar la ventana no cierra la app, y puede abrirse con el ordenador. Su menú tiene el
+  estilo de la app: abrir, añadir un movimiento, hacer una copia y salir.
+- **T12.4 Asistentes (W4).** Puerto fijo, y la conexión lista para copiar de Claude Code, Claude Desktop y Codex.
+- **T12.5 Instalador (W5).** Un `.msi` por usuario, con Java y Postgres dentro. Instalar una versión nueva encima
+  conserva los datos.
+- **T12.6 Pasar los datos desde Docker (W6).** El backend escribe una copia con `backup <fichero>` y la app la restaura.
+
+- **T12.7 Sin scroll.** En un ordenador ninguna página ni ventana emergente se mueve: lo que no cabe se reparte en
+  pestañas, y lo que crece se desplaza dentro de su panel. La app se ajusta a la altura de su ventana.
+
+- **T12.8 Que aguante.** Se cierra sola si se instala otra versión encima, y vuelve a arrancar su base de datos si se cae.
+
+Fuera de esta etapa: que se actualice sola (hay que decidir dónde se publican las versiones) y un certificado para que
+Windows no avise de «editor desconocido».
+
 ## 6. Cuándo parar
 
 En modo autónomo no se para a preguntar: las decisiones abiertas se resuelven según la tabla de

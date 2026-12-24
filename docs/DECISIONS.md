@@ -149,7 +149,34 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
 - Lo que hay que apartar al mes es lo que falta entre los meses que quedan, redondeado hacia arriba. El mes de la fecha
   no se cuenta, salvo que sea el actual.
 
+## App para Windows
+
+- La app instalada es el mismo backend y la misma interfaz, en un solo programa. Se queda con Postgres porque las
+  consultas ya son suyas; pasar a SQLite sería reescribirlas. Viene de `embedded-postgres-binaries`, con las bibliotecas
+  de Visual C++ del JDK al lado, porque un Windows nuevo puede no tenerlas.
+- Una copia guarda solo los eventos y las llamadas de los asistentes. Lo demás se calcula, así que una copia vale para
+  cualquier versión posterior de la app y de Postgres. No va cifrada.
+- Las copias son de toda la app, no de un usuario, y no están en la API: ningún asistente puede hacerlas ni restaurarlas.
+- Pasar a otra versión mayor de Postgres exige crear la base de datos de nuevo y restaurar la copia de antes de
+  actualizar: sus ficheros no son compatibles entre versiones mayores.
+- El puerto es siempre el 47600, porque los asistentes lo tienen en su configuración. El de Postgres cambia en cada
+  arranque. Los dos escuchan solo en `127.0.0.1`.
+- Las páginas y ventanas emergentes están hechas para 760 puntos de alto. En una ventana más baja, la app instalada lo
+  encoge todo hasta un 80 % para que quepa: un portátil a 150 % solo deja 650. En un navegador no se encoge, porque los
+  lectores de pantalla recibirían posiciones equivocadas; ahí, si no cabe, la página se desplaza.
+  `StillScreensTest` falla si alguna página o ventana necesita desplazarse a ese tamaño.
+- Windows no cierra la app al instalar otra versión encima, pero sí le quita su Postgres. Por eso la app mira cada medio
+  segundo si sus ficheros ya son de otra versión y, si es así, se cierra sola (`ProgramWatch`).
+- Si la base de datos se cae, la app lo dice y la arranca otra vez en su mismo puerto, sin cerrar lo que el usuario tenía
+  abierto. Si vuelve a caerse antes de un minuto, para y ofrece reintentar o volver a la última copia.
+- Un fallo técnico al comprobar la sesión responde 500, no 401: la sesión sigue valiendo.
+- *Salir* no hace la copia si no hay base de datos, y a los 30 segundos termina pase lo que pase.
+- El menú junto al reloj es una ventana propia, porque al de Windows no se le puede dar el estilo de la app.
+- Las contraseñas de la base de datos y de las sesiones se crean al azar en cada ordenador, en `settings.properties`.
+
 ## Dependencias añadidas
 
 HikariCP (conexiones), Flyway (migraciones), commons-csv (extractos), java-jwt y bcrypt (acceso) y el SDK oficial de
-MCP para Kotlin. Solo las usan `platform` y `app`; los contextos siguen con stdlib y coroutines.
+MCP para Kotlin. La app para
+Windows añade Postgres para Windows, el cliente CIO de Ktor y, solo al compilar, `xz`. Solo las usan `platform`, `app` y
+`desktop`; los contextos siguen con stdlib y coroutines.

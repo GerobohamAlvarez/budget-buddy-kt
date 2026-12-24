@@ -29,5 +29,7 @@ Estado para retomar el trabajo. Se actualiza al cerrar cada tarea.
   - [x] 11c. Valor liquidativo: T11.7
   - [x] 11d. Pantallas y patrimonio: T11.8 a T11.10
   - [x] 11e. Ventas del año: T11.11
+- [x] Recuadro con los datos al señalar un gráfico, o al tocarlo
+- [x] Etapa 12 — App para Windows: T12.1 a T12.8 (falta probarla con un Codex con sesión)
 
 Después del MVP queda también T10.4 (historial de cambios de una transacción).

@@ -2,7 +2,7 @@
 
 A personal finance app that runs on your own computer: accounts, categories, income, expenses and transfers,
 recurring bills, monthly budgets, savings goals, investment funds, bank statement import and a forecast for the end of the
-year. In Spanish and English, light and dark, on a computer or in a window the size of a phone. An assistant such as Claude can use it through MCP.
+year. In Spanish and English, light and dark, on a computer or in a window the size of a phone. An assistant such as Claude or Codex can use it through MCP.
 
 ![Dashboard](docs/img/09-dashboard.png)
 
@@ -17,7 +17,26 @@ a broker or places orders, and for now every fund is in euros.
 
 ![Investments](docs/img/20-inversiones.png)
 
-## Run it
+## Install it on Windows
+
+`./gradlew :desktop:packageMsi` leaves an installer in `desktop/build/compose/binaries/main/msi`. It has everything inside
+(Java and Postgres too), needs no administrator, and runs the whole app in the computer, without a server.
+
+- **Your data** are in `%LOCALAPPDATA%\BudgetBuddyData`, apart from the program: updating or uninstalling keeps them.
+- **Backups**: one each day and another before each update. See them, choose their folder or restore one in *Perfil → Copias
+  de seguridad*. They are not encrypted. Keep them in another disk if you want them to survive this one.
+- **Update**: raise `desktopVersion` in `gradle.properties`, build the installer and run it. If the app is open it closes
+  by itself; open it again when the installer ends.
+- **Closing the window** leaves the app next to the clock, for the assistants and the backups.
+
+To bring the data of the Docker version, make a backup of it and choose the file in *Restaurar desde un archivo*:
+
+```bash
+docker compose exec backend /app/bin/app backup /tmp/backup.zip
+docker compose cp backend:/tmp/backup.zip backup.zip
+```
+
+## Run it with Docker
 
 You need Docker. Copy `.env.example` to `.env`, change both values and start it:
 
@@ -33,6 +52,9 @@ computer.
 
 Create a token in *Perfil → Asistentes (MCP)*. It is shown only once, and can be revoked there. With a read-only token
 the assistant only sees the tools that read; no tool deletes. The same page lists what assistants have called.
+
+The page gives the text to copy for each assistant, with its token. In the app for Windows the address is
+`http://127.0.0.1:47600/mcp`, and the app has to be open.
 
 Claude Code:
 
@@ -53,6 +75,14 @@ Claude Desktop starts local programs instead of calling an address, so it needs 
     }
   }
 }
+```
+
+Codex, in the terminal, the editor or its app: at the end of `.codex/config.toml`, in your user folder:
+
+```toml
+[mcp_servers.budget-buddy]
+url = "http://localhost:8080/mcp"
+http_headers = { "Authorization" = "Bearer <token>" }
 ```
 
 ## Develop
@@ -99,6 +129,7 @@ budget-buddy-kt/
 ├── app/              # HTTP API, MCP server and read models; builds the context modules; no domain
 ├── api/              # types and client of the API, shared by server and frontend
 ├── frontend/         # web app, Compose Multiplatform
+├── desktop/          # app for Windows: window, backend and Postgres in one installer
 ├── shared-kernel/    # DDD, CQRS and event abstractions, and the business model shared by contexts
 │   └── src/testFixtures/   # test kit: in-memory infrastructure and base test classes
 ├── platform/         # buses, Postgres event store, projections, sessions, daily job; no domain
