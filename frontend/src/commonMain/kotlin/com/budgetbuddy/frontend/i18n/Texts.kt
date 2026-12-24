@@ -490,6 +490,8 @@ interface Texts {
 
     fun applyRule(category: String): String
 
+    val duplicate: String
+    val searchEverywhere: String
     val dayNames: List<String>
     val monthNames: List<String>
 

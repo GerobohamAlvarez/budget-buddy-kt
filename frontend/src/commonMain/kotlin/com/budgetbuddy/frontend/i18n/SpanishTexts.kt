@@ -532,6 +532,8 @@ object SpanishTexts : Texts {
 
     override fun applyRule(category: String): String = "Pasar a $category"
 
+    override val duplicate = "Duplicar con la fecha de hoy"
+    override val searchEverywhere = "Buscar en todos los meses"
     override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
     override fun inSentence(monthName: String): String = monthName.lowercase()

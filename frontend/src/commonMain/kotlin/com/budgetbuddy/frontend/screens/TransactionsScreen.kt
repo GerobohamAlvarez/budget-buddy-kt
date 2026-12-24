@@ -140,9 +140,9 @@ fun TransactionsScreen(state: AppState) {
             }
         }
         if (creating) {
-            TransactionDialog(state, null, data.accounts, data.categories, ::close)
+            TransactionDialog(state, null, data.accounts, data.categories, onClose = ::close)
         }
-        edited?.let { TransactionDialog(state, it, data.accounts, data.categories, ::close) }
+        edited?.let { TransactionDialog(state, it, data.accounts, data.categories, onClose = ::close) }
     }
 }
 
@@ -163,7 +163,22 @@ private fun Filters(
     LaunchedEffect(typed) {
         delay(TYPING_PAUSE_MS)
         val text = typed.trim().ifEmpty { null }
-        if (text != query.text) show(query.copy(text = text))
+        when {
+            text == query.text -> {}
+
+            // Whoever searches does not know the month: it looks in all of them, and then goes back to this one.
+            query.text == null -> {
+                show(query.copy(text = text, month = null))
+            }
+
+            text == null -> {
+                show(query.copy(text = null, month = query.month ?: state.today.take(7)))
+            }
+
+            else -> {
+                show(query.copy(text = text))
+            }
+        }
     }
     val current = state.today.take(7)
     val months =
@@ -173,7 +188,7 @@ private fun Filters(
             ) + (1 downTo -24).map { plusMonths(current, it) }
         ).distinct().sortedDescending()
     val search: @Composable (Modifier) -> Unit = {
-        SearchField(texts.search, typed, { typed = it }, "filter-text", it)
+        SearchField(texts.searchEverywhere, typed, { typed = it }, "filter-text", it)
     }
     val choices: @Composable () -> Unit = {
         SelectField(

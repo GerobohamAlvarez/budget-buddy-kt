@@ -103,7 +103,7 @@ fun RecurringScreen(state: AppState) {
         }
         if (creating) RecurrenceDialog(state, null, data.accounts, data.categories, ::close)
         edited?.let { RecurrenceDialog(state, it, data.accounts, data.categories, ::close) }
-        changed?.let { TransactionDialog(state, it, data.accounts, data.categories, ::close) }
+        changed?.let { TransactionDialog(state, it, data.accounts, data.categories, onClose = ::close) }
     }
 }
 

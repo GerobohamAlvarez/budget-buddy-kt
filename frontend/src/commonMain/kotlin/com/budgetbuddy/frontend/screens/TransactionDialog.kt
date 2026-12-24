@@ -37,18 +37,24 @@ import com.budgetbuddy.frontend.ui.DateField
 import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.LabeledField
+import com.budgetbuddy.frontend.ui.LinkButton
 import com.budgetbuddy.frontend.ui.Segmented
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.rememberCategoryChoice
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
-/** Records a transaction or a transfer, or changes or deletes [transaction]. */
+/**
+ * Records a transaction or a transfer, or changes or deletes [transaction].
+ *
+ * @param template what a new one starts with, except its date.
+ */
 @Composable
 fun TransactionDialog(
     state: AppState,
     transaction: TransactionDto?,
     accounts: List<AccountDto>,
     categories: List<CategoryDto>,
+    template: TransactionDto? = transaction,
     onClose: (changed: Boolean) -> Unit,
 ) {
     val texts = LocalTexts.current
@@ -58,17 +64,20 @@ fun TransactionDialog(
         accounts.filter {
             !it.archived || it.id == transaction?.accountId || it.id == transaction?.toAccountId
         }
-    var kind by remember { mutableStateOf(transaction?.kind ?: EXPENSE) }
-    var amount by remember { mutableStateOf(transaction?.let { formats.number(it.amountMinor) }.orEmpty()) }
+    var kind by remember { mutableStateOf(template?.kind ?: EXPENSE) }
+    var amount by remember { mutableStateOf(template?.let { formats.number(it.amountMinor) }.orEmpty()) }
     var date by remember { mutableStateOf(formats.date(transaction?.date ?: state.today)) }
-    var categoryId by remember { mutableStateOf(transaction?.category?.id) }
-    var accountId by remember { mutableStateOf(transaction?.accountId ?: state.usualAccount(usable)?.id) }
-    var toAccountId by remember {
-        mutableStateOf(transaction?.toAccountId ?: usable.firstOrNull { it.id != accountId }?.id)
+    var categoryId by remember { mutableStateOf(template?.category?.id) }
+    var accountId by remember {
+        mutableStateOf(usable.firstOrNull { it.id == template?.accountId }?.id ?: state.usualAccount(usable)?.id)
     }
-    var description by remember { mutableStateOf(transaction?.description.orEmpty()) }
+    var toAccountId by remember {
+        mutableStateOf(template?.toAccountId ?: usable.firstOrNull { it.id != accountId }?.id)
+    }
+    var description by remember { mutableStateOf(template?.description.orEmpty()) }
     var checked by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var duplicating by remember { mutableStateOf(false) }
     val submission = rememberSubmission(state)
     val transfers = kind == TRANSFER
     val ofKind = categories.filter { it.kind == kind }
@@ -77,6 +86,7 @@ fun TransactionDialog(
     val amountMinor = formats.readAmount(amount)?.takeIf { it > 0 }
     val isoDate = formats.readDate(date)
 
+    if (duplicating) return TransactionDialog(state, null, accounts, categories, transaction, onClose)
     if (deleting && transaction != null) {
         ConfirmDialog(
             texts.delete,
@@ -210,6 +220,7 @@ fun TransactionDialog(
                 )
             }
         }
+        if (transaction != null) LinkButton(texts.duplicate, { duplicating = true }, "duplicate")
     }
 }
 

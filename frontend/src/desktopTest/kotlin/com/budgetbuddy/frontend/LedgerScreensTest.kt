@@ -237,6 +237,34 @@ class LedgerScreensTest {
         }
 
     @Test
+    fun `after a search the list goes back to this month`() =
+        onComputer {
+            val server = server("/transactions")
+            setContent { App(server.platform) }
+            waitForTag("filter-text")
+            onNodeWithTag("filter-text").performTextInput("merca")
+            waitUntil { "text=merca" in server.sent("GET /api/transactions").last().query }
+            click("filter-text-clear")
+            waitUntil { "month=2026-12" in server.sent("GET /api/transactions").last().query }
+        }
+
+    @Test
+    fun `a transaction is duplicated with the date of today`() =
+        onComputer {
+            val server = server("/transactions")
+            setContent { App(server.platform) }
+            click("edit-Mercadona")
+            click("duplicate")
+            waitForText("Nueva transacción")
+            click("dialog-submit")
+            waitForText("Gasto guardado")
+            assertEquals(
+                TransactionRequest("bank", "food", 6_420, "2026-12-23", "Mercadona"),
+                ApiJson.decodeFromString(server.sent("POST /api/transactions").single().body),
+            )
+        }
+
+    @Test
     fun `several transactions change their category, and back`() =
         onComputer {
             val taxi = CategoryDto("taxi", "Taxi", "expense", "#1F5AA6")
@@ -286,6 +314,7 @@ class LedgerScreensTest {
             waitUntil { "category=food" in server.sent("GET /api/transactions").last().query }
             onNodeWithTag("filter-text").performTextInput("merca dona")
             waitUntil { "text=merca" in server.sent("GET /api/transactions").last().query }
+            assertTrue("month" !in server.sent("GET /api/transactions").last().query)
             click("nav-accounts")
             waitForTag("net-worth")
             click("nav-transactions")

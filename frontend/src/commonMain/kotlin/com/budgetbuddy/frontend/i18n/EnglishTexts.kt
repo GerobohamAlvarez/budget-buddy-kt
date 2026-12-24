@@ -534,6 +534,8 @@ object EnglishTexts : Texts {
 
     override fun applyRule(category: String): String = "Move to $category"
 
+    override val duplicate = "Duplicate with the date of today"
+    override val searchEverywhere = "Search in every month"
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
