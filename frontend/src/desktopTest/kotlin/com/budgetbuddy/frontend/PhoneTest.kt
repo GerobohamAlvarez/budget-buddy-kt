@@ -101,7 +101,7 @@ class PhoneTest {
         runComposeUiTest {
             val server = server("/transactions")
             show(server)
-            waitForTag("filter-month")
+            waitForTag("period")
             click("search")
             waitForTag("filter-text")
             onNodeWithTag("filter-text").performTextInput("cena")

@@ -42,7 +42,8 @@ class GetSpendingByCategoryHandler(
 ) : QueryHandler<GetSpendingByCategoryQuery, List<CategoryTotal>> {
     override val queryType = GetSpendingByCategoryQuery::class
 
-    override suspend fun handle(query: GetSpendingByCategoryQuery) = view.spending(query.userId, query.month)
+    override suspend fun handle(query: GetSpendingByCategoryQuery) =
+        view.spending(query.userId, query.month.atDay(1), query.month.atEndOfMonth())
 }
 
 /** A month without expenses in a category lowers its average; those before the first transaction do not count. */
@@ -71,7 +72,7 @@ class CompareMonthsHandler(
     private suspend fun spent(
         userId: UserId,
         month: YearMonth,
-    ) = view.spending(userId, month).associate { it.categoryId to it.amountMinor }
+    ) = view.spending(userId, month.atDay(1), month.atEndOfMonth()).associate { it.categoryId to it.amountMinor }
 
     private companion object {
         const val AVERAGED_MONTHS = 6L
@@ -111,7 +112,9 @@ class GetYearEndForecastHandler(
         val current = YearMonth.now(clock)
         val stored = view.months(query.userId)
         val openings = view.openings(query.userId)
-        val first = listOfNotNull(openings.firstMonth, stored.firstOrNull()?.month).minOrNull() ?: return null
+        val first =
+            listOfNotNull(openings.firstDay?.let(YearMonth::from), stored.firstOrNull()?.month).minOrNull()
+                ?: return null
 
         // The balance of the accounts plus the cost of the funds: buying changes nothing, and a sale adds its gain.
         fun balance(month: YearMonth) =

@@ -40,6 +40,7 @@ import com.budgetbuddy.frontend.Page
 import com.budgetbuddy.frontend.PickedFile
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.i18n.Period
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.Badge
@@ -207,7 +208,7 @@ private fun Statement(
             Text(texts.importDone(count), color = LocalPalette.current.text, fontSize = 15.sp)
             LinkButton(
                 texts.seeTransactions,
-                { state.goTo(TransactionQuery(month = null, accountId = accountId, origin = "imported").toPath()) },
+                { state.goTo(TransactionQuery(Period.All, accountId = accountId, origin = "imported").toPath()) },
                 "see-imported",
             )
         }

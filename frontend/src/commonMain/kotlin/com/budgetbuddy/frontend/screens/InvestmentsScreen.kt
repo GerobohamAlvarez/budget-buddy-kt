@@ -36,6 +36,7 @@ import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.Page
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.i18n.Period
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.AreaChart
 import com.budgetbuddy.frontend.ui.CellText
@@ -57,6 +58,9 @@ import com.budgetbuddy.frontend.ui.NewButton
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.PageTabs
 import com.budgetbuddy.frontend.ui.Panel
+import com.budgetbuddy.frontend.ui.PeriodButton
+import com.budgetbuddy.frontend.ui.PeriodPills
+import com.budgetbuddy.frontend.ui.PeriodSwitch
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.RowAction
 import com.budgetbuddy.frontend.ui.RowAmount
@@ -141,7 +145,7 @@ fun InvestmentsSubpage(
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val back = { state.goTo(Page.INVESTMENTS.path) }
-    CompositionLocalProvider(LocalBack provides back) { PageHeader(title, subtitle, tabs, actions) }
+    CompositionLocalProvider(LocalBack provides back) { PageHeader(title, subtitle, tabs, actions = actions) }
 }
 
 @Composable
@@ -246,11 +250,33 @@ private fun ValuePanel(
     val texts = LocalTexts.current
     val formats = LocalFormats.current
     val palette = LocalPalette.current
-    val history = data.portfolio.history
+    val period = state.fundsPeriod
+    val from = period.from(state.today).orEmpty()
+    val history = data.portfolio.history.filter { it.day >= from && it.day <= period.to(state.today) }
+    val phone = LocalNarrow.current
+    val periods: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            PeriodPills(state, period, { state.fundsPeriod = it })
+            PeriodButton(state, period, { state.fundsPeriod = it }, onlyIcon = true)
+        }
+    }
     val held = data.funds.filter { it.costMinor > 0 }
     val unpriced = held.count { it.valueMinor == null }
-    Panel(modifier, texts.fundsValue, spacing = 8.dp) {
+    Panel(modifier, texts.fundsValue, {
+        if (!phone &&
+            data.portfolio.history.isNotEmpty()
+        ) {
+            periods()
+        }
+    }, spacing = 8.dp) {
+        if (phone && data.portfolio.history.isNotEmpty()) {
+            PeriodSwitch(state, period, { state.fundsPeriod = it }, pillsInside = true)
+        }
         val shown = history.lastOrNull()
+        if (shown == null && data.portfolio.history.isNotEmpty()) {
+            Muted(texts.noFundsThen, Modifier.testTag("no-funds-then"))
+            return@Panel
+        }
         if (shown == null || (held.isNotEmpty() && unpriced == held.size)) {
             Heading(texts.noValue, Modifier.testTag("funds-value"), size = 34.sp)
             Muted(if (held.isEmpty()) texts.noOrdersNote else texts.noValueNote)
@@ -266,7 +292,11 @@ private fun ValuePanel(
         }
         val pricedOn = held.mapNotNull { it.priceOn }.minOrNull()
         when {
+            // They are about today.
+            shown != data.portfolio.history.last() -> Muted(formats.day(shown.day, state.today))
+
             unpriced > 0 -> Muted(texts.countedAtCost(unpriced))
+
             pricedOn != null -> Muted(texts.withPriceOf(texts.inSentence(formats.day(pricedOn, state.today))))
         }
         // Before the first order there is nothing to draw: as zeros, they would flatten all the rest.
@@ -352,7 +382,7 @@ private fun WaitingPanel(
             size = 28.sp,
         )
         Muted(texts.waitingMoneyNote)
-        val path = accounts.singleOrNull()?.let { TransactionQuery(month = null, accountId = it.id).toPath() }
+        val path = accounts.singleOrNull()?.let { TransactionQuery(Period.All, accountId = it.id).toPath() }
         Row(Modifier.offset(x = (-8).dp)) {
             LinkButton(
                 if (path == null) texts.seeAccounts else texts.seeAccount,

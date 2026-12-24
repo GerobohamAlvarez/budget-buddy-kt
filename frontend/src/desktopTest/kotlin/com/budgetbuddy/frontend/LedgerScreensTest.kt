@@ -447,4 +447,25 @@ class LedgerScreensTest {
             assertEquals(ReassignRequest(listOf("t2"), "leisure"), server.body("POST /api/transactions/category"))
             assertEquals(RuleCategoryRequest("leisure"), server.body("PUT /api/rules/r/category"))
         }
+
+    @Test
+    fun `the transactions of any period, also while searching`() =
+        onComputer {
+            val server = server("/transactions")
+            setContent { App(server.platform) }
+
+            fun asked() = server.sent("GET /api/transactions").last().query
+            click("period")
+            click("period-pill-year")
+            waitUntil { "from=2026-01-01&to=2026-12-23" in asked() }
+            click("period")
+            repeat(2) { click("period-previous-year") }
+            click("period-whole-year")
+            waitUntil { "from=2024-01-01&to=2024-12-31" in asked() }
+            onNodeWithTag("filter-text").performTextInput("merca")
+            waitUntil { "text=merca" in asked() }
+            assertTrue("from=2024-01-01&to=2024-12-31" in asked())
+            click("clear-filters")
+            waitUntil { "month=2026-12" in asked() }
+        }
 }

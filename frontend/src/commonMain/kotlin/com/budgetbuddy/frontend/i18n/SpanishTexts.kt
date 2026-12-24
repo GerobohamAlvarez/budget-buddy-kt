@@ -96,7 +96,6 @@ object SpanishTexts : Texts {
     override val search = "Buscar"
     override val description = "Descripción"
     override val month = "Mes"
-    override val allMonths = "Todos los meses"
     override val date = "Fecha"
     override val amount = "Importe"
     override val noTransactions = "No hay transacciones aquí"
@@ -358,7 +357,6 @@ object SpanishTexts : Texts {
 
     override fun inTheMonth(amount: String): String = "$amount en el mes"
 
-    override val sixMonths = "6 meses"
     override val oneYear = "1 año"
     override val outlook = "Previsión"
     override val alerts = "Avisos"
@@ -587,6 +585,39 @@ object SpanishTexts : Texts {
     override fun bringMoney(amount: String): String = "Apuntar también una transferencia de $amount desde"
 
     override val dontBringMoney = "No apuntarlo"
+    override val thisYear = "Este año"
+    override val twelveMonths = "12 meses"
+    override val everything = "Todo"
+    override val previousPeriod = "Periodo anterior"
+    override val nextPeriod = "Periodo siguiente"
+    override val choosePeriod = "Elegir periodo"
+    override val betweenDates = "Entre dos fechas"
+    override val fromDay = "Desde el día"
+    override val toDay = "Hasta el día"
+    override val errorDatesOrder = "La fecha final va después de la inicial."
+    override val balanceOfPeriod = "Balance del periodo"
+    override val twelveMonthsBefore = "los 12 meses anteriores"
+    override val periodBefore = "el periodo anterior"
+    override val monthlyAverage = "Al mes, de media"
+    override val saving = "Ahorro"
+    override val nothingToCompare = "Nada con lo que comparar"
+    override val nothingToCompareNote = "No tienes gastos ni ingresos anteriores a este periodo."
+    override val before = "Antes"
+    override val inPeriod = "En el periodo"
+    override val noFundsThen = "En esas fechas no tenías fondos."
+
+    override fun wholeYear(year: Int): String = "Todo $year"
+
+    override fun sameDatesOf(year: Int): String = "las mismas fechas de $year"
+
+    override fun inThePeriod(amount: String): String = "$amount en el periodo"
+
+    override fun perMonth(amount: String): String = "$amount al mes"
+
+    override fun spendingAgainst(period: String): String = "Gastos frente a $period"
+
+    override fun beforeIt(amount: String): String = "Antes, $amount"
+
     override val duplicate = "Duplicar con la fecha de hoy"
     override val searchEverywhere = "Buscar en todos los meses"
     override val split = "Dividir entre varias categorías"

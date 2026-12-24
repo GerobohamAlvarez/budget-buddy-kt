@@ -44,6 +44,7 @@ import com.budgetbuddy.api.NewTokenRequest
 import com.budgetbuddy.api.OpeningBalanceRequest
 import com.budgetbuddy.api.OrderRequest
 import com.budgetbuddy.api.PasswordRequest
+import com.budgetbuddy.api.PeriodReportDto
 import com.budgetbuddy.api.PortfolioDto
 import com.budgetbuddy.api.PreferencesDto
 import com.budgetbuddy.api.PriceDto
@@ -98,7 +99,7 @@ private inline fun <reified T> schema(): SerialDescriptor = serializer<T>().desc
 
 private inline fun <reified T> listOfSchema(): SerialDescriptor = ListSerializer(serializer<T>()).descriptor
 
-private val FILTERS = listOf("month", "account", "category", "kind", "text", "status", "origin")
+private val FILTERS = listOf("month", "account", "category", "kind", "text", "status", "origin", "from", "to")
 private val MONTH = listOf("month")
 
 private val endpoints =
@@ -298,6 +299,13 @@ private val endpoints =
                 "What was spent in each category against its average",
                 response = schema<MonthComparisonDto>(),
                 query = MONTH,
+            ),
+            Endpoint(
+                Get,
+                "/reports/period",
+                "What happened between two days, against what happened between other two",
+                response = schema<PeriodReportDto>(),
+                query = listOf("from", "to", "againstFrom", "againstTo"),
             ),
             Endpoint(Get, "/reports/forecast", "Balance expected in December", response = schema<ForecastResponse>()),
             Endpoint(Get, "/rules", "Categorization rules", response = listOfSchema<RuleDto>()),

@@ -111,6 +111,7 @@ class PlanningApiTest : ApiTest() {
                 "POST /goals/x/reopen",
                 "GET /reports/summary",
                 "GET /reports/evolution",
+                "GET /reports/period",
                 "GET /reports/comparison",
                 "GET /reports/forecast",
                 "GET /rules",
@@ -517,5 +518,27 @@ class PlanningApiTest : ApiTest() {
             assertEquals(LocalDate.parse(token.issuedOn).plusDays(180), LocalDate.parse(token.expiresOn))
             ana.revokeAccessTokens()
             assertEquals(listOf(0, 1), listOf(ana, eva).map { it.accessTokens().size })
+        }
+
+    @Test
+    fun `a period adds up its days, and only those`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            listOf("2024-02-10" to 100L, "2024-02-20" to 200L, "2025-02-15" to 400L).forEach { (date, minor) ->
+                home.spend(minor, date = LocalDate.parse(date))
+            }
+            val report = ana.periodReport("2025-02-01", "2025-02-28", "2024-02-01" to "2024-02-15")
+            assertEquals(400L to 100L, report.current.expenseMinor to report.previous?.expenseMinor)
+            assertEquals(listOf(400L to 100L), report.spending.map { it.amountMinor to it.previousMinor })
+            assertEquals(listOf(9_700L, 9_300L), report.worth.run { listOf(first(), last()) }.map { it.netWorthMinor })
+            assertEquals("2024-02-10", ana.periodReport(null, today.toString()).from)
+            assertEquals(listOf(300L), ana.periodReport("2024-01-01", "2024-02-29").months.map { it.expenseMinor })
+            val listed = ana.transactions(TransactionFilterDto(from = "2024-02-20", to = "2025-02-14"))
+            assertEquals(listOf("2024-02-20"), listed.items.map { it.date })
+            assertError(HttpStatusCode.BadRequest, ErrorCodes.INVALID_REQUEST) {
+                ana.periodReport("2025-02-02", "2025-02-01")
+            }
+            assertEquals(0, signedIn("eva").periodReport(null, today.toString()).current.expenseMinor)
         }
 }

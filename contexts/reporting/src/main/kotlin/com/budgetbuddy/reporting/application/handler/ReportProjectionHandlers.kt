@@ -18,6 +18,9 @@ class TransactionReportHandler(
     private val view: ReportView,
 ) : Projection<TransactionEvent> {
     override val name = "reporting.totals"
+
+    /** 2: by day instead of by month. */
+    override val version = 2
     override val eventType = TransactionEvent::class
 
     override suspend fun reset() = view.clearTotals()

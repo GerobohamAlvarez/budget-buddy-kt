@@ -57,14 +57,28 @@ import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.theme.categoryColor
 import com.budgetbuddy.frontend.theme.tint
 
-/** Title of a page with its explanation, and its [actions] on the right. On a computer, [tabs] go instead of the explanation. */
+/**
+ * Title of a page with its explanation, and its [actions] on the right. On a computer, [tabs] go instead of the explanation, with
+ * [aside] at the end of their line.
+ */
 @Composable
 fun PageHeader(
     title: String,
     subtitle: String,
     tabs: (@Composable () -> Unit)? = null,
+    aside: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    if (aside != null && tabs != null && !LocalNarrow.current) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            PageHeader(title, "", actions = actions)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { tabs() }
+                aside()
+            }
+        }
+        return
+    }
     val narrow = LocalNarrow.current
     Row(
         Modifier.heightIn(min = 44.dp),

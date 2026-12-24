@@ -1,5 +1,6 @@
 package com.budgetbuddy.app.http
 
+import java.time.LocalDate
 import java.time.YearMonth
 
 import io.ktor.server.application.ApplicationCall
@@ -17,7 +18,12 @@ import com.budgetbuddy.api.MonthBalanceDto
 import com.budgetbuddy.api.MonthComparisonDto
 import com.budgetbuddy.api.MonthlySummaryDto
 import com.budgetbuddy.api.PendingDto
+import com.budgetbuddy.api.PeriodAmountsDto
+import com.budgetbuddy.api.PeriodReportDto
+import com.budgetbuddy.api.PeriodSpendingDto
+import com.budgetbuddy.api.WorthPointDto
 import com.budgetbuddy.app.Backend
+import com.budgetbuddy.investments.application.query.GetDailyPortfolioQuery
 import com.budgetbuddy.investments.application.query.GetPortfolioHistoryQuery
 import com.budgetbuddy.ledger.application.port.CategoryView
 import com.budgetbuddy.ledger.application.query.ListCategoriesQuery
@@ -26,10 +32,13 @@ import com.budgetbuddy.reporting.application.query.CompareMonthsQuery
 import com.budgetbuddy.reporting.application.query.Forecast
 import com.budgetbuddy.reporting.application.query.GetEvolutionQuery
 import com.budgetbuddy.reporting.application.query.GetMonthlySummaryQuery
+import com.budgetbuddy.reporting.application.query.GetPeriodReportQuery
 import com.budgetbuddy.reporting.application.query.GetSpendingByCategoryQuery
 import com.budgetbuddy.reporting.application.query.GetYearEndForecastQuery
+import com.budgetbuddy.reporting.application.query.InvestedDay
 import com.budgetbuddy.reporting.application.query.InvestedMonth
 import com.budgetbuddy.reporting.application.query.MonthComparison
+import com.budgetbuddy.reporting.application.query.PeriodTotals
 import com.budgetbuddy.sharedkernel.domain.UserId
 
 fun Route.reportRoutes(backend: Backend) {
@@ -57,10 +66,52 @@ fun Route.reportRoutes(backend: Backend) {
         val comparison = backend.queryBus.ask(CompareMonthsQuery(call.userId, month))
         call.respond(comparison?.toDto(backend.queryBus.ask(ListCategoriesQuery(call.userId))) ?: MonthComparisonDto())
     }
+    get("/reports/period") {
+        val from = call.query("from")?.let(::parseDate)
+        val to = call.query("to")?.let(::parseDate) ?: LocalDate.now(backend.clock)
+        val earlier =
+            call.query("againstFrom")?.let(::parseDate)?.let {
+                it..(call.query("againstTo")?.let(::parseDate) ?: it)
+            }
+        if ((from != null && from > to) || earlier?.isEmpty() == true) {
+            throw invalidRequest("A period starts before it ends")
+        }
+        call.respond(backend.periodReport(call.userId, from, to, earlier))
+    }
     get("/reports/forecast") {
         call.respond(backend.forecast(call.userId))
     }
 }
+
+private suspend fun Backend.periodReport(
+    userId: UserId,
+    from: LocalDate?,
+    to: LocalDate,
+    against: ClosedRange<LocalDate>?,
+): PeriodReportDto {
+    val invested =
+        queryBus
+            .ask(GetDailyPortfolioQuery(userId))
+            .map { InvestedDay(it.day, it.valueMinor, it.costMinor, it.realizedMinor) }
+            .dropWhile { it.valueMinor == 0L && it.costMinor == 0L && it.realizedMinor == 0L }
+    val report = queryBus.ask(GetPeriodReportQuery(userId, from, to, against, invested))
+    val categories = queryBus.ask(ListCategoriesQuery(userId)).associateBy { it.categoryId }
+    return PeriodReportDto(
+        report.from.toString(),
+        report.to.toString(),
+        report.current.toDto(),
+        report.previous?.toDto(),
+        report.spending.mapNotNull { spent ->
+            categories[spent.categoryId]?.let { PeriodSpendingDto(it.toDto(), spent.amountMinor, spent.previousMinor) }
+        },
+        report.months.map { it.toDto() },
+        report.worth.map {
+            WorthPointDto(it.day.toString(), it.netWorthMinor, it.invested?.valueMinor, it.invested?.costMinor)
+        },
+    )
+}
+
+private fun PeriodTotals.toDto() = PeriodAmountsDto(incomeMinor, expenseMinor)
 
 private suspend fun Backend.evolution(
     userId: UserId,

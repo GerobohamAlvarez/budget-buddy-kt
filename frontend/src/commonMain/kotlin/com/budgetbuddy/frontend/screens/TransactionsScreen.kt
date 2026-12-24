@@ -39,6 +39,7 @@ import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.Page
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.i18n.Period
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.i18n.plusMonths
 import com.budgetbuddy.frontend.theme.LocalPalette
@@ -55,6 +56,7 @@ import com.budgetbuddy.frontend.ui.MarkDisc
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
+import com.budgetbuddy.frontend.ui.PeriodSwitch
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.RoundButton
 import com.budgetbuddy.frontend.ui.RowAction
@@ -80,7 +82,7 @@ private class TransactionsData(
 @Composable
 fun TransactionsScreen(state: AppState) {
     val texts = LocalTexts.current
-    val query = TransactionQuery.of(state.location, state.today.take(7))
+    val query = TransactionQuery.of(state.location, state.today)
     var version by remember { mutableIntStateOf(0) }
     var searching by remember { mutableStateOf(query.text != null) }
     var creating by remember { mutableStateOf(false) }
@@ -115,7 +117,8 @@ fun TransactionsScreen(state: AppState) {
             coroutineScope {
                 val accounts = async { state.api.accounts() }
                 val categories = async { state.api.categories() }
-                val page = async { state.api.transactions(query.toFilter(), PAGE_SIZE, query.page * PAGE_SIZE) }
+                val page =
+                    async { state.api.transactions(query.toFilter(state.today), PAGE_SIZE, query.page * PAGE_SIZE) }
                 TransactionsData(accounts.await(), categories.await(), page.await().also { totals = it })
             }
         },
@@ -171,8 +174,9 @@ private fun Filters(
     selection: Selection,
 ) {
     val texts = LocalTexts.current
-    val formats = LocalFormats.current
     var typed by remember { mutableStateOf(query.text.orEmpty()) }
+
+    val current = Period.Month(state.today.take(7))
 
     fun show(changed: TransactionQuery) = state.goTo(changed.copy(page = 0).toPath())
     // Searches when the user stops typing.
@@ -184,11 +188,11 @@ private fun Filters(
 
             // Whoever searches does not know the month: it looks in all of them, and then goes back to this one.
             query.text == null -> {
-                show(query.copy(text = text, month = null))
+                show(query.copy(text = text, period = query.period.takeIf { it !is Period.Month } ?: Period.All))
             }
 
             text == null -> {
-                show(query.copy(text = null, month = query.month ?: state.today.take(7)))
+                show(query.copy(text = null, period = query.period.takeIf { it != Period.All } ?: current))
             }
 
             else -> {
@@ -196,24 +200,16 @@ private fun Filters(
             }
         }
     }
-    val current = state.today.take(7)
-    val months =
-        (
-            listOfNotNull(
-                query.month,
-            ) + (1 downTo -24).map { plusMonths(current, it) }
-        ).distinct().sortedDescending()
     val search: @Composable (Modifier) -> Unit = {
         SearchField(texts.searchEverywhere, typed, { typed = it }, "filter-text", it)
     }
     val choices: @Composable () -> Unit = {
-        SelectField(
-            texts.month,
-            listOf<Pair<String?, String>>(null to texts.allMonths) + months.map { it to formats.month(it) },
-            query.month,
-            { show(query.copy(month = it)) },
-            "filter-month",
-            look = SelectLook.PILL,
+        PeriodSwitch(
+            state,
+            query.period,
+            { show(query.copy(period = it)) },
+            pillsInside = true,
+            arrows = false,
         )
         SelectField(
             texts.category,
@@ -244,7 +240,7 @@ private fun Filters(
             "filter-type",
             look = SelectLook.PILL,
         )
-        if (query != TransactionQuery(month = current, page = query.page)) {
+        if (query != TransactionQuery(current, page = query.page)) {
             LinkButton(
                 texts.clearFilters,
                 {
@@ -380,7 +376,14 @@ private fun ExportButton(
     submission.failure?.let { Muted(LocalTexts.current.error(it)) }
     SecondaryButton(
         LocalTexts.current.exportCsv,
-        { submission.run { state.saveFile("budget-buddy.csv", state.api.exportTransactions(query.toFilter())) } },
+        {
+            submission.run {
+                state.saveFile(
+                    "budget-buddy.csv",
+                    state.api.exportTransactions(query.toFilter(state.today)),
+                )
+            }
+        },
         Modifier.testTag("export"),
         enabled = !submission.running,
     )

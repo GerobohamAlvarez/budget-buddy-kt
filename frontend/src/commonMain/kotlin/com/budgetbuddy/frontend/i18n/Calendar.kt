@@ -68,3 +68,44 @@ fun calendarWeeks(
     val days = (1..lastDayOf(isoMonth).takeLast(2).toInt()).map { "$isoMonth-${it.twoDigits()}" }
     return (List(before) { null } + days).chunked(7).map { week -> week + List(7 - week.size) { null } }
 }
+
+/** The days from [from] to [to], negative if it is before. */
+fun daysBetween(
+    from: String,
+    to: String,
+): Int = dayNumber(to) - dayNumber(from)
+
+/** The day [count] days after `2026-12-23`, or before if it is negative. */
+fun plusDays(
+    isoDate: String,
+    count: Int,
+): String {
+    var month = isoDate.take(7)
+    var day = isoDate.takeLast(2).toInt() + count
+    while (day < 1) {
+        month = plusMonths(month, -1)
+        day += lastDayOf(month).takeLast(2).toInt()
+    }
+    while (day > lastDayOf(month).takeLast(2).toInt()) {
+        day -= lastDayOf(month).takeLast(2).toInt()
+        month = plusMonths(month, 1)
+    }
+    return "$month-${day.twoDigits()}"
+}
+
+/** How many months there are from [from] to [to], both included: half of the days of a month is half a month. */
+fun monthsIn(
+    from: String,
+    to: String,
+): Double =
+    generateSequence(from.take(7)) { plusMonths(it, 1) }.takeWhile { it <= to.take(7) }.sumOf { month ->
+        val last = lastDayOf(month)
+        (daysBetween(maxOf(from, "$month-01"), minOf(to, last)) + 1) / last.takeLast(2).toDouble()
+    }
+
+/** Counts the days one after another, from a day that does not matter. */
+private fun dayNumber(isoDate: String): Int {
+    val (year, month, day) = isoDate.split('-').map { it.toInt() }
+    val before = year - 1
+    return before * 365 + before / 4 - before / 100 + before / 400 + (1 until month).sumOf { daysIn(year, it) } + day
+}

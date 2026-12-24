@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -41,6 +42,9 @@ import com.budgetbuddy.api.MonthlySummaryDto
 import com.budgetbuddy.api.NewTokenRequest
 import com.budgetbuddy.api.PasswordRequest
 import com.budgetbuddy.api.PendingDto
+import com.budgetbuddy.api.PeriodAmountsDto
+import com.budgetbuddy.api.PeriodReportDto
+import com.budgetbuddy.api.PeriodSpendingDto
 import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.RecurrenceRequest
 import com.budgetbuddy.api.RuleCategoryRequest
@@ -55,6 +59,8 @@ import com.budgetbuddy.api.StatementRowDto
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionPageDto
 import com.budgetbuddy.api.TransferRequest
+import com.budgetbuddy.api.WorthPointDto
+import com.budgetbuddy.frontend.i18n.plusMonths
 
 @OptIn(ExperimentalTestApi::class)
 class PlanningScreensTest {
@@ -91,6 +97,18 @@ class PlanningScreensTest {
             10_000,
             "2027-12",
             240_049,
+        )
+
+    /** Two years: 24 months of 100 € in and 60 € out. */
+    private val periodReport =
+        PeriodReportDto(
+            "2025-01-01",
+            "2026-12-31",
+            PeriodAmountsDto(240_000, 144_000),
+            PeriodAmountsDto(120_000, 0),
+            listOf(PeriodSpendingDto(food, 144_000, 100_000), PeriodSpendingDto(home, 0, 20_000)),
+            List(24) { MonthAmountsDto(plusMonths("2025-01", it), 10_000, 6_000) },
+            listOf(WorthPointDto("2024-12-31", 100_000), WorthPointDto("2026-12-23", 196_000, 50_000, 48_000)),
         )
 
     private fun server(
@@ -146,6 +164,7 @@ class PlanningScreensTest {
             )
         },
         "GET /api/reports/forecast" to { json(ForecastResponse(forecast)) },
+        "GET /api/reports/period" to { json(periodReport) },
         *more,
     )
 
@@ -183,10 +202,9 @@ class PlanningScreensTest {
             click("tab-general")
             click("range-FORECAST")
             waitForText("Diciembre 2027")
-            onNodeWithTag("previous-month").performScrollTo()
-            click("previous-month")
+            click("period-previous")
             waitUntil { "month=2026-11" in server.sent("GET /api/reports/summary").last().query }
-            text("month", "Noviembre 2026")
+            onNodeWithTag("period").assertContentDescriptionEquals("Elegir periodo: Noviembre 2026")
         }
 
     @Test
@@ -847,5 +865,69 @@ class PlanningScreensTest {
             click("dialog-submit")
             waitUntil { server.sent("DELETE /api/rules/r").isNotEmpty() }
             assertEquals(RuleRequest("uber eats", "food"), server.body("POST /api/rules"))
+        }
+
+    @Test
+    fun `the dashboard shows a year, everything or any dates`() =
+        onComputer {
+            val server = server("/dashboard")
+            setContent { App(server.platform) }
+
+            fun asked() = server.sent("GET /api/reports/period").last().query
+            click("period-year")
+            waitForText("+960,00 € en el periodo")
+            text("net-worth", "1.960,00 €")
+            assertEquals("from=2026-01-01&to=2026-12-23&againstFrom=2025-01-01&againstTo=2025-12-23", asked())
+            text("month-change", "+960,00 € en el periodo")
+            text("in-funds", "500,00 €")
+            text("summary-income", "2.400,00 €")
+            waitForText("+100 % frente a las mismas fechas de 2025")
+            text("average-expense", "60,00 €")
+            text("average-saved", "+40,00 €")
+            click("tab-spending")
+            waitForText("60,00 € al mes")
+            onNodeWithTag("spending-Casa").assertDoesNotExist()
+            click("tab-comparison")
+            text("difference-Comida", "+440,00 €")
+            text("difference-Casa", "−200,00 €")
+            click("tab-history")
+            text("evolution-saved", "+960,00 €")
+            waitForTag("see-all")
+            click("tab-general")
+
+            click("period-all")
+            waitUntil { asked() == "to=2026-12-23" }
+            click("period")
+            click("period-previous-year")
+            click("period-whole-year")
+            waitUntil { asked() == "from=2025-01-01&to=2025-12-31&againstFrom=2024-01-01&againstTo=2024-12-31" }
+            click("period-previous")
+            waitUntil { asked().startsWith("from=2024-01-01&to=2024-12-31") }
+
+            click("period")
+            click("period-dates")
+            waitForTag("period-from")
+            onNodeWithTag("period-from").performTextReplacement("20/05/2024")
+            onNodeWithTag("period-to").performTextReplacement("10/05/2024")
+            click("dialog-submit")
+            waitForText("La fecha final va después de la inicial.")
+            onNodeWithTag("period-to").performTextReplacement("29/05/2024")
+            click("dialog-submit")
+            waitUntil { asked() == "from=2024-05-20&to=2024-05-29&againstFrom=2024-05-10&againstTo=2024-05-19" }
+
+            click("period")
+            click("period-month-2")
+            waitUntil { "month=2024-02" in server.sent("GET /api/reports/summary").last().query }
+            waitForText("Ahorras el 33 % de lo que ingresas")
+        }
+
+    @Test
+    fun `without anything before there is nothing to compare with`() =
+        onComputer {
+            val alone = periodReport.copy(previous = null)
+            val server = server("/dashboard?period=twelve", "GET /api/reports/period" to { json(alone) })
+            setContent { App(server.platform) }
+            click("tab-comparison")
+            waitForText("Nada con lo que comparar")
         }
 }

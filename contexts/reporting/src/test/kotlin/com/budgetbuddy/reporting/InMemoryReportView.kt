@@ -1,5 +1,6 @@
 package com.budgetbuddy.reporting
 
+import java.time.LocalDate
 import java.time.YearMonth
 
 import com.budgetbuddy.ledger.events.AccountOpened
@@ -8,6 +9,7 @@ import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.reporting.application.port.CategoryTotal
+import com.budgetbuddy.reporting.application.port.DayTotals
 import com.budgetbuddy.reporting.application.port.MonthTotals
 import com.budgetbuddy.reporting.application.port.Openings
 import com.budgetbuddy.reporting.application.port.PendingTotals
@@ -63,12 +65,21 @@ class InMemoryReportView : ReportView {
                 MonthTotals(month, all.total(TransactionKind.INCOME), all.total(TransactionKind.EXPENSE))
             }
 
+    override suspend fun days(userId: UserId): List<DayTotals> =
+        of(userId, TransactionStatus.PAID)
+            .groupBy { it.first.date }
+            .toSortedMap()
+            .map { (day, all) ->
+                DayTotals(day, all.total(TransactionKind.INCOME), all.total(TransactionKind.EXPENSE))
+            }
+
     override suspend fun spending(
         userId: UserId,
-        month: YearMonth,
+        from: LocalDate,
+        to: LocalDate,
     ): List<CategoryTotal> =
         of(userId, TransactionStatus.PAID)
-            .filter { YearMonth.from(it.first.date) == month }
+            .filter { it.first.date in from..to }
             .groupBy { it.first.categoryId }
             .map { (category, all) -> CategoryTotal(category, all.total(TransactionKind.EXPENSE)) }
             .filter { it.amountMinor > 0 }
@@ -88,6 +99,6 @@ class InMemoryReportView : ReportView {
 
     override suspend fun openings(userId: UserId): Openings {
         val own = opened.filter { it.userId == userId }
-        return Openings(own.sumOf { it.openingBalance.amountMinor }, own.minOfOrNull { YearMonth.from(it.openedOn) })
+        return Openings(own.sumOf { it.openingBalance.amountMinor }, own.minOfOrNull { it.openedOn })
     }
 }

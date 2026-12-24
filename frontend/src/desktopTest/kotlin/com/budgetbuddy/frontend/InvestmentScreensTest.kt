@@ -397,4 +397,31 @@ class InvestmentScreensTest {
             assertEquals(21_000, server.body<OrderRequest>("PUT /api/funds/world/orders/new").amountMinor)
             assertEquals(2, server.sent("POST /api/transfers").size)
         }
+
+    @Test
+    fun `the chart of the funds shows the chosen days`() =
+        onComputer {
+            portfolio =
+                PortfolioDto(
+                    listOf(world),
+                    listOf(
+                        PortfolioPointDto("2025-06-01", 10_000, 10_000),
+                        PortfolioPointDto("2025-12-31", 12_000, 10_000),
+                        PortfolioPointDto("2026-12-23", 17_446, 17_248),
+                    ),
+                )
+            setContent { App(server("/investments").platform) }
+            text("funds-value", "174,46 €")
+            click("period")
+            click("period-previous-year")
+            click("period-whole-year")
+            text("funds-value", "120,00 €")
+            text("funds-gain", "+20,00 € (+20,00 %) sin vender")
+            click("period")
+            click("period-previous-year")
+            click("period-month-1")
+            waitForTag("no-funds-then")
+            click("period-all")
+            text("funds-value", "174,46 €")
+        }
 }

@@ -306,6 +306,8 @@ internal fun ApplicationCall.movementFilter() =
         text = query("text"),
         origin = query("origin")?.let { parseEnum<TransactionOrigin>("origin", it) },
         status = query("status")?.let { parseEnum<TransactionStatus>("status", it) },
+        from = query("from")?.let(::parseDate),
+        to = query("to")?.let(::parseDate),
     )
 
 private const val DEFAULT_PAGE_SIZE = 50

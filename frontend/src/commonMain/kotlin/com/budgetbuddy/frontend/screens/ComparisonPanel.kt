@@ -104,12 +104,19 @@ fun ComparisonPanel(
 
 /** How far a category is from its average: over it is worse, as all are expenses. */
 @Composable
-private fun Difference(row: CategoryComparisonDto) {
+private fun Difference(row: CategoryComparisonDto) =
+    SpendingDifference(row.category.name, row.amountMinor - row.averageMinor)
+
+/** More than before is worse, as all are expenses. */
+@Composable
+fun SpendingDifference(
+    category: String,
+    difference: Long,
+) {
     val palette = LocalPalette.current
-    val difference = row.amountMinor - row.averageMinor
     CellText(
         LocalFormats.current.money(difference, signed = true),
-        Modifier.testTag("difference-${row.category.name}"),
+        Modifier.testTag("difference-$category"),
         color =
             when {
                 difference > 0 -> palette.danger

@@ -22,6 +22,7 @@ import com.budgetbuddy.api.RegisterRequest
 import com.budgetbuddy.api.UpdateProfileRequest
 import com.budgetbuddy.frontend.i18n.Formats
 import com.budgetbuddy.frontend.i18n.Language
+import com.budgetbuddy.frontend.i18n.Period
 import com.budgetbuddy.frontend.i18n.Texts
 import com.budgetbuddy.frontend.theme.ThemeMode
 
@@ -94,6 +95,9 @@ class AppState(
 
     /** The part in sight of each page that has several. */
     val tabs = mutableStateMapOf<Page, String>()
+
+    /** The days that the chart of the funds shows. */
+    var fundsPeriod: Period by mutableStateOf(Period.All)
 
     private val visited = mutableMapOf<Page, String>()
 

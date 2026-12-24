@@ -151,6 +151,8 @@ class BudgetBuddyClient(
             "text" to filter.text,
             "status" to filter.status,
             "origin" to filter.origin,
+            "from" to filter.from,
+            "to" to filter.to,
             "limit" to limit,
             "offset" to offset,
         ).body()
@@ -195,6 +197,8 @@ class BudgetBuddyClient(
             "text" to filter.text,
             "status" to filter.status,
             "origin" to filter.origin,
+            "from" to filter.from,
+            "to" to filter.to,
         ).bodyAsText()
 
     /** Confirms a pending transaction: from now on it counts. */
@@ -421,6 +425,20 @@ class BudgetBuddyClient(
     /** Empty until there are two months before [month]. */
     suspend fun comparison(month: String? = null): MonthComparisonDto =
         get("/reports/comparison", "month" to month).body()
+
+    /** From [from], or from the first day if it is null, to [to], against what happened in [against]. */
+    suspend fun periodReport(
+        from: String?,
+        to: String,
+        against: Pair<String, String>? = null,
+    ): PeriodReportDto =
+        get(
+            "/reports/period",
+            "from" to from,
+            "to" to to,
+            "againstFrom" to against?.first,
+            "againstTo" to against?.second,
+        ).body()
 
     suspend fun forecast(): ForecastDto? = get("/reports/forecast").body<ForecastResponse>().forecast
 

@@ -60,6 +60,10 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
   pendiente se confirma antes, porque una transferencia nunca está pendiente.
 - Al cambiar la categoría de un movimiento, la app ofrece cambiar los demás con la misma descripción y crear la regla.
   No lo hace sola.
+- Un periodo es un mes, este año, 12 meses, todo o dos fechas, y va en la dirección de la página. «12 meses» son meses
+  de calendario: el actual y los once anteriores. Un periodo se compara con las mismas fechas del año anterior y, si son
+  fechas sueltas, con los días de justo antes; de lo que no ha terminado, solo cuenta lo que ya ha pasado.
+- `report_totals` guarda los totales por día. El patrimonio se dibuja por días hasta tres meses y por meses en adelante.
 - Un asistente puede ordenar (categorías, reglas, transferencias, saldo inicial), pero sigue sin poder borrar.
   `categorize_transactions` admite `dryRun` para enseñar antes qué cambiaría.
 - Qué día es «hoy» lo decide la zona horaria del servidor (`TZ`, por defecto `Europe/Madrid`).

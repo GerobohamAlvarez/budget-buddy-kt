@@ -6,10 +6,11 @@ import io.ktor.http.parseQueryString
 
 import com.budgetbuddy.api.TransactionFilterDto
 import com.budgetbuddy.frontend.Page
+import com.budgetbuddy.frontend.i18n.Period
 
-/** Filters and page of the list of transactions, kept in the address. A null [month] is every month. */
+/** Filters and page of the list of transactions, kept in the address. */
 data class TransactionQuery(
-    val month: String?,
+    val period: Period,
     val accountId: String? = null,
     val categoryId: String? = null,
     val kind: String? = null,
@@ -18,12 +19,19 @@ data class TransactionQuery(
     val origin: String? = null,
     val page: Int = 0,
 ) {
-    fun toFilter() = TransactionFilterDto(month, accountId, categoryId, kind, text, status, origin)
+    fun toFilter(today: String): TransactionFilterDto {
+        val filter = TransactionFilterDto(null, accountId, categoryId, kind, text, status, origin)
+        return when (period) {
+            is Period.Month -> filter.copy(month = period.month)
+            Period.All -> filter
+            else -> filter.copy(from = period.from(today), to = period.to(today))
+        }
+    }
 
     fun toPath(): String {
         val parameters =
             Parameters.build {
-                append("month", month ?: ALL)
+                period.parameters().forEach { (name, value) -> append(name, value) }
                 accountId?.let { append("account", it) }
                 categoryId?.let { append("category", it) }
                 kind?.let { append("kind", it) }
@@ -36,16 +44,14 @@ data class TransactionQuery(
     }
 
     companion object {
-        private const val ALL = "all"
-
-        /** The filters in [location]; without a month, the current one. */
+        /** The filters in [location]; without a period, the current month. */
         fun of(
             location: String,
-            currentMonth: String,
+            today: String,
         ): TransactionQuery {
             val parameters = parseQueryString(location.substringAfter('?', ""))
             return TransactionQuery(
-                month = (parameters["month"] ?: currentMonth).takeIf { it != ALL },
+                period = Period.of(parameters, today),
                 accountId = parameters["account"],
                 categoryId = parameters["category"],
                 kind = parameters["kind"],

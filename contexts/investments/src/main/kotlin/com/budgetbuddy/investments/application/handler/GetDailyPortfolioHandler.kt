@@ -21,16 +21,17 @@ class GetDailyPortfolioHandler(
         val orders = view.fundOrders(query.userId)
         val first = orders.values.flatten().minOfOrNull { it.details.date } ?: return emptyList()
         val prices = view.prices(query.userId)
-        val from = maxOf(YearMonth.from(first), YearMonth.from(today).minusMonths(MONTHS - 1)).atDay(1)
+        val from = YearMonth.from(first).atDay(1)
         return generateSequence(from) { it.plusDays(1) }
             .takeWhile { it <= today }
             .map { day ->
                 val funds = orders.map { (fundId, all) -> all.valuedOn(day, prices[fundId].orEmpty()) }
-                PortfolioDay(day, funds.sumOf { it.second }, funds.sumOf { it.first.costMinor })
+                PortfolioDay(
+                    day,
+                    funds.sumOf { it.second },
+                    funds.sumOf { it.first.costMinor },
+                    funds.sumOf { it.first.realizedMinor },
+                )
             }.toList()
-    }
-
-    private companion object {
-        const val MONTHS = 12L
     }
 }

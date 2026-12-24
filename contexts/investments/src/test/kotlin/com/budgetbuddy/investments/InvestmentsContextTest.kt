@@ -271,8 +271,8 @@ class InvestmentsContextTest :
             )
             assertEquals(listOf(0L, 10_000L), days.map { it.costMinor }.distinct())
             assertSuccess(record(order(OrderSide.BUY, ago(first.minusYears(3)), 10_000, "10")))
-            val year = ask(GetDailyPortfolioQuery(ana))
-            assertEquals(YearMonth.from(today).minusMonths(11).atDay(1), year.first().day)
+            val all = ask(GetDailyPortfolioQuery(ana))
+            assertEquals(first.minusYears(3).withDayOfMonth(1), all.first().day)
         }
 
     @Test

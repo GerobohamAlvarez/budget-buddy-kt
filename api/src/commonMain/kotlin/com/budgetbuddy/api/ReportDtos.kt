@@ -85,3 +85,42 @@ data class CategoryComparisonDto(
     val averageMinor: Long,
     val earlierMinor: List<Long>,
 )
+
+/**
+ * What happened from [from] to [to] (`yyyy-MM-dd`), without the days before the first one of the user nor those to
+ * come. [previous] is null if there is nothing to compare with.
+ */
+@Serializable
+data class PeriodReportDto(
+    val from: String,
+    val to: String,
+    val current: PeriodAmountsDto,
+    val previous: PeriodAmountsDto? = null,
+    val spending: List<PeriodSpendingDto> = emptyList(),
+    val months: List<MonthAmountsDto> = emptyList(),
+    val worth: List<WorthPointDto> = emptyList(),
+)
+
+/** Paid income and expenses, always positive. */
+@Serializable
+data class PeriodAmountsDto(
+    val incomeMinor: Long,
+    val expenseMinor: Long,
+)
+
+/** [previousMinor] is what was spent in the period to compare with. */
+@Serializable
+data class PeriodSpendingDto(
+    val category: CategoryDto,
+    val amountMinor: Long,
+    val previousMinor: Long,
+)
+
+/** The net worth at the end of [day], as in [EvolutionMonthDto]. The first point is the day before the period. */
+@Serializable
+data class WorthPointDto(
+    val day: String,
+    val netWorthMinor: Long,
+    val fundsMinor: Long? = null,
+    val fundsCostMinor: Long? = null,
+)

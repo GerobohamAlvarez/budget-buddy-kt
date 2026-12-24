@@ -1,5 +1,6 @@
 package com.budgetbuddy.reporting
 
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -24,13 +25,17 @@ import com.budgetbuddy.reporting.application.command.ReportingCommand
 import com.budgetbuddy.reporting.application.port.CategoryTotal
 import com.budgetbuddy.reporting.application.port.MonthTotals
 import com.budgetbuddy.reporting.application.port.PendingTotals
+import com.budgetbuddy.reporting.application.query.CategoryChange
 import com.budgetbuddy.reporting.application.query.CategoryComparison
 import com.budgetbuddy.reporting.application.query.CompareMonthsQuery
 import com.budgetbuddy.reporting.application.query.GetEvolutionQuery
 import com.budgetbuddy.reporting.application.query.GetMonthlySummaryQuery
+import com.budgetbuddy.reporting.application.query.GetPeriodReportQuery
 import com.budgetbuddy.reporting.application.query.GetSpendingByCategoryQuery
 import com.budgetbuddy.reporting.application.query.GetYearEndForecastQuery
+import com.budgetbuddy.reporting.application.query.InvestedDay
 import com.budgetbuddy.reporting.application.query.InvestedMonth
+import com.budgetbuddy.reporting.application.query.PeriodTotals
 import com.budgetbuddy.reporting.application.query.ReportingQuery
 import com.budgetbuddy.reporting.domain.YearEndForecast
 import com.budgetbuddy.reporting.module.ReportingModule
@@ -197,5 +202,57 @@ class ReportingContextTest :
             publish(account, OpeningBalanceChanged(account.accountId, ana, Money(-500, Currency.EUR)))
             publish(AccountRenamed(account.accountId, ana, "Other"))
             assertEquals(setOf(-500L), ask(GetEvolutionQuery(ana, month)).map { it.netWorthMinor }.toSet())
+        }
+
+    @Test
+    fun `a period has its totals, its months and its net worth, against another one`() =
+        test {
+            val today = LocalDate.now(infra.clock)
+            val start = month.minusMonths(14)
+            publish(
+                opened(1_000, month),
+                recorded(details(500, start)),
+                recorded(details(-200, month.minusMonths(12))),
+                recorded(details(-300, month.minusMonths(1), home)),
+                recorded(details(-100)),
+                recorded(details(-900, status = TransactionStatus.PENDING)),
+            )
+            val from = month.minusMonths(1).atDay(1)
+            val against = month.minusMonths(13).atDay(1)..month.minusMonths(12).atEndOfMonth()
+            val report = ask(GetPeriodReportQuery(ana, from, today.plusYears(1), against))
+            assertEquals(from to today, report.from to report.to)
+            assertEquals(PeriodTotals(0, 400), report.current)
+            assertEquals(PeriodTotals(0, 200), report.previous)
+            assertEquals(listOf(CategoryChange(home, 300, 0), CategoryChange(food, 100, 200)), report.spending)
+            assertEquals(listOf(300L, 100L), report.months.map { it.expenseMinor })
+            assertEquals(from.minusDays(1) to 1_300L, report.worth.first().run { day to netWorthMinor })
+            assertEquals(today to 900L, report.worth.last().run { day to netWorthMinor })
+
+            val all = ask(GetPeriodReportQuery(ana, null, today))
+            assertEquals(start.atDay(1), all.from)
+            assertEquals(15, all.months.size)
+            assertEquals(PeriodTotals(500, 600), all.current)
+            assertEquals(listOf(1_000L, 1_500L), all.worth.take(2).map { it.netWorthMinor })
+            val early = start.minusMonths(3).atDay(1)..start.atDay(1)
+            assertNull(ask(GetPeriodReportQuery(ana, from, today, early)).previous)
+        }
+
+    @Test
+    fun `the funds count in the net worth of a period, and who has nothing gets an empty one`() =
+        test {
+            val today = LocalDate.now(infra.clock)
+            publish(opened(1_000, month.minusMonths(6)))
+            val invested =
+                listOf(
+                    InvestedDay(today.minusDays(3), 400, 400, 0),
+                    InvestedDay(today.minusDays(1), 450, 400, 0),
+                    InvestedDay(today, 250, 200, 30),
+                )
+            val report = ask(GetPeriodReportQuery(ana, today.minusDays(3), today, invested = invested))
+            assertEquals(listOf(1_000L, 1_000L, 1_000L, 1_050L, 1_080L), report.worth.map { it.netWorthMinor })
+            assertEquals(listOf(null, 400L, 400L, 450L, 250L), report.worth.map { it.invested?.valueMinor })
+            val nothing = ask(GetPeriodReportQuery(eva, null, today))
+            assertEquals(today to today, nothing.from to nothing.to)
+            assertEquals(setOf(0L), nothing.worth.map { it.netWorthMinor }.toSet())
         }
 }

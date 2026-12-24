@@ -114,7 +114,6 @@ interface Texts {
     val search: String
     val description: String
     val month: String
-    val allMonths: String
     val date: String
     val amount: String
     val noTransactions: String
@@ -357,7 +356,6 @@ interface Texts {
 
     fun inTheMonth(amount: String): String
 
-    val sixMonths: String
     val oneYear: String
     val outlook: String
     val alerts: String
@@ -536,6 +534,39 @@ interface Texts {
     fun bringMoney(amount: String): String
 
     val dontBringMoney: String
+    val thisYear: String
+    val twelveMonths: String
+    val everything: String
+    val previousPeriod: String
+    val nextPeriod: String
+    val choosePeriod: String
+    val betweenDates: String
+    val fromDay: String
+    val toDay: String
+    val errorDatesOrder: String
+    val balanceOfPeriod: String
+    val twelveMonthsBefore: String
+    val periodBefore: String
+    val monthlyAverage: String
+    val saving: String
+    val nothingToCompare: String
+    val nothingToCompareNote: String
+    val before: String
+    val inPeriod: String
+    val noFundsThen: String
+
+    fun wholeYear(year: Int): String
+
+    fun sameDatesOf(year: Int): String
+
+    fun inThePeriod(amount: String): String
+
+    fun perMonth(amount: String): String
+
+    fun spendingAgainst(period: String): String
+
+    fun beforeIt(amount: String): String
+
     val duplicate: String
     val searchEverywhere: String
     val split: String

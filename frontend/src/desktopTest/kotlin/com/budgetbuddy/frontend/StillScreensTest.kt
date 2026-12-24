@@ -31,6 +31,9 @@ import com.budgetbuddy.api.MonthComparisonDto
 import com.budgetbuddy.api.MonthlySummaryDto
 import com.budgetbuddy.api.OrderDto
 import com.budgetbuddy.api.PendingDto
+import com.budgetbuddy.api.PeriodAmountsDto
+import com.budgetbuddy.api.PeriodReportDto
+import com.budgetbuddy.api.PeriodSpendingDto
 import com.budgetbuddy.api.PortfolioDto
 import com.budgetbuddy.api.PortfolioPointDto
 import com.budgetbuddy.api.PriceDto
@@ -40,6 +43,7 @@ import com.budgetbuddy.api.SavingsGoalDto
 import com.budgetbuddy.api.SoldLotDto
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionPageDto
+import com.budgetbuddy.api.WorthPointDto
 
 /** In the window of a laptop and with a lot of data, only the lists inside a panel move: no page and no dialog. */
 @OptIn(ExperimentalTestApi::class)
@@ -157,6 +161,22 @@ class StillScreensTest {
                     },
                 "GET /api/reports/evolution" to
                     { json(months.map { EvolutionMonthDto(it, 100, 50, 50, 123_450, 40_000, 39_000) }) },
+                "GET /api/reports/period" to
+                    {
+                        json(
+                            PeriodReportDto(
+                                "2026-01-01",
+                                "2026-12-23",
+                                PeriodAmountsDto(2_000_000, 1_340_000),
+                                PeriodAmountsDto(1_600_000, 900_000),
+                                categories.take(11).map { PeriodSpendingDto(it, 99_000, 80_000) },
+                                months.map { MonthAmountsDto(it, 200_000, 134_000) },
+                                months.mapIndexed { index, month ->
+                                    WorthPointDto("$month-20", 100_000L + index * index * 900, 40_000, 39_000)
+                                },
+                            ),
+                        )
+                    },
                 "GET /api/reports/forecast" to
                     {
                         val past = months.slice(8..10).map { MonthBalanceDto(it, 90_000) }
@@ -242,6 +262,10 @@ class StillScreensTest {
 
     @Test
     fun `the dashboard stays still`() = page("/dashboard", "net-worth", "spending", "comparison", "history")
+
+    @Test
+    fun `the dashboard of a period stays still`() =
+        page("/dashboard?period=twelve", "net-worth", "spending", "comparison", "history")
 
     @Test
     fun `the notices of the dashboard fit`() =

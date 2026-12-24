@@ -163,4 +163,6 @@ data class TransactionFilterDto(
     val text: String? = null,
     val status: String? = null,
     val origin: String? = null,
+    val from: String? = null,
+    val to: String? = null,
 )

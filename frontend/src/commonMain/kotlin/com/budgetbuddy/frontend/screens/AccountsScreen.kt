@@ -23,6 +23,7 @@ import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.Notice
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.i18n.Period
 import com.budgetbuddy.frontend.i18n.Texts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.LocalPalette
@@ -160,7 +161,7 @@ private fun TransactionsLink(
     val text = LocalTexts.current.seeTransactions
     LinkButton(
         text,
-        { state.goTo(TransactionQuery(month = null, accountId = account.id).toPath()) },
+        { state.goTo(TransactionQuery(Period.All, accountId = account.id).toPath()) },
         "transactions-${account.name}",
         Modifier.offset(x = (-8).dp),
         description = "$text: ${account.name}",
