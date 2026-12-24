@@ -2,10 +2,12 @@ package com.budgetbuddy.app.http
 
 import java.time.DayOfWeek
 
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.principal
 import io.ktor.server.request.receive
+import io.ktor.server.response.header
 import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
@@ -31,6 +33,7 @@ import com.budgetbuddy.identity.application.command.ChangePreferencesCommand
 import com.budgetbuddy.identity.application.command.IssueAccessTokenCommand
 import com.budgetbuddy.identity.application.command.RegisterUserCommand
 import com.budgetbuddy.identity.application.command.RevokeAccessTokenCommand
+import com.budgetbuddy.identity.application.command.RevokeAllAccessTokensCommand
 import com.budgetbuddy.identity.application.command.UpdateProfileCommand
 import com.budgetbuddy.identity.application.query.GetCredentialsVersionQuery
 import com.budgetbuddy.identity.application.query.GetProfileQuery
@@ -67,8 +70,13 @@ fun Route.authRoutes(backend: Backend) {
             ).getOrElse { throw it.toApiError() }
         call.respond(HttpStatusCode.Created, SessionDto(backend.newSession(userId)))
     }
+    val throttle = LoginThrottle(backend.clock)
     post("/auth/login") {
         val request = call.receive<LoginRequest>()
+        throttle.attempt(request.email)?.let { wait ->
+            call.response.header(HttpHeaders.RetryAfter, wait.toSeconds() + 1)
+            throw ApiError(HttpStatusCode.TooManyRequests, ErrorCodes.TOO_MANY_ATTEMPTS, "Too many attempts; wait")
+        }
         val userId =
             backend.queryBus.ask(VerifyCredentialsQuery(request.email, request.password))
                 ?: throw ApiError(
@@ -76,6 +84,7 @@ fun Route.authRoutes(backend: Backend) {
                     ErrorCodes.INVALID_CREDENTIALS,
                     "Wrong email or password",
                 )
+        throttle.succeeded(request.email)
         call.respond(SessionDto(backend.newSession(userId)))
     }
 }
@@ -124,7 +133,13 @@ fun Route.accessRoutes(backend: Backend) {
     get("/me/tokens") {
         call.respond(
             backend.queryBus.ask(ListAccessTokensQuery(call.userId)).map {
-                AccessTokenDto(it.tokenId.value, it.name, it.scope.apiName, it.issuedOn.toString())
+                AccessTokenDto(
+                    it.tokenId.value,
+                    it.name,
+                    it.scope.apiName,
+                    it.issuedOn.toString(),
+                    it.expiresOn.toString(),
+                )
             },
         )
     }
@@ -138,6 +153,10 @@ fun Route.accessRoutes(backend: Backend) {
                 IssueAccessTokenCommand(id, call.userId, request.name, scope, TokenHash(PersonalTokens.hash(token))),
             ).getOrElse { throw it.toApiError() }
         call.respond(HttpStatusCode.Created, IssuedTokenDto(id.value, token))
+    }
+    delete("/me/tokens") {
+        backend.commandBus.dispatch(RevokeAllAccessTokensCommand(call.userId)).getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.NoContent)
     }
     delete("/me/tokens/{id}") {
         backend.commandBus

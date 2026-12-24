@@ -239,17 +239,26 @@ class McpTest : ApiTest() {
             val session = anonymous().login(com.budgetbuddy.api.LoginRequest("ana@example.com", PASSWORD)).token
             val body = """{"jsonrpc":"2.0","id":1,"method":"tools/list"}"""
 
-            suspend fun status(token: String?) =
-                client
-                    .post("/mcp") {
-                        token?.let { bearerAuth(it) }
-                        header(HttpHeaders.Host, "localhost")
-                        header(HttpHeaders.Accept, "application/json, text/event-stream")
-                        contentType(ContentType.Application.Json)
-                        setBody(body)
-                    }.status
+            suspend fun status(
+                token: String?,
+                path: String = "/mcp",
+            ) = client
+                .post(path) {
+                    token?.let { bearerAuth(it) }
+                    header(HttpHeaders.Host, "localhost")
+                    header(HttpHeaders.Accept, "application/json, text/event-stream")
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
+                }.status
             assertEquals(HttpStatusCode.OK, status(issued.token))
             for (token in listOf(null, "bb_nonsense", session)) assertEquals(HttpStatusCode.Unauthorized, status(token))
+            // Other ways to write its address.
+            for (path in listOf(
+                "http://localhost//mcp",
+                "/%6dcp",
+            )) {
+                assertEquals(HttpStatusCode.Unauthorized, status(null, path))
+            }
             ana.revokeAccessToken(issued.id)
             assertEquals(HttpStatusCode.Unauthorized, status(issued.token))
         }

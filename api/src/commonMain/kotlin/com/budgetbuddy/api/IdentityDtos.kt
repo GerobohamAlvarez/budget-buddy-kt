@@ -79,12 +79,14 @@ data class IssuedTokenDto(
     override fun toString(): String = "IssuedTokenDto(id=$id)"
 }
 
+/** [expiresOn] is the first day it does not work. */
 @Serializable
 data class AccessTokenDto(
     val id: String,
     val name: String,
     val scope: String,
     val issuedOn: String,
+    val expiresOn: String,
 )
 
 /** A call of an assistant. [calledAt] is an ISO-8601 instant; [errorCode] is null if it worked. */

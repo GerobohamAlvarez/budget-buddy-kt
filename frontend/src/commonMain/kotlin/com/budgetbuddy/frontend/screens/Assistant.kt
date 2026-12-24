@@ -1,5 +1,8 @@
 package com.budgetbuddy.frontend.screens
 
+/** Fixed: npx would run whatever is published last, with the token of the user. */
+private const val MCP_REMOTE = "0.18.4"
+
 /** Assistants with their own way to connect. [tokenName] is the name that is proposed for their token. */
 enum class Assistant(
     val label: String,
@@ -26,7 +29,7 @@ enum class Assistant(
                   "mcpServers": {
                     "budget-buddy": {
                       "command": "npx",
-                      "args": ["-y", "mcp-remote", "$url", "--header", "Authorization:${'$'}{AUTH}"],
+                      "args": ["-y", "mcp-remote@$MCP_REMOTE", "$url", "--header", "Authorization:${'$'}{AUTH}"],
                       "env": { "AUTH": "Bearer $token" }
                     }
                   }

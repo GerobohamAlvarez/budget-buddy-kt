@@ -166,6 +166,8 @@ object SpanishTexts : Texts {
     override val errorUnreadableFile =
         "No se puede leer el archivo. Tiene que ser un CSV con cabecera o con fecha, descripción e importe."
     override val errorTooManyRows = "El archivo tiene demasiadas filas: impórtalo en partes de hasta 5.000."
+    override val errorTooLarge = "El archivo es demasiado grande: impórtalo en partes."
+    override val errorTooManyAttempts = "Demasiados intentos. Espera unos minutos y vuelve a probar."
     override val errorAlreadyImported = "Alguna de estas filas ya se ha importado. Elige otra vez el archivo."
     override val dashboardSubtitle = "Resumen de tus finanzas del mes"
     override val balance = "Balance"
@@ -335,10 +337,12 @@ object SpanishTexts : Texts {
 
     override fun revokeQuestion(name: String): String = "¿Revocar «$name»? Dejará de funcionar al momento."
 
+    override val revokeAll = "Revocar todos"
+    override val revokeAllQuestion = "¿Revocar todos los tokens? Ningún asistente podrá entrar hasta que crees otro."
     override val yesRevoke = "Sí, revocar"
     override val noTokens = "Aún no hay tokens."
     override val yourToken = "Tu token"
-    override val tokenOnce = "Cópialo ahora: no se vuelve a mostrar."
+    override val tokenOnce = "Cópialo ahora: no se vuelve a mostrar. Dura 180 días."
     override val copy = "Copiar"
     override val copied = "Copiado"
     override val done = "Hecho"
@@ -429,6 +433,10 @@ object SpanishTexts : Texts {
     override val chooseCategory = "Elige categoría"
 
     override fun issuedDay(day: String): String = "Creado el $day"
+
+    override fun expiresDay(day: String): String = "Caduca el $day"
+
+    override fun expiredDay(day: String): String = "Caducó el $day"
 
     override val sample = "Ejemplo"
 
@@ -875,7 +883,7 @@ object SpanishTexts : Texts {
 
     override fun restoreQuestion(name: String): String =
         "Se sustituirán los datos de todos los usuarios por los de «$name». Antes se guarda una copia de lo " +
-            "que hay ahora, y tendrás que volver a entrar."
+            "que hay ahora, y tendrás que volver a entrar. Los asistentes necesitarán un token nuevo."
 
     override val yesRestore = "Sí, restaurar"
     override val restored = "Datos recuperados. Entra con el correo y la contraseña que tenías en esa copia."

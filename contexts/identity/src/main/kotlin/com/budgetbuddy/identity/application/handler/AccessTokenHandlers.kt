@@ -80,8 +80,10 @@ class ListAccessTokensHandler(
 
 class VerifyAccessTokenHandler(
     private val view: AccessTokenView,
+    private val clock: Clock,
 ) : QueryHandler<VerifyAccessTokenQuery, AccessTokenRecord?> {
     override val queryType = VerifyAccessTokenQuery::class
 
-    override suspend fun handle(query: VerifyAccessTokenQuery) = view.findByHash(query.hash)
+    override suspend fun handle(query: VerifyAccessTokenQuery) =
+        view.findByHash(query.hash)?.takeIf { LocalDate.now(clock) < it.expiresOn }
 }

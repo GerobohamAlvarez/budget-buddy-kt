@@ -8,9 +8,13 @@ import com.auth0.jwt.JWT
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.get
 import io.ktor.client.request.header
+import io.ktor.client.request.post
+import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.contentType
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.testing.ApplicationTestBuilder
@@ -99,6 +103,24 @@ class MiddlewareTest {
             assertEquals(HttpStatusCode.InternalServerError, broken.status)
             assertEquals(ErrorDto(ErrorCodes.INTERNAL, "Unexpected error"), errorIn(broken.bodyAsText()))
             assertEquals(ErrorCodes.NOT_FOUND, errorIn(client.get("/nowhere").bodyAsText()).code)
+        }
+
+    @Test
+    fun `a request that is too large or is not JSON says so`() =
+        api {
+            suspend fun login(
+                type: ContentType,
+                body: String,
+            ) = client.post("/api/auth/login") {
+                contentType(type)
+                setBody(body)
+            }
+            val large = login(ContentType.Application.Json, """{"email":"a@b.co","password":"${"x".repeat(70_000)}"}""")
+            assertEquals(HttpStatusCode.PayloadTooLarge, large.status)
+            assertEquals(ErrorCodes.TOO_LARGE, errorIn(large.bodyAsText()).code)
+            val text = login(ContentType.Text.Plain, """{"email":"a@b.co","password":"x"}""")
+            assertEquals(HttpStatusCode.UnsupportedMediaType, text.status)
+            assertEquals(ErrorCodes.INVALID_REQUEST, errorIn(text.bodyAsText()).code)
         }
 
     @Test

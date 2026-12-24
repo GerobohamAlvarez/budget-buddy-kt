@@ -177,6 +177,8 @@ interface Texts {
     val errorWrongPassword: String
     val errorUnreadableFile: String
     val errorTooManyRows: String
+    val errorTooLarge: String
+    val errorTooManyAttempts: String
     val errorAlreadyImported: String
     val dashboardSubtitle: String
     val balance: String
@@ -334,6 +336,8 @@ interface Texts {
 
     fun revokeQuestion(name: String): String
 
+    val revokeAll: String
+    val revokeAllQuestion: String
     val yesRevoke: String
     val noTokens: String
     val yourToken: String
@@ -426,6 +430,10 @@ interface Texts {
     val chooseCategory: String
 
     fun issuedDay(day: String): String
+
+    fun expiresDay(day: String): String
+
+    fun expiredDay(day: String): String
 
     val sample: String
 

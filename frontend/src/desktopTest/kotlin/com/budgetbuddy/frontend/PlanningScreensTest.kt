@@ -661,14 +661,43 @@ class PlanningScreensTest {
     @Test
     fun `a new token does not take the name of another one`() =
         onComputer {
-            val today = AccessTokenDto("a", "Claude", "read", "2026-12-23")
+            val today = AccessTokenDto("a", "Claude", "read", "2026-12-23", "2027-06-21")
             setContent { App(profileServer("GET /api/me/tokens" to { json(listOf(today)) }).platform) }
             click("tab-assistants")
-            waitForText("Creado hoy")
+            waitUntil { onAllNodes(hasText("Creado hoy", substring = true)).fetchSemanticsNodes().isNotEmpty() }
             onNodeWithTag("new-token").performScrollTo()
             click("new-token")
             waitForTag("token-name")
             onNodeWithTag("token-name").assert(hasText("Claude 2"))
+        }
+
+    @Test
+    fun `says when tokens expire and revokes them all after asking`() =
+        onComputer {
+            val tokens =
+                listOf(
+                    AccessTokenDto("a", "Claude", "read", "2026-12-01", "2027-05-30"),
+                    AccessTokenDto("b", "Codex", "read", "2026-06-26", "2026-12-23"),
+                )
+            val server = profileServer("GET /api/me/tokens" to { json(tokens) }, "DELETE /api/me/tokens" to { "" })
+            setContent { App(server.platform) }
+            click("tab-assistants")
+            waitUntil {
+                onAllNodes(
+                    hasText("Caduca el 30/05/2027", substring = true),
+                ).fetchSemanticsNodes().isNotEmpty()
+            }
+            waitUntil {
+                onAllNodes(
+                    hasText("Caducó el 23/12/2026", substring = true),
+                ).fetchSemanticsNodes().isNotEmpty()
+            }
+            onNodeWithTag("revoke-all").performScrollTo()
+            click("revoke-all")
+            waitForTag("dialog-submit")
+            assertEquals(0, server.sent("DELETE /api/me/tokens").size)
+            click("dialog-submit")
+            waitUntil { server.sent("DELETE /api/me/tokens").size == 1 }
         }
 
     @Test
@@ -719,7 +748,8 @@ class PlanningScreensTest {
     private fun profileServer(vararg more: Pair<String, () -> String>) =
         server(
             "/profile",
-            "GET /api/me/tokens" to { json(listOf(AccessTokenDto("a", "Portátil", "read", "2026-12-01"))) },
+            "GET /api/me/tokens" to
+                { json(listOf(AccessTokenDto("a", "Portátil", "read", "2026-12-01", "2027-05-30"))) },
             "GET /api/me/mcp-calls" to
                 { json(listOf(McpCallDto("Portátil", "get_forecast", "2026-12-23T10:15:00Z", null))) },
             *more,

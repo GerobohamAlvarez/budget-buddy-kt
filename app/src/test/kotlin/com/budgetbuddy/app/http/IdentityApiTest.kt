@@ -68,6 +68,22 @@ class IdentityApiTest : ApiTest() {
         }
 
     @Test
+    fun `too many wrong passwords make that email wait, also with the right one`() =
+        api {
+            signedIn("ana")
+            signedIn("eva")
+            repeat(LoginThrottle.FREE_ATTEMPTS) {
+                assertError(HttpStatusCode.Unauthorized, ErrorCodes.INVALID_CREDENTIALS) {
+                    anonymous().login(LoginRequest("ana@example.com", "wrong"))
+                }
+            }
+            assertError(HttpStatusCode.TooManyRequests, ErrorCodes.TOO_MANY_ATTEMPTS) {
+                anonymous().login(LoginRequest("ana@example.com", PASSWORD))
+            }
+            anonymous().login(LoginRequest("eva@example.com", PASSWORD))
+        }
+
+    @Test
     fun `each user changes only their own profile`() =
         api {
             val ana = signedIn("ana")

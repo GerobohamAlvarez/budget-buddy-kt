@@ -166,6 +166,8 @@ object EnglishTexts : Texts {
     override val errorUnreadableFile =
         "The file cannot be read. It must be a CSV with a date, a description and an amount."
     override val errorTooManyRows = "The file has too many rows: import it in parts of up to 5,000."
+    override val errorTooLarge = "The file is too large: import it in parts."
+    override val errorTooManyAttempts = "Too many attempts. Wait a few minutes and try again."
     override val errorAlreadyImported = "Some of these rows are already imported. Choose the file again."
     override val dashboardSubtitle = "Your finances this month"
     override val balance = "Balance"
@@ -337,10 +339,12 @@ object EnglishTexts : Texts {
 
     override fun revokeQuestion(name: String): String = "Revoke “$name”? It stops working at once."
 
+    override val revokeAll = "Revoke all"
+    override val revokeAllQuestion = "Revoke every token? No assistant will get in until you create another one."
     override val yesRevoke = "Yes, revoke"
     override val noTokens = "No tokens yet."
     override val yourToken = "Your token"
-    override val tokenOnce = "Copy it now: it is not shown again."
+    override val tokenOnce = "Copy it now: it is not shown again. It lasts 180 days."
     override val copy = "Copy"
     override val copied = "Copied"
     override val done = "Done"
@@ -431,6 +435,10 @@ object EnglishTexts : Texts {
     override val chooseCategory = "Choose category"
 
     override fun issuedDay(day: String): String = "Created on $day"
+
+    override fun expiresDay(day: String): String = "Expires on $day"
+
+    override fun expiredDay(day: String): String = "Expired on $day"
 
     override val sample = "Example"
 
@@ -875,7 +883,7 @@ object EnglishTexts : Texts {
 
     override fun restoreQuestion(name: String): String =
         "The data of every user will be replaced with those of “$name”. What there is now is backed up " +
-            "first, and you will have to sign in again."
+            "first, and you will have to sign in again. Assistants will need a new token."
 
     override val yesRestore = "Yes, restore"
     override val restored = "Data restored. Sign in with the email and password you had in that backup."

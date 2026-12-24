@@ -8,6 +8,9 @@ object ErrorCodes {
     const val CONFLICT = "conflict"
     const val INTERNAL = "internal_error"
 
+    const val TOO_LARGE = "too_large"
+    const val TOO_MANY_ATTEMPTS = "too_many_attempts"
+
     const val INVALID_CREDENTIALS = "invalid_credentials"
     const val EMAIL_ALREADY_REGISTERED = "email_already_registered"
     const val INVALID_EMAIL = "invalid_email"

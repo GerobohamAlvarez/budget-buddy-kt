@@ -125,7 +125,12 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
 ## Acceso y MCP
 
 - La sesión lleva una huella de la contraseña: al cambiarla, las demás sesiones terminan.
-- Los tokens personales son `bb_` y 32 bytes al azar; solo se guarda su SHA-256.
+- Los tokens personales son `bb_` y 32 bytes al azar; solo se guarda su SHA-256. Duran 180 días, contados desde que se
+  crearon, también los de antes de esta regla.
+- Restaurar una copia revoca todos los tokens: uno revocado después de hacerla volvería a funcionar.
+- Tras 5 contraseñas mal seguidas, ese correo espera 1 minuto, y el doble cada vez hasta 15. Se guarda en memoria y va
+  por correo, no por dirección: en la app instalada todos llegan desde la misma. Un correo sin registrar se trata igual.
+- El tamaño máximo es de 64 KB al entrar o registrarse y de 10 MB en lo demás, como en `nginx.conf`.
 - `/mcp` es HTTP sin estado y solo admite tokens personales. Con alcance `read` las herramientas de escritura ni se
   ven. Los importes van en céntimos; cuentas y categorías valen por nombre o por id.
 - El registro de llamadas guarda herramienta, token (su nombre), fecha y código de error, nunca los argumentos.

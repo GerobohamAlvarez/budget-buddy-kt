@@ -8,7 +8,7 @@ data class ListAccessTokensQuery(
     val userId: UserId,
 ) : IdentityQuery<List<AccessTokenRecord>>
 
-/** The token with this hash, or null if there is none or it was revoked. */
+/** The token with this hash, or null if there is none, it was revoked or it expired. */
 data class VerifyAccessTokenQuery(
     val hash: TokenHash,
 ) : IdentityQuery<AccessTokenRecord?>

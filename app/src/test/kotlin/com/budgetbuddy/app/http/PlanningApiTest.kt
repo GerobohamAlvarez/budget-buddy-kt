@@ -79,6 +79,7 @@ class PlanningApiTest : ApiTest() {
                 "PUT /me/password",
                 "GET /me/tokens",
                 "POST /me/tokens",
+                "DELETE /me/tokens",
                 "DELETE /me/tokens/x",
                 "GET /me/mcp-calls",
                 "POST /accounts/x/archive",
@@ -500,5 +501,17 @@ class PlanningApiTest : ApiTest() {
             }
             ana.revokeAccessToken(issued.id)
             assertEquals(emptyList(), ana.accessTokens())
+        }
+
+    @Test
+    fun `a user revokes all of their tokens at once, and only theirs`() =
+        api {
+            val ana = signedIn("ana")
+            val eva = signedIn("eva")
+            for (user in listOf(ana, ana, eva)) user.issueAccessToken(NewTokenRequest("Claude", "read"))
+            val token = eva.accessTokens().single()
+            assertEquals(LocalDate.parse(token.issuedOn).plusDays(180), LocalDate.parse(token.expiresOn))
+            ana.revokeAccessTokens()
+            assertEquals(listOf(0, 1), listOf(ana, eva).map { it.accessTokens().size })
         }
 }

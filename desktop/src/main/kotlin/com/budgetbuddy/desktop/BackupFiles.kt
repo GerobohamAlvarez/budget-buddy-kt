@@ -57,7 +57,7 @@ class BackupFiles(
         if (!saved && !DatabaseBackup(database).isEmpty()) save(database, BackupKind.DAILY)
     }
 
-    /** All of it or nothing. What there was is kept in another backup. */
+    /** All of it or nothing. What there was is kept in another backup. No token works after it. */
     suspend fun restore(
         file: File,
         database: Database,
@@ -67,6 +67,7 @@ class BackupFiles(
         database.transaction {
             file.inputStream().buffered().use { DatabaseBackup(database).restore(it) }
             backend.start()
+            backend.revokeAccessTokens()
         }
         backend.generateDueOccurrences()
     }

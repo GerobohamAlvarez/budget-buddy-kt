@@ -26,6 +26,8 @@ class InMemoryAccessTokenView : AccessTokenView {
             .map { it.toRecord() }
             .reversed()
 
+    override suspend fun users() = stored.values.map { it.userId }.distinct()
+
     override suspend fun findByHash(hash: TokenHash) = stored.values.firstOrNull { it.hash == hash }?.toRecord()
 
     private fun AccessTokenIssued.toRecord() = AccessTokenRecord(accessTokenId, userId, name, scope, issuedOn)

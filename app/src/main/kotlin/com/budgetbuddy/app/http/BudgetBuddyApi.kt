@@ -16,6 +16,9 @@ import io.ktor.server.auth.jwt.JWTPrincipal
 import io.ktor.server.auth.jwt.jwt
 import io.ktor.server.auth.principal
 import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.ContentTransformationException
+import io.ktor.server.plugins.PayloadTooLargeException
+import io.ktor.server.plugins.bodylimit.RequestBodyLimit
 import io.ktor.server.plugins.calllogging.CallLogging
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.cors.routing.CORS
@@ -50,6 +53,9 @@ fun Application.budgetBuddyApi(
     privateRoutes: Route.() -> Unit = {},
 ) {
     install(ContentNegotiation) { json(ApiJson) }
+    install(RequestBodyLimit) {
+        bodyLimit { if (it.request.path().startsWith("/api/auth/")) MAX_PUBLIC_BODY else MAX_BODY }
+    }
     installErrors()
     installLogging()
     installSessions(backend)
@@ -144,6 +150,15 @@ private fun Application.installErrors() {
         exception<BadRequestException> { call, _ ->
             call.respond(HttpStatusCode.BadRequest, ErrorDto(ErrorCodes.INVALID_REQUEST, "The request is not valid"))
         }
+        exception<PayloadTooLargeException> { call, _ ->
+            call.respond(HttpStatusCode.PayloadTooLarge, ErrorDto(ErrorCodes.TOO_LARGE, "The request is too large"))
+        }
+        exception<ContentTransformationException> { call, _ ->
+            call.respond(
+                HttpStatusCode.UnsupportedMediaType,
+                ErrorDto(ErrorCodes.INVALID_REQUEST, "The request must be JSON"),
+            )
+        }
         exception<ConcurrencyConflict> { call, _ ->
             call.respond(
                 HttpStatusCode.Conflict,
@@ -177,3 +192,7 @@ private fun Application.installLogging() {
 
 private val SESSION_FAILURE = AttributeKey<Exception>("session-failure")
 private const val REQUEST_ID_LENGTH = 8
+
+/** Anyone can send those of sign in; the rest may have a file. The same as nginx.conf. */
+private const val MAX_PUBLIC_BODY = 64L * 1024
+private const val MAX_BODY = 10L * 1024 * 1024

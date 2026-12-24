@@ -131,6 +131,7 @@ private val endpoints =
                 schema<NewTokenRequest>(),
                 schema<IssuedTokenDto>(),
             ),
+            Endpoint(Delete, "/me/tokens", "Revokes every token"),
             Endpoint(Delete, "/me/tokens/{id}", "Revokes a token"),
             Endpoint(Get, "/me/mcp-calls", "Last calls of assistants", response = listOfSchema<McpCallDto>()),
             Endpoint(Get, "/accounts", "Accounts with their balance", response = listOfSchema<AccountDto>()),

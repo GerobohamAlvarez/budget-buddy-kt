@@ -12,8 +12,10 @@ import com.budgetbuddy.identity.application.handler.IssueAccessTokenHandler
 import com.budgetbuddy.identity.application.handler.ListAccessTokensHandler
 import com.budgetbuddy.identity.application.handler.RegisterUserHandler
 import com.budgetbuddy.identity.application.handler.RevokeAccessTokenHandler
+import com.budgetbuddy.identity.application.handler.RevokeAllAccessTokensHandler
 import com.budgetbuddy.identity.application.handler.UpdateProfileHandler
 import com.budgetbuddy.identity.application.handler.UserDirectoryProjectionHandler
+import com.budgetbuddy.identity.application.handler.UsersWithAccessTokensHandler
 import com.budgetbuddy.identity.application.handler.VerifyAccessTokenHandler
 import com.budgetbuddy.identity.application.handler.VerifyCredentialsHandler
 import com.budgetbuddy.identity.application.port.AccessTokenView
@@ -51,6 +53,7 @@ class IdentityModule(
             ChangePasswordHandler(userRepository, users, passwordHasher),
             IssueAccessTokenHandler(accessTokenRepository, clock),
             RevokeAccessTokenHandler(accessTokenRepository),
+            RevokeAllAccessTokensHandler(accessTokenRepository, accessTokens),
             // kordon:command-handlers
         )
     override val queryHandlers: List<QueryHandler<*, *>> =
@@ -59,7 +62,8 @@ class IdentityModule(
             GetProfileHandler(users),
             GetCredentialsVersionHandler(users),
             ListAccessTokensHandler(accessTokens),
-            VerifyAccessTokenHandler(accessTokens),
+            VerifyAccessTokenHandler(accessTokens, clock),
+            UsersWithAccessTokensHandler(accessTokens),
             // kordon:query-handlers
         )
     override val eventHandlers: List<EventHandler<*>> =

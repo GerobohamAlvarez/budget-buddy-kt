@@ -165,7 +165,7 @@ class StillScreensTest {
                 "GET /api/rules" to { "[]" },
                 "GET /api/me/tokens" to {
                     json(
-                        List(12) { AccessTokenDto("k$it", "Token $it", "read", "2026-12-01") },
+                        List(12) { AccessTokenDto("k$it", "Token $it", "read", "2026-12-01", "2027-05-30") },
                     )
                 },
                 "GET /api/me/mcp-calls" to

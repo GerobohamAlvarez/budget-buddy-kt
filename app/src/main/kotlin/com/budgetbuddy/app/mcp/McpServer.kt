@@ -7,7 +7,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 import io.ktor.http.HttpHeaders
-import io.ktor.http.HttpStatusCode
+import io.ktor.http.HttpStatusCode.Companion.Unauthorized
 import io.ktor.server.application.Application
 import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.call
@@ -27,6 +27,7 @@ import io.modelcontextprotocol.kotlin.sdk.types.ToolSchema
 import org.slf4j.LoggerFactory
 
 import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.ErrorCodes.UNAUTHORIZED
 import com.budgetbuddy.api.ErrorDto
 import com.budgetbuddy.app.Backend
 import com.budgetbuddy.app.http.ApiError
@@ -65,6 +66,7 @@ val MCP_TOOLS: List<McpTool> =
     )
 
 private const val PATH = "/mcp"
+private const val NO_TOKEN = "A personal access token is required"
 private val ACCESS = AttributeKey<AccessTokenRecord>("mcp-access")
 private val log = LoggerFactory.getLogger("mcp")
 
@@ -79,17 +81,15 @@ fun Application.budgetBuddyMcp(backend: Backend) {
                 ?.trim()
         val access = token?.let { backend.queryBus.ask(VerifyAccessTokenQuery(TokenHash(PersonalTokens.hash(it)))) }
         if (access == null) {
-            call.respond(
-                HttpStatusCode.Unauthorized,
-                ErrorDto(ErrorCodes.UNAUTHORIZED, "A personal access token is required"),
-            )
+            call.respond(Unauthorized, ErrorDto(UNAUTHORIZED, NO_TOKEN))
             finish()
         } else {
             call.attributes.put(ACCESS, access)
         }
     }
     mcpStatelessStreamableHttp(PATH, allowedHosts = backend.config.mcpAllowedHosts) {
-        mcpServer(backend, call.attributes[ACCESS])
+        // Without it for an address that the router takes for this one, like `//mcp`, and the check above does not.
+        mcpServer(backend, call.attributes.getOrNull(ACCESS) ?: throw ApiError(Unauthorized, UNAUTHORIZED, NO_TOKEN))
     }
 }
 

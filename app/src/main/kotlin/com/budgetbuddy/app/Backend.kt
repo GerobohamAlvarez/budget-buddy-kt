@@ -14,6 +14,8 @@ import com.budgetbuddy.app.persistence.JdbcSavingsGoalView
 import com.budgetbuddy.app.persistence.JdbcUserDirectory
 import com.budgetbuddy.app.persistence.eventSerializer
 import com.budgetbuddy.budgeting.module.BudgetingModule
+import com.budgetbuddy.identity.application.command.RevokeAllAccessTokensCommand
+import com.budgetbuddy.identity.application.query.UsersWithAccessTokensQuery
 import com.budgetbuddy.identity.module.IdentityModule
 import com.budgetbuddy.investments.module.InvestmentsModule
 import com.budgetbuddy.ledger.application.command.GenerateDueOccurrencesCommand
@@ -90,6 +92,14 @@ class Backend(
         queryBus.ask(UsersWithDueOccurrencesQuery).forEach { userId ->
             val outcome = commandBus.dispatch(GenerateDueOccurrencesCommand(userId))
             check(outcome is Outcome.Success) { "The occurrences of ${userId.value} failed: $outcome" }
+        }
+    }
+
+    /** For data that come from a backup: a token that was revoked after it would work again. */
+    suspend fun revokeAccessTokens() {
+        queryBus.ask(UsersWithAccessTokensQuery).forEach { userId ->
+            val outcome = commandBus.dispatch(RevokeAllAccessTokensCommand(userId))
+            check(outcome is Outcome.Success) { "The tokens of ${userId.value} are not revoked: $outcome" }
         }
     }
 

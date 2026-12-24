@@ -23,6 +23,7 @@ import com.budgetbuddy.api.BudgetBuddyClient
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.LoginRequest
 import com.budgetbuddy.api.NewAccountRequest
+import com.budgetbuddy.api.NewTokenRequest
 import com.budgetbuddy.api.RegisterRequest
 import com.budgetbuddy.frontend.BackupException
 import com.budgetbuddy.frontend.BackupKind
@@ -70,7 +71,9 @@ class LocalAppTest {
             var client = client(first)
             token = client.register(RegisterRequest("ana@example.com", "correct horse", "Ana")).token
             client.openAccount(NewAccountRequest("Nómina", "bank", 10_000))
+            client.issueAccessToken(NewTokenRequest("Claude", "read"))
             first.backUp()
+            client.revokeAccessTokens()
             val installation = DesktopInstallation(first, "1.0.0")
             val backup = installation.backups().backups.first { it.kind == BackupKind.MANUAL }
             client.openAccount(NewAccountRequest("Later", "bank", 0))
@@ -89,6 +92,8 @@ class LocalAppTest {
 
             updated.restore(File(backup.path))
             assertEquals(listOf("Nómina"), client.names())
+            // The one that was revoked after the backup does not come back.
+            assertEquals(emptyList(), client.accessTokens())
             assertTrue(BackupKind.BEFORE_RESTORE in kinds(updated))
         }
 

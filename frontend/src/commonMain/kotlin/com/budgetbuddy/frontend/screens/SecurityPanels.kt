@@ -128,6 +128,7 @@ fun AssistantsPanel(state: AppState) {
     var names by remember { mutableStateOf(emptyList<String>()) }
     var creating by remember { mutableStateOf(false) }
     var revoked by remember { mutableStateOf<AccessTokenDto?>(null) }
+    var revokingAll by remember { mutableStateOf(false) }
     val submission = rememberSubmission(state)
     val narrow = LocalNarrow.current
     val add: @Composable () -> Unit = {
@@ -142,19 +143,25 @@ fun AssistantsPanel(state: AppState) {
                 } else {
                     texts.issuedDay(formats.day(token.issuedOn, state.today))
                 }
+            val expires =
+                if (token.expiresOn > state.today) {
+                    texts.expiresDay(formats.date(token.expiresOn))
+                } else {
+                    texts.expiredDay(formats.date(token.expiresOn))
+                }
             val badge: @Composable () -> Unit = {
                 Badge(texts.scope(token.scope), if (token.scope == "read") Tone.NEUTRAL else Tone.INFO)
             }
             ListRow(
                 token.name,
-                if (narrow) "" else issued,
+                if (narrow) "" else "$issued\n$expires",
                 Modifier.testTag("token-${token.name}"),
                 icon = { Disc(Glyph.CHAT, LocalPalette.current.info) },
                 badge = { if (!narrow) badge() },
                 below = {
                     if (narrow) {
                         badge()
-                        Muted(issued)
+                        Muted("$issued\n$expires")
                     }
                 },
             ) {
@@ -167,6 +174,9 @@ fun AssistantsPanel(state: AppState) {
                     danger = true,
                 )
             }
+        }
+        if (data.tokens.size > 1) {
+            SecondaryButton(texts.revokeAll, { revokingAll = true }, Modifier.testTag("revoke-all"), danger = true)
         }
     }
     val load: suspend () -> AssistantsData = {
@@ -208,6 +218,21 @@ fun AssistantsPanel(state: AppState) {
         NewTokenDialog(state, names) {
             creating = false
             version++
+        }
+    }
+    if (revokingAll) {
+        ConfirmDialog(
+            texts.revokeAll,
+            texts.revokeAllQuestion,
+            texts.yesRevoke,
+            submission,
+            { revokingAll = false },
+        ) {
+            submission.run {
+                state.api.revokeAccessTokens()
+                revokingAll = false
+                version++
+            }
         }
     }
     revoked?.let { token ->

@@ -43,6 +43,8 @@ fun Texts.error(code: String): String =
         ErrorCodes.NOT_AN_EXPENSE -> errorNotAnExpense
         ErrorCodes.WRONG_PASSWORD -> errorWrongPassword
         ErrorCodes.UNREADABLE_FILE -> errorUnreadableFile
+        ErrorCodes.TOO_LARGE -> errorTooLarge
+        ErrorCodes.TOO_MANY_ATTEMPTS -> errorTooManyAttempts
         ErrorCodes.TOO_MANY_ROWS -> errorTooManyRows
         ErrorCodes.ALREADY_IMPORTED -> errorAlreadyImported
         ErrorCodes.INVALID_ISIN -> errorIsin

@@ -412,6 +412,10 @@ class BudgetBuddyClient(
         delete("/me/tokens/$id")
     }
 
+    suspend fun revokeAccessTokens() {
+        delete("/me/tokens")
+    }
+
     /** The last calls of assistants, newest first. */
     suspend fun mcpCalls(): List<McpCallDto> = get("/me/mcp-calls").body()
 

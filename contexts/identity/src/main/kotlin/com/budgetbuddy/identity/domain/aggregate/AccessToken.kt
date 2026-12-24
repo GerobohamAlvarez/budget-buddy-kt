@@ -14,7 +14,7 @@ import com.budgetbuddy.sharedkernel.domain.UserId
 
 // kordon:imports
 
-/** A personal token: it lasts until the user revokes it. */
+/** A personal token: it lasts until the user revokes it or it expires. */
 class AccessToken private constructor() : AggregateRoot<AccessTokenId, AccessTokenEvent>() {
     override lateinit var id: AccessTokenId
         private set

@@ -42,6 +42,9 @@ class JdbcAccessTokenView(
             read = ::read,
         )
 
+    override suspend fun users(): List<UserId> =
+        database.query("SELECT DISTINCT user_id FROM access_tokens") { UserId(it.getString(1)) }
+
     override suspend fun findByHash(hash: TokenHash): AccessTokenRecord? =
         database.query("SELECT * FROM access_tokens WHERE hash = ?", hash.value, read = ::read).singleOrNull()
 
