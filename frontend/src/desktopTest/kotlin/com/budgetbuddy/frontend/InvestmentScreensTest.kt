@@ -33,6 +33,8 @@ import com.budgetbuddy.api.PortfolioPointDto
 import com.budgetbuddy.api.PriceDto
 import com.budgetbuddy.api.PriceRowDto
 import com.budgetbuddy.api.PricesPreviewDto
+import com.budgetbuddy.api.SaleDto
+import com.budgetbuddy.api.SoldLotDto
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionPageDto
 
@@ -58,6 +60,14 @@ class InvestmentScreensTest {
             "2026-12-22",
             listOf(LotDto("2026-12-03", "10.8206", "15.9400", 17_248, 17_446)),
             listOf(sale, purchase),
+            listOf(
+                SaleDto(
+                    "o2",
+                    "2026-12-08",
+                    "2026-12-10",
+                    listOf(SoldLotDto("2026-12-01", "8", 12_752, 12_640)),
+                ),
+            ),
         )
     private var portfolio = PortfolioDto(listOf(world), listOf(PortfolioPointDto("2026-12-23", 17_446, 17_248)))
 
@@ -214,6 +224,46 @@ class InvestmentScreensTest {
             click("back")
             waitForTag("waiting-money")
             assertEquals("/investments", server.platform.location)
+        }
+
+    @Test
+    fun `the sales of each year say what they gained`() =
+        onComputer {
+            val server = server("/investments")
+            setContent { App(server.platform) }
+            text("year-gain", "−1,12 €")
+            waitForText("Ganado en 1 venta")
+            click("see-sales")
+            text("sales-proceeds", "126,40 €")
+            text("sales-cost", "127,52 €")
+            text("sales-gain", "−1,12 €")
+            waitForText("8 dic 2026")
+            waitForText("Abonada el 10 dic 2026")
+            waitForText("1 dic 2026")
+            click("previous-year")
+            waitForText("Sin ventas en 2025")
+            assertEquals("/investments?sales=2025", server.platform.location)
+        }
+
+    @Test
+    fun `an order may say when it was executed`() =
+        onComputer {
+            val route = "POST /api/funds/world/orders"
+            val server = server("/investments", route to { json(CreatedDto("new")) })
+            setContent { App(server.platform) }
+            click("new-order")
+            waitForTag("order-amount")
+            onNodeWithTag("order-amount").performTextInput("200")
+            onNodeWithTag("order-units").performTextInput("12,42")
+            onNodeWithTag("order-executed").performTextInput("30/02/2026")
+            click("dialog-submit")
+            waitForTag("order-executed-error")
+            assertEquals(0, server.sent(route).size)
+            onNodeWithTag("order-executed").performTextReplacement("21/12/2026")
+            click("dialog-submit")
+            waitUntil { server.sent(route).size == 1 }
+            val expected = OrderRequest("buy", "2026-12-23", 20_000, "12.42", executedOn = "2026-12-21")
+            assertEquals(expected, server.body(route))
         }
 
     @Test

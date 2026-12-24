@@ -81,6 +81,7 @@ class Fund private constructor() : AggregateRoot<FundId, FundEvent>() {
                 details.amount.amountMinor !in 1..MAX_MINOR -> Outcome.Failure(FundError.InvalidAmount)
                 units == null -> Outcome.Failure(FundError.InvalidUnits)
                 details.date > today -> Outcome.Failure(FundError.FutureDate)
+                details.executedOn?.let { it > details.date } == true -> Outcome.Failure(FundError.ExecutedAfterSettled)
                 else -> Outcome.Success(details.copy(units = Units(units)))
             }
         }
@@ -100,7 +101,9 @@ class Fund private constructor() : AggregateRoot<FundId, FundEvent>() {
     ): Outcome<FundError, Unit> {
         if (orderId in orders) return Outcome.Failure(FundError.AlreadyExists)
         return valid(order, today).flatMap { valid ->
-            if (!evenIfRepeated && orders.values.any { it.details == valid }) {
+            if (!evenIfRepeated &&
+                orders.values.any { it.details.copy(executedOn = null) == valid.copy(executedOn = null) }
+            ) {
                 Outcome.Failure(FundError.OrderRepeated)
             } else {
                 ifEnoughUnits(orders + (orderId to FundOrder(orderId, details.accountId, valid))) {

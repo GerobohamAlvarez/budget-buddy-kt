@@ -169,6 +169,26 @@ class InvestmentsContextTest :
         }
 
     @Test
+    fun `an order may say when it was executed, never after its charge`() =
+        test {
+            setUp()
+            val bought = order(OrderSide.BUY, 1, 10_000, "10")
+            val late = bought.copy(executedOn = today)
+            assertFailure(FundError.ExecutedAfterSettled, record(late))
+            assertSuccess(record(bought.copy(executedOn = today.minusDays(4))))
+            assertFailure(FundError.OrderRepeated, record(bought))
+            // The sale is paid before the purchase is charged, but it was executed later.
+            val sale = order(OrderSide.SELL, 2, 6_000, "5").copy(executedOn = today.minusDays(3))
+            assertSuccess(record(sale))
+            val position = position().position
+            assertEquals(today.minusDays(3), position.sales.single().soldOn)
+            assertEquals(today.minusDays(4), position.lots.single().boughtOn)
+            assertEquals(1_000, position.realizedMinor)
+            val month = YearMonth.from(today)
+            assertEquals(5_000, ask(GetPortfolioHistoryQuery(ana, month, month)).single().costMinor)
+        }
+
+    @Test
     fun `orders need sound values and belong to one user`() =
         test {
             setUp()

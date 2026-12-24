@@ -45,6 +45,7 @@ fun Texts.error(code: String): String =
         ErrorCodes.INVALID_UNITS -> errorUnits
         ErrorCodes.INVALID_PRICE -> errorPrice
         ErrorCodes.FUTURE_DATE -> errorFutureDate
+        ErrorCodes.EXECUTED_AFTER_SETTLED -> errorExecutedAfterSettled
         ErrorCodes.NOT_ENOUGH_UNITS -> errorNotEnoughUnits
         ErrorCodes.ORDER_REPEATED -> errorOrderRepeated
         ErrorCodes.CONFLICT -> errorConflict

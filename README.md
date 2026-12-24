@@ -11,8 +11,8 @@ year. In Spanish and English, light and dark, on a computer or in a window the s
 ## Investment funds
 
 Record the orders your broker has already settled and load the price of each fund from a CSV, or write it by hand. The app
-works out what each purchase has left (the oldest units are sold first), what the funds are worth and the money that is
-still waiting in the investment account. Buying a fund is not an expense: it stays in your net worth. Nothing connects to
+works out what each purchase has left (the oldest units are sold first), what the funds are worth, the money that is still
+waiting in the investment account, and what the sales of each year gained. Buying a fund is not an expense: it stays in your net worth. Nothing connects to
 a broker or places orders, and for now every fund is in euros.
 
 ![Investments](docs/img/20-inversiones.png)

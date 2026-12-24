@@ -126,6 +126,7 @@ fun OrderDialog(
     var side by remember { mutableStateOf(order?.side ?: BUY) }
     var fundId by remember { mutableStateOf(fund.id) }
     var date by remember { mutableStateOf(formats.date(order?.date ?: state.today)) }
+    var executed by remember { mutableStateOf(order?.executedOn?.let(formats::date).orEmpty()) }
     var amount by remember { mutableStateOf(order?.let { formats.number(it.amountMinor) }.orEmpty()) }
     var units by remember { mutableStateOf(order?.let { formats.decimal(it.units) }.orEmpty()) }
     var checked by remember { mutableStateOf(false) }
@@ -135,11 +136,13 @@ fun OrderDialog(
     var repeated by remember { mutableStateOf<OrderRequest?>(null) }
     val submission = rememberSubmission(state)
     val isoDate = formats.readDate(date)
+    val executedOn = formats.readDate(executed)
+    val wrongExecuted = executed.isNotBlank() && executedOn == null
     val amountMinor = formats.readAmount(amount)?.takeIf { it > 0 }
     val typedUnits = formats.readDecimal(units)
     val request =
-        if (isoDate != null && amountMinor != null && typedUnits != null) {
-            OrderRequest(side, isoDate, amountMinor, typedUnits)
+        if (isoDate != null && amountMinor != null && typedUnits != null && !wrongExecuted) {
+            OrderRequest(side, isoDate, amountMinor, typedUnits, executedOn = executedOn)
         } else {
             null
         }
@@ -180,7 +183,13 @@ fun OrderDialog(
         { onClose(false) },
         ::submit,
         submitText = if (insists) texts.saveAnyway else texts.save,
-        fieldCodes = setOf(ErrorCodes.FUTURE_DATE, ErrorCodes.INVALID_UNITS, ErrorCodes.NOT_ENOUGH_UNITS),
+        fieldCodes =
+            setOf(
+                ErrorCodes.FUTURE_DATE,
+                ErrorCodes.EXECUTED_AFTER_SETTLED,
+                ErrorCodes.INVALID_UNITS,
+                ErrorCodes.NOT_ENOUGH_UNITS,
+            ),
         onDelete = order?.let { { deleting = true } },
     ) {
         Segmented(listOf(BUY to texts.purchase, SELL to texts.sale), side, { side = it }, "order-side")
@@ -215,19 +224,36 @@ fun OrderDialog(
                 error = texts.errorAmount.takeIf { checked && amountMinor == null },
             )
         }
-        LabeledField(
-            texts.units,
-            units,
-            { units = it },
-            "order-units",
-            keyboard = KeyboardType.Decimal,
-            error =
-                texts.errorUnits.takeIf { checked && typedUnits == null }
-                    ?: submission.code
-                        ?.takeIf { it == ErrorCodes.INVALID_UNITS || it == ErrorCodes.NOT_ENOUGH_UNITS }
-                        ?.let(texts::error),
-            onSubmit = ::submit,
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LabeledField(
+                texts.units,
+                units,
+                { units = it },
+                "order-units",
+                Modifier.weight(1f),
+                keyboard = KeyboardType.Decimal,
+                error =
+                    texts.errorUnits.takeIf { checked && typedUnits == null }
+                        ?: submission.code
+                            ?.takeIf { it == ErrorCodes.INVALID_UNITS || it == ErrorCodes.NOT_ENOUGH_UNITS }
+                            ?.let(texts::error),
+                onSubmit = ::submit,
+            )
+            DateField(
+                state,
+                texts.executedOn,
+                executed,
+                { executed = it },
+                "order-executed",
+                Modifier.weight(1f),
+                error =
+                    texts.errorDate(formats.date(state.today)).takeIf { checked && wrongExecuted }
+                        ?: texts.errorExecutedAfterSettled.takeIf {
+                            submission.code == ErrorCodes.EXECUTED_AFTER_SETTLED
+                        },
+            )
+        }
+        Muted(texts.executedNote, size = 13.sp)
         val account = data.accountOf(data.funds.first { it.id == fundId })
         OrderSummary(request, order, account)
         Muted(texts.settledNote, size = 13.sp)

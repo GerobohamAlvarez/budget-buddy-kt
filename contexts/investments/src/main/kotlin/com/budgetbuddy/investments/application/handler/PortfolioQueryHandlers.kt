@@ -22,6 +22,13 @@ import com.budgetbuddy.sharedkernel.application.QueryHandler
 /** The aggregate never records orders that do not add up. */
 private fun List<FundOrder>.position() = checkNotNull(Position.of(this)) { "More units were sold than bought" }
 
+/**
+ * The orders that had moved money by [day], as the balance of the account does. If a sale was paid before its purchase
+ * was charged, those executed by then.
+ */
+private fun List<FundOrder>.settledBy(day: LocalDate): Position =
+    Position.of(filter { it.details.date <= day }) ?: filter { it.taxDate <= day }.position()
+
 class GetPortfolioHandler(
     private val view: InvestmentsView,
 ) : QueryHandler<GetPortfolioQuery, List<FundPosition>> {
@@ -87,7 +94,7 @@ class GetPortfolioHistoryHandler(
                 val day = minOf(month.atEndOfMonth(), today)
                 val funds =
                     orders.map { (fundId, all) ->
-                        val position = all.filter { it.details.date <= day }.position()
+                        val position = all.settledBy(day)
                         val price = prices[fundId]?.lastOrNull { it.date <= day }?.price
                         position to (price?.valueMinor(position.units) ?: position.costMinor)
                     }

@@ -10,5 +10,6 @@ val getHoldings =
         name = "get_holdings",
         description =
             "Investment funds of the user: units, what they cost (FIFO), value with the last known price and its " +
-                "date, what is left of each purchase, and orders. valueMinor is null without any price. $CENTS",
+                "date, what is left of each purchase, orders, and what each sale gained. valueMinor is null without " +
+                "any price. $CENTS",
     ) { list("funds", backend.funds(userId)) }

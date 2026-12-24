@@ -43,6 +43,27 @@ data class FundDto(
     val priceOn: String? = null,
     val lots: List<LotDto> = emptyList(),
     val orders: List<OrderDto> = emptyList(),
+    val sales: List<SaleDto> = emptyList(),
+)
+
+/**
+ * What a sale gained: [lots] has the purchases its units come from. [soldOn] and the [SoldLotDto.boughtOn] are the days
+ * the orders were executed, if they are known, and those of the charge if not. [paidOn] is when the money came.
+ */
+@Serializable
+data class SaleDto(
+    val orderId: String,
+    val soldOn: String,
+    val paidOn: String,
+    val lots: List<SoldLotDto>,
+)
+
+@Serializable
+data class SoldLotDto(
+    val boughtOn: String,
+    val units: String,
+    val costMinor: Long,
+    val proceedsMinor: Long,
 )
 
 /** [price] is what each unit cost. */
@@ -64,6 +85,7 @@ data class OrderDto(
     val amountMinor: Long,
     val units: String,
     val price: String,
+    val executedOn: String? = null,
 )
 
 /** Without [evenIfRepeated], a new order just like another one of the fund is an error `order_repeated`. */
@@ -74,6 +96,7 @@ data class OrderRequest(
     val amountMinor: Long,
     val units: String,
     val evenIfRepeated: Boolean = false,
+    val executedOn: String? = null,
 )
 
 @Serializable

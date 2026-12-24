@@ -761,6 +761,37 @@ object EnglishTexts : Texts {
         "There is an order just like it: same date, amount and units. If there are two, save it " +
             "anyway."
 
+    override val see = "See"
+    override val sales = "Sales"
+
+    override fun salesOf(year: Int): String = "Sales $year"
+
+    override val salesSubtitle = "What your sales gained, with the purchases each one comes from"
+
+    override fun noSales(year: Int): String = "No sales in $year"
+
+    override val noSalesNote = "Here you will see what each sale of that year gained."
+
+    override fun gainedIn(count: Int): String = if (count == 1) "Gained in 1 sale" else "Gained in $count sales"
+
+    override val proceeds = "Received"
+    override val boughtOn = "Bought on"
+
+    override fun boughtDay(day: String): String = "Bought on $day"
+
+    override fun moneyCameOn(day: String): String = "Paid on $day"
+
+    override val salesNote =
+        "Each sale counts in the year it was executed or, without that date, in the year it was paid. " +
+            "Compare it with the tax report of your broker before you declare it."
+    override val previousYear = "Previous year"
+    override val nextYear = "Next year"
+    override val executedOn = "Executed on (optional)"
+    override val executedNote =
+        "The day of the price you got. It is the one that counts in Sales; if you leave it empty, that " +
+            "of the charge or payment does."
+    override val errorExecutedAfterSettled = "It cannot be after the charge or payment."
+
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 

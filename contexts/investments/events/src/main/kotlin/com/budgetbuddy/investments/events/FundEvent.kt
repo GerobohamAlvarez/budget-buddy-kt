@@ -31,13 +31,17 @@ enum class OrderSide : ValueObject {
     SELL,
 }
 
-/** A settled order: [amount] is what was really charged or paid, always positive, on [date]. */
+/**
+ * A settled order: [amount] is what was really charged or paid, always positive, on [date]. [executedOn] is the day of
+ * the price it got, if the user knows it.
+ */
 @Serializable
 data class OrderDetails(
     val side: OrderSide,
     @Contextual val date: LocalDate,
     @Contextual val amount: Money,
     @Contextual val units: Units,
+    @Contextual val executedOn: LocalDate? = null,
 ) : ValueObject
 
 @Serializable

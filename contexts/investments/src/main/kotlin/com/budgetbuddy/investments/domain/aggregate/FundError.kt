@@ -35,6 +35,9 @@ sealed interface FundError {
     /** Only what already happened is recorded. */
     data object FutureDate : FundError
 
+    /** An order cannot be executed after the day it was charged or paid. */
+    data object ExecutedAfterSettled : FundError
+
     /** Some sale, this one or a later one, would have more units than there were that day. */
     data object NotEnoughUnits : FundError
 

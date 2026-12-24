@@ -23,11 +23,11 @@ Estado para retomar el trabajo. Se actualiza al cerrar cada tarea.
 - [x] Diseño nuevo: icono por categoría, total por día, tema claro y oscuro, y versión móvil
 - [x] Mejoras de uso: deshacer, avisos, sesión que se renueva, cambios en bloque, reglas sobre lo antiguo, duplicar,
   buscar en todos los meses, dividir una compra, comparar con la media y objetivos de ahorro
-- [ ] Etapa 11 — Inversiones (diseño en `INVERSIONES.md`, mockup enlazado en `PLAN.md`)
+- [x] Etapa 11 — Inversiones (diseño en `INVERSIONES.md`, mockup enlazado en `PLAN.md`)
   - [x] 11a. Importación del banco: T11.1 y T11.2
   - [x] 11b. Fondos y órdenes: T11.3 a T11.6
   - [x] 11c. Valor liquidativo: T11.7
   - [x] 11d. Pantallas y patrimonio: T11.8 a T11.10
-  - [ ] 11e. Ventas del año: T11.11 (falta confirmar la fecha que cuenta para Hacienda)
+  - [x] 11e. Ventas del año: T11.11
 
 Después del MVP queda también T10.4 (historial de cambios de una transacción).

@@ -52,12 +52,12 @@ class Position private constructor(
         fun of(orders: List<FundOrder>): Position? {
             val lots = ArrayDeque<Lot>()
             val sales = mutableListOf<Sale>()
-            orders.sortedWith(compareBy({ it.details.date }, { it.details.side == OrderSide.SELL })).forEach { order ->
+            orders.sortedWith(compareBy({ it.taxDate }, { it.details.side == OrderSide.SELL })).forEach { order ->
                 val details = order.details
                 if (details.side == OrderSide.BUY) {
-                    lots += Lot(order.orderId, details.date, details.units.value, details.amount.amountMinor)
+                    lots += Lot(order.orderId, order.taxDate, details.units.value, details.amount.amountMinor)
                 } else {
-                    sales += Sale(order.orderId, details.date, lots.take(order) ?: return null)
+                    sales += Sale(order.orderId, order.taxDate, lots.take(order) ?: return null)
                 }
             }
             return Position(lots.toList(), sales)

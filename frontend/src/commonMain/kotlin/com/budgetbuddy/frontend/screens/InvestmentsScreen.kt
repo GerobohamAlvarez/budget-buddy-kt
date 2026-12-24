@@ -76,6 +76,7 @@ class InvestmentsData(
 private const val INVESTMENT = "investment"
 private const val FUND = "?fund="
 private const val PRICES = "?prices="
+private const val SALES = "?sales="
 private const val SHOWN_ORDERS = 10
 
 /** The page of one fund. */
@@ -83,6 +84,9 @@ fun fundPath(id: String): String = Page.INVESTMENTS.path + FUND + id
 
 /** The page that loads prices from a file, with [fundId] already chosen. */
 fun pricesPath(fundId: String = ""): String = Page.INVESTMENTS.path + PRICES + fundId
+
+/** The page with the sales of [year]. */
+fun salesPath(year: Int): String = Page.INVESTMENTS.path + SALES + year
 
 /** The funds of the user, the orders they already placed and what they are worth. */
 @Composable
@@ -102,9 +106,22 @@ fun InvestmentsScreen(state: AppState) {
     ) { data ->
         val fund = data.funds.firstOrNull { it.id == location.substringAfter(FUND, "") }
         when {
-            fund != null -> FundScreen(state, fund, data) { version++ }
-            PRICES in location -> PricesScreen(state, data.funds, location.substringAfter(PRICES))
-            else -> Investments(state, data) { version++ }
+            fund != null -> {
+                FundScreen(state, fund, data) { version++ }
+            }
+
+            SALES in location -> {
+                val year = location.substringAfter(SALES).toIntOrNull() ?: state.today.take(4).toInt()
+                SalesScreen(state, data.funds, year)
+            }
+
+            PRICES in location -> {
+                PricesScreen(state, data.funds, location.substringAfter(PRICES))
+            }
+
+            else -> {
+                Investments(state, data) { version++ }
+            }
         }
     }
 }
@@ -162,7 +179,13 @@ private fun Investments(
         data.funds.isNotEmpty() -> {
             SideBySide(
                 2.55f to { ValuePanel(state, data, it) },
-                1f to { WaitingPanel(state, data, it) },
+                1f to { modifier ->
+                    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        val rest = if (LocalNarrow.current) Modifier else Modifier.weight(1f)
+                        WaitingPanel(state, data, rest)
+                        if (data.funds.any { it.sales.isNotEmpty() }) SalesPanel(state, data.funds, rest)
+                    }
+                },
                 sameHeight = true,
             )
             FundsPanel(state, data.funds) { creating = true }
@@ -314,6 +337,31 @@ private fun WaitingPanel(
                 Modifier.fillMaxWidth().testTag("load-prices"),
             )
         }
+    }
+}
+
+/** What the sales of this year gained. */
+@Composable
+private fun SalesPanel(
+    state: AppState,
+    funds: List<FundDto>,
+    modifier: Modifier,
+) {
+    val texts = LocalTexts.current
+    val year = state.today.take(4).toInt()
+    val sales = funds.flatMap { it.sales }.filter { it.isOf(year) }
+    val gain = sales.flatMap { it.lots }.sumOf { it.proceedsMinor - it.costMinor }
+    val see: @Composable () -> Unit = {
+        LinkButton(texts.see, { state.goTo(salesPath(year)) }, "see-sales", description = texts.salesOf(year))
+    }
+    Panel(modifier, texts.salesOf(year), see, spacing = 8.dp) {
+        Heading(
+            LocalFormats.current.money(gain, signed = true),
+            Modifier.testTag("year-gain"),
+            size = 28.sp,
+            color = gainColor(gain),
+        )
+        Muted(if (sales.isEmpty()) texts.noSales(year) else texts.gainedIn(sales.size))
     }
 }
 

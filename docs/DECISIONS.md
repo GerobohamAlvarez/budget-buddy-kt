@@ -97,6 +97,13 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
 
 - Un fondo es un solo aggregate con sus órdenes y sus valores: así se comprueba de una vez que ninguna venta se queda sin
   participaciones, y cada carga de valores es un solo evento con los que son nuevos o cambian.
+- Una orden tiene la fecha del cargo o abono y, si se sabe, la de ejecución (el día del valor aplicado). Para el FIFO y
+  el año de cada venta cuenta la de ejecución y, si falta, la del cargo. Lo decide un solo sitio, `FundOrder.taxDate`:
+  para usar la del cargo basta cambiar esa línea, porque las dos quedan guardadas. No se ha encontrado una fuente
+  oficial que lo aclare; la pantalla pide compararlo con el informe fiscal del bróker.
+- El dinero de la cuenta y la evolución del patrimonio siguen la fecha del cargo o abono, para no contar dos veces lo
+  que aún está de camino.
+- «Ventas» no aplica las reglas fiscales sobre pérdidas (recompra en dos meses, compensación): solo da lo ganado.
 - El mismo día, las compras van antes que las ventas. Una venta reparte sus céntimos entre las compras de las que sale,
   y la última parte se lleva lo que queda, así nunca falta ni sobra uno.
 - Una orden guarda la cuenta que la pagó: cambiar la cuenta del fondo solo afecta a las siguientes. No se registran,

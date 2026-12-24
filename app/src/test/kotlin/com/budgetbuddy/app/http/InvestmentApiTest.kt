@@ -19,6 +19,8 @@ import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.OrderRequest
 import com.budgetbuddy.api.PriceDto
 import com.budgetbuddy.api.PricesFileRequest
+import com.budgetbuddy.api.SaleDto
+import com.budgetbuddy.api.SoldLotDto
 import com.budgetbuddy.api.TransactionFilterDto
 import com.budgetbuddy.app.ApiTest
 
@@ -138,6 +140,23 @@ class InvestmentApiTest : ApiTest() {
             assertEquals(listOf(PriceDto(yesterday, "16")), ana.user.prices(ana.fund))
             ana.user.deletePrice(ana.fund, yesterday)
             assertError(missing, ErrorCodes.NOT_FOUND) { ana.user.deletePrice(ana.fund, yesterday) }
+        }
+
+    @Test
+    fun `a sale says what it gained with the purchases it comes from`() =
+        api {
+            val ana = signedIn("ana").investor()
+            val before = today.minusDays(9).toString()
+            ana.user.recordOrder(ana.fund, buy(minor = 1_000, units = "1").copy(executedOn = before))
+            ana.user.recordOrder(ana.fund, buy(minor = 2_000, units = "1"))
+            val sold = OrderRequest("sell", today.toString(), 4_500, "1.5", executedOn = yesterday)
+            val id = ana.user.recordOrder(ana.fund, sold)
+            val lots = listOf(SoldLotDto(before, "1", 1_000, 3_000), SoldLotDto(yesterday, "0.5", 1_000, 1_500))
+            assertEquals(listOf(SaleDto(id, yesterday, today.toString(), lots)), ana.fund().sales)
+            assertEquals(listOf(yesterday, null, before), ana.fund().orders.map { it.executedOn })
+            assertError(invalid, ErrorCodes.EXECUTED_AFTER_SETTLED) {
+                ana.user.correctOrder(ana.fund, id, sold.copy(date = yesterday, executedOn = today.toString()))
+            }
         }
 
     @Test

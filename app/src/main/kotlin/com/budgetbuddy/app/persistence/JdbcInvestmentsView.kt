@@ -99,10 +99,11 @@ class JdbcInvestmentsView(
         database.execute(
             """
             INSERT INTO fund_orders
-                (order_id, user_id, fund_id, account_id, side, date, amount_minor, currency, units)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                (order_id, user_id, fund_id, account_id, side, date, amount_minor, currency, units, executed_on)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (order_id) DO UPDATE SET side = excluded.side, date = excluded.date,
-                amount_minor = excluded.amount_minor, currency = excluded.currency, units = excluded.units
+                amount_minor = excluded.amount_minor, currency = excluded.currency, units = excluded.units,
+                executed_on = excluded.executed_on
             """,
             order.orderId.value,
             event.userId.value,
@@ -113,6 +114,7 @@ class JdbcInvestmentsView(
             details.amount.amountMinor,
             details.amount.currency.name,
             details.units.value,
+            details.executedOn,
         )
     }
 
@@ -200,6 +202,7 @@ class JdbcInvestmentsView(
                             row.getObject("date", LocalDate::class.java),
                             amount,
                             Units(row.getBigDecimal("units")),
+                            row.getObject("executed_on", LocalDate::class.java),
                         ),
                     )
             }.groupBy({ it.first }, { it.second })

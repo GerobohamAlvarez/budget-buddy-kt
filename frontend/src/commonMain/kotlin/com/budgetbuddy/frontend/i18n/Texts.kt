@@ -702,6 +702,33 @@ interface Texts {
     val errorNotEnoughUnits: String
     val errorOrderRepeated: String
 
+    val see: String
+    val sales: String
+
+    fun salesOf(year: Int): String
+
+    val salesSubtitle: String
+
+    fun noSales(year: Int): String
+
+    val noSalesNote: String
+
+    fun gainedIn(count: Int): String
+
+    val proceeds: String
+    val boughtOn: String
+
+    fun boughtDay(day: String): String
+
+    fun moneyCameOn(day: String): String
+
+    val salesNote: String
+    val previousYear: String
+    val nextYear: String
+    val executedOn: String
+    val executedNote: String
+    val errorExecutedAfterSettled: String
+
     val dayNames: List<String>
     val monthNames: List<String>
 

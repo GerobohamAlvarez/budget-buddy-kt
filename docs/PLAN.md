@@ -572,7 +572,8 @@ borrar una orden; repetir los dos ficheros (nada se duplica). Capturas, README y
 
 **T11.11 Ganancias realizadas.** Pantalla «Ventas»: por año, venta a venta con sus lotes. **Antes de empezar, confirmar**
 qué fecha cuenta como adquisición para Hacienda, la de ejecución o la de liquidación. Solo afecta a esta tarea; si es la
-de ejecución, las órdenes necesitan un campo de fecha más, opcional en los eventos.
+de ejecución, las órdenes necesitan un campo de fecha más, opcional en los eventos. **Decidido:** la de ejecución, y se guarda
+también la de liquidación por si hubiera que cambiar (ver `docs/DECISIONS.md`).
 
 Fuera de esta etapa: traspasos entre fondos, descarga automática del NAV, estimar los días sin NAV, importar órdenes,
 otros formatos, acciones, ETF, dividendos y otras divisas (ver «Más adelante» en `docs/INVERSIONES.md`).

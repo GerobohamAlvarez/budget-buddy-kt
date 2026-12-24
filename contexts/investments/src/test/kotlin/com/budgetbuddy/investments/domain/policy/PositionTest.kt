@@ -89,6 +89,18 @@ class PositionTest {
         assertNull(Position.of(listOf(early, sell(6, 100, "5.0001"))))
     }
 
+    private fun FundOrder.executedOn(day: Int) = copy(details = details.copy(executedOn = LocalDate.of(2026, 1, day)))
+
+    @Test
+    fun `the day they were executed goes before the day of the charge`() {
+        val first = buy(9, 100, "1").executedOn(2)
+        val second = buy(5, 300, "1")
+        val sale = position(second, first, sell(12, 200, "1").executedOn(8)).sales.single()
+        assertEquals(listOf(LocalDate.of(2026, 1, 2)), sale.lots.map { it.boughtOn })
+        assertEquals(LocalDate.of(2026, 1, 8) to 100L, sale.soldOn to sale.gainMinor)
+        assertNull(Position.of(listOf(second, sell(6, 100, "1").executedOn(4))), "there was nothing yet")
+    }
+
     @Test
     fun `nothing was bought`() {
         val position = position()

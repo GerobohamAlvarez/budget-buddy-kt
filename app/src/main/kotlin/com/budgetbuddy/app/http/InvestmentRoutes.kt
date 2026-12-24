@@ -30,6 +30,8 @@ import com.budgetbuddy.api.PriceDto
 import com.budgetbuddy.api.PriceRowDto
 import com.budgetbuddy.api.PricesFileRequest
 import com.budgetbuddy.api.PricesPreviewDto
+import com.budgetbuddy.api.SaleDto
+import com.budgetbuddy.api.SoldLotDto
 import com.budgetbuddy.app.Backend
 import com.budgetbuddy.app.csv.PriceFile
 import com.budgetbuddy.app.csv.PriceLine
@@ -183,6 +185,20 @@ private fun FundPosition.toDto(): FundDto {
                 details.amount.amountMinor,
                 details.units.value.plain(),
                 order.price,
+                details.executedOn?.toString(),
+            )
+        },
+        position.sales.map { sale ->
+            SaleDto(
+                sale.orderId.value,
+                sale.soldOn.toString(),
+                orders
+                    .first { it.orderId == sale.orderId }
+                    .details.date
+                    .toString(),
+                sale.lots.map {
+                    SoldLotDto(it.boughtOn.toString(), it.units.plain(), it.costMinor, it.proceedsMinor)
+                },
             )
         },
     )
@@ -215,6 +231,7 @@ private suspend fun OrderRequest.toDetails(
     parseDate(date),
     Money(amountMinor, call.baseCurrency(backend)),
     Units(parseDecimal("units", units)),
+    executedOn?.let(::parseDate),
 )
 
 private suspend fun Backend.previewPrices(
@@ -272,22 +289,73 @@ private fun checkSize(rows: Int) {
 
 private fun FundError.toApiError(): ApiError =
     when (this) {
-        FundError.NotFound -> notFound("Fund")
-        FundError.OrderNotFound -> notFound("Order")
-        FundError.PriceNotFound -> notFound("Price")
-        FundError.AlreadyExists -> conflict("It already exists")
-        FundError.InvalidName -> unprocessable(ErrorCodes.INVALID_NAME, "The name needs 1 to 80 characters")
-        FundError.InvalidIsin -> unprocessable(ErrorCodes.INVALID_ISIN, "The ISIN is not valid")
-        FundError.IsinTaken -> conflict("There is a fund with that ISIN", ErrorCodes.ISIN_TAKEN)
-        FundError.AccountNotFound -> unprocessable(ErrorCodes.ACCOUNT_NOT_FOUND, "Investment account not found")
-        FundError.AccountArchived -> conflict("The account is archived", ErrorCodes.ACCOUNT_ARCHIVED)
-        FundError.NotInEuros -> unprocessable(ErrorCodes.NOT_IN_EUROS, "Funds need the euro as base currency")
-        FundError.InvalidAmount -> unprocessable(ErrorCodes.INVALID_AMOUNT, "The amount must be positive")
-        FundError.InvalidUnits -> unprocessable(ErrorCodes.INVALID_UNITS, "The units must be positive")
-        FundError.InvalidPrice -> unprocessable(ErrorCodes.INVALID_PRICE, "The price must be positive")
-        FundError.FutureDate -> unprocessable(ErrorCodes.FUTURE_DATE, "The day has not come yet")
-        FundError.NotEnoughUnits -> conflict("There were not enough units that day", ErrorCodes.NOT_ENOUGH_UNITS)
-        FundError.OrderRepeated -> conflict("There is an order just like it", ErrorCodes.ORDER_REPEATED)
+        FundError.NotFound -> {
+            notFound("Fund")
+        }
+
+        FundError.OrderNotFound -> {
+            notFound("Order")
+        }
+
+        FundError.PriceNotFound -> {
+            notFound("Price")
+        }
+
+        FundError.AlreadyExists -> {
+            conflict("It already exists")
+        }
+
+        FundError.InvalidName -> {
+            unprocessable(ErrorCodes.INVALID_NAME, "The name needs 1 to 80 characters")
+        }
+
+        FundError.InvalidIsin -> {
+            unprocessable(ErrorCodes.INVALID_ISIN, "The ISIN is not valid")
+        }
+
+        FundError.IsinTaken -> {
+            conflict("There is a fund with that ISIN", ErrorCodes.ISIN_TAKEN)
+        }
+
+        FundError.AccountNotFound -> {
+            unprocessable(ErrorCodes.ACCOUNT_NOT_FOUND, "Investment account not found")
+        }
+
+        FundError.AccountArchived -> {
+            conflict("The account is archived", ErrorCodes.ACCOUNT_ARCHIVED)
+        }
+
+        FundError.NotInEuros -> {
+            unprocessable(ErrorCodes.NOT_IN_EUROS, "Funds need the euro as base currency")
+        }
+
+        FundError.InvalidAmount -> {
+            unprocessable(ErrorCodes.INVALID_AMOUNT, "The amount must be positive")
+        }
+
+        FundError.InvalidUnits -> {
+            unprocessable(ErrorCodes.INVALID_UNITS, "The units must be positive")
+        }
+
+        FundError.InvalidPrice -> {
+            unprocessable(ErrorCodes.INVALID_PRICE, "The price must be positive")
+        }
+
+        FundError.FutureDate -> {
+            unprocessable(ErrorCodes.FUTURE_DATE, "The day has not come yet")
+        }
+
+        FundError.ExecutedAfterSettled -> {
+            unprocessable(ErrorCodes.EXECUTED_AFTER_SETTLED, "It cannot be executed after the day it was charged")
+        }
+
+        FundError.NotEnoughUnits -> {
+            conflict("There were not enough units that day", ErrorCodes.NOT_ENOUGH_UNITS)
+        }
+
+        FundError.OrderRepeated -> {
+            conflict("There is an order just like it", ErrorCodes.ORDER_REPEATED)
+        }
     }
 
 private const val MONTHS = 12L

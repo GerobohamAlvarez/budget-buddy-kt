@@ -762,6 +762,37 @@ object SpanishTexts : Texts {
         "Ya hay una orden igual: misma fecha, importe y participaciones. Si son dos, guárdala " +
             "igualmente."
 
+    override val see = "Ver"
+    override val sales = "Ventas"
+
+    override fun salesOf(year: Int): String = "Ventas $year"
+
+    override val salesSubtitle = "Lo ganado al vender, con las compras de las que sale cada venta"
+
+    override fun noSales(year: Int): String = "Sin ventas en $year"
+
+    override val noSalesNote = "Aquí verás lo que ganaste con cada venta de ese año."
+
+    override fun gainedIn(count: Int): String = if (count == 1) "Ganado en 1 venta" else "Ganado en $count ventas"
+
+    override val proceeds = "Cobrado"
+    override val boughtOn = "Comprado el"
+
+    override fun boughtDay(day: String): String = "Comprado el $day"
+
+    override fun moneyCameOn(day: String): String = "Abonada el $day"
+
+    override val salesNote =
+        "Cada venta cuenta en el año en que se ejecutó; si no apuntaste esa fecha, en el del abono. " +
+            "Compáralo con el informe fiscal de tu bróker antes de declararlo."
+    override val previousYear = "Año anterior"
+    override val nextYear = "Año siguiente"
+    override val executedOn = "Ejecutada el (opcional)"
+    override val executedNote =
+        "El día del valor que te aplicaron. Es el que cuenta en Ventas; si lo dejas vacío, vale el del " +
+            "cargo o abono."
+    override val errorExecutedAfterSettled = "No puede ser después del cargo o abono."
+
     override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
     override fun inSentence(monthName: String): String = monthName.lowercase()

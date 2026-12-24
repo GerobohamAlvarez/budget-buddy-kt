@@ -47,6 +47,7 @@ object ErrorCodes {
     const val INVALID_UNITS = "invalid_units"
     const val INVALID_PRICE = "invalid_price"
     const val FUTURE_DATE = "future_date"
+    const val EXECUTED_AFTER_SETTLED = "executed_after_settled"
     const val NOT_ENOUGH_UNITS = "not_enough_units"
     const val ORDER_REPEATED = "order_repeated"
 }
