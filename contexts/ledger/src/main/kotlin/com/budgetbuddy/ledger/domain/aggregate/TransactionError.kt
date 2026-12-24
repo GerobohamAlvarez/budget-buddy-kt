@@ -19,6 +19,9 @@ sealed interface TransactionError {
     /** An expense cannot have a category of incomes, nor the other way round. */
     data object WrongKind : TransactionError
 
+    /** A purchase is divided in two parts or more. */
+    data object InvalidSplit : TransactionError
+
     data object InvalidAmount : TransactionError
 
     /** Longer than 200 characters. */

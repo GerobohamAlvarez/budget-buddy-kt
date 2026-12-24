@@ -63,6 +63,9 @@ class InMemoryLedgerView : LedgerView {
     private val transactions = mutableMapOf<TransactionId, Pair<UserId, TransactionDetails>>()
 
     private val origins = mutableMapOf<TransactionId, TransactionOrigin>()
+
+    /** The first part of each other part of a purchase. */
+    private val parts = mutableMapOf<TransactionId, TransactionId>()
     private val transfers = mutableMapOf<TransferId, Pair<UserId, TransferDetails>>()
 
     override suspend fun apply(event: AccountEvent) {
@@ -131,6 +134,7 @@ class InMemoryLedgerView : LedgerView {
             is TransactionRecorded -> {
                 transactions[event.transactionId] = event.userId to event.details
                 origins[event.transactionId] = event.origin
+                event.splitFrom?.let { parts[event.transactionId] = it }
             }
 
             is TransactionUpdated -> {
@@ -139,10 +143,12 @@ class InMemoryLedgerView : LedgerView {
 
             is TransactionDeleted -> {
                 transactions -= event.transactionId
+                parts -= event.transactionId
             }
 
             is TransactionRestored -> {
                 transactions[event.transactionId] = event.userId to event.details
+                event.splitFrom?.let { parts[event.transactionId] = it }
             }
         }
     }
@@ -175,9 +181,9 @@ class InMemoryLedgerView : LedgerView {
     private fun moves(
         accountId: AccountId,
         paidOnly: Boolean,
+        details: List<TransactionDetails> = transactions.values.map { it.second },
     ): List<MovementKey> =
-        transactions.values
-            .map { it.second }
+        details
             .filter { it.accountId == accountId && (!paidOnly || it.status == TransactionStatus.PAID) }
             .map {
                 MovementKey(
@@ -238,7 +244,20 @@ class InMemoryLedgerView : LedgerView {
         accountId: AccountId,
         from: LocalDate,
         to: LocalDate,
-    ): List<MovementKey> = moves(accountId, paidOnly = false).filter { it.date in from..to }
+    ): List<MovementKey> {
+        val loose = transactions.filterKeys { it !in parts && it !in parts.values }.values.map { it.second }
+        val purchases =
+            transactions.entries
+                .filter { (id, _) -> id in parts || id in parts.values }
+                .groupBy({ (id, value) -> (parts[id] ?: id) to value.second.date }, { it.value.second })
+                .values
+                .map { all ->
+                    all.first().copy(
+                        amount = all.first().amount.copy(amountMinor = all.sumOf { it.amount.amountMinor }),
+                    )
+                }
+        return moves(accountId, paidOnly = false, loose + purchases).filter { it.date in from..to }
+    }
 
     override suspend fun movements(
         userId: UserId,
@@ -287,6 +306,7 @@ class InMemoryLedgerView : LedgerView {
         details.description,
         details.status,
         origins.getValue(id),
+        id in parts || id in parts.values,
     )
 
     private fun view(

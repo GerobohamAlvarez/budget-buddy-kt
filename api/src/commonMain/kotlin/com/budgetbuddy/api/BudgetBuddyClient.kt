@@ -157,6 +157,16 @@ class BudgetBuddyClient(
         send(HttpMethod.Put, "/transactions/$id", request)
     }
 
+    /** Records a purchase already divided; the ids are those of its parts. */
+    suspend fun recordSplit(request: SplitRequest): List<String> =
+        send(HttpMethod.Post, "/transactions/split", request).body<SplitDto>().ids
+
+    /** Divides a transaction, which stays as the first part. */
+    suspend fun splitTransaction(
+        id: String,
+        request: SplitRequest,
+    ): List<String> = send(HttpMethod.Post, "/transactions/$id/split", request).body<SplitDto>().ids
+
     /** Moves the transactions to a category of their kind; all of them, or none if it fails. */
     suspend fun reassignTransactions(request: ReassignRequest) {
         send(HttpMethod.Post, "/transactions/category", request)

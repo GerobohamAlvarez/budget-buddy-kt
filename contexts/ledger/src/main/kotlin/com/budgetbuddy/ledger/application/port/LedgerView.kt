@@ -57,6 +57,8 @@ data class MovementView(
     val description: String,
     val status: TransactionStatus = TransactionStatus.PAID,
     val origin: TransactionOrigin = TransactionOrigin.MANUAL,
+    /** It is a part of a purchase divided between categories. */
+    val isPart: Boolean = false,
 )
 
 /** Which movements to list; a null field does not filter. [text] looks in the description. */
@@ -146,7 +148,10 @@ interface LedgerView {
         categoryId: CategoryId,
     ): List<TransactionId>
 
-    /** What the account has between two dates, both included; pending ones too. */
+    /**
+     * What the account has between two dates, both included; pending ones too. The parts of a purchase count as one,
+     * as in the statement of the bank.
+     */
     suspend fun keysOf(
         accountId: AccountId,
         from: LocalDate,

@@ -25,6 +25,9 @@ import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
 import com.budgetbuddy.api.ReassignRequest
 import com.budgetbuddy.api.RuleDto
+import com.budgetbuddy.api.SplitDto
+import com.budgetbuddy.api.SplitPartDto
+import com.budgetbuddy.api.SplitRequest
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionPageDto
 import com.budgetbuddy.api.TransactionRequest
@@ -261,6 +264,35 @@ class LedgerScreensTest {
             assertEquals(
                 TransactionRequest("bank", "food", 6_420, "2026-12-23", "Mercadona"),
                 ApiJson.decodeFromString(server.sent("POST /api/transactions").single().body),
+            )
+        }
+
+    @Test
+    fun `a purchase is divided and the first category takes what is left`() =
+        onComputer {
+            transactions = transactions.map { it.copy(isPart = true) }
+            val server = server("/transactions")
+            server.answers["POST /api/transactions/t1/split"] = { json(SplitDto(listOf("t1", "t2"))) }
+            setContent { App(server.platform) }
+            waitForText("Dividida")
+            click("edit-Mercadona")
+            click("add-part")
+            click("dialog-submit")
+            onNodeWithTag("part-0-category-error").assertExists()
+            onNodeWithTag("part-0-amount-error").assertExists()
+            choose("part-0-category", "leisure")
+            onNodeWithTag("part-0-amount").performTextInput("70")
+            onNodeWithTag("rest").assertTextEquals("Las partes suman más que el total.")
+            onNodeWithTag("part-0-amount").performTextReplacement("14,20")
+            onNodeWithTag("rest").assertTextEquals("El resto, 50,00 €, va a Comida.")
+            click("add-part")
+            click("part-1-remove")
+            click("dialog-submit")
+            waitForText("Gasto guardado")
+            val parts = listOf(SplitPartDto("food", 5_000), SplitPartDto("leisure", 1_420))
+            assertEquals(
+                SplitRequest("bank", "2026-12-22", "Mercadona", parts),
+                ApiJson.decodeFromString(server.sent("POST /api/transactions/t1/split").single().body),
             )
         }
 

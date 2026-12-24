@@ -24,6 +24,8 @@ import com.budgetbuddy.api.NameRequest
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
 import com.budgetbuddy.api.ReassignRequest
+import com.budgetbuddy.api.SplitDto
+import com.budgetbuddy.api.SplitRequest
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionPageDto
 import com.budgetbuddy.api.TransactionRequest
@@ -37,6 +39,7 @@ import com.budgetbuddy.ledger.application.command.DeleteTransactionCommand
 import com.budgetbuddy.ledger.application.command.MarkTransactionPaidCommand
 import com.budgetbuddy.ledger.application.command.OpenAccountCommand
 import com.budgetbuddy.ledger.application.command.ReassignTransactionsCommand
+import com.budgetbuddy.ledger.application.command.RecordSplitCommand
 import com.budgetbuddy.ledger.application.command.RecordTransactionCommand
 import com.budgetbuddy.ledger.application.command.RenameAccountCommand
 import com.budgetbuddy.ledger.application.command.RenameCategoryCommand
@@ -44,6 +47,7 @@ import com.budgetbuddy.ledger.application.command.ReopenTransactionCommand
 import com.budgetbuddy.ledger.application.command.RestoreAccountCommand
 import com.budgetbuddy.ledger.application.command.RestoreTransactionCommand
 import com.budgetbuddy.ledger.application.command.SkipOccurrenceCommand
+import com.budgetbuddy.ledger.application.command.SplitTransactionCommand
 import com.budgetbuddy.ledger.application.command.TransactionData
 import com.budgetbuddy.ledger.application.command.UpdateTransactionCommand
 import com.budgetbuddy.ledger.application.port.AccountView
@@ -66,6 +70,7 @@ import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.ledger.events.TransactionOrigin
 import com.budgetbuddy.ledger.events.TransactionStatus
+import com.budgetbuddy.sharedkernel.domain.Currency
 import com.budgetbuddy.sharedkernel.domain.Money
 import com.budgetbuddy.sharedkernel.domain.getOrElse
 
@@ -222,6 +227,38 @@ fun Route.transactionRoutes(backend: Backend) {
     }
 }
 
+fun Route.splitRoutes(backend: Backend) {
+    post("/transactions/split") {
+        val parts = call.splitParts(backend).associateBy { TransactionId() }
+        backend.commandBus
+            .dispatch(RecordSplitCommand(call.userId, parts))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.Created, SplitDto(parts.keys.map { it.value }))
+    }
+    post("/transactions/{id}/split") {
+        val parts = call.splitParts(backend)
+        val others = parts.drop(1).associateBy { TransactionId() }
+        backend.commandBus
+            .dispatch(SplitTransactionCommand(TransactionId(call.id), call.userId, parts.first(), others))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.Created, SplitDto(listOf(call.id) + others.keys.map { it.value }))
+    }
+}
+
+private suspend fun ApplicationCall.splitParts(backend: Backend): List<TransactionData> {
+    val request = receive<SplitRequest>()
+    if (request.parts.size !in 2..MAX_PARTS) throw TransactionError.InvalidSplit.toApiError()
+    return request.parts.map { part ->
+        TransactionRequest(
+            request.accountId,
+            part.categoryId,
+            part.amountMinor,
+            request.date,
+            request.description,
+        ).toData(baseCurrency(backend))
+    }
+}
+
 fun Route.occurrenceRoutes(backend: Backend) {
     post("/transactions/{id}/pay") {
         backend.commandBus
@@ -263,21 +300,24 @@ internal fun ApplicationCall.movementFilter() =
     )
 
 private const val DEFAULT_PAGE_SIZE = 50
+private const val MAX_PARTS = 20
 private const val MAX_REASSIGNED = 200
 
 /** The `{id}` of the path. */
 internal val ApplicationCall.id: String get() = parameters.getOrFail("id")
 
-private suspend fun ApplicationCall.transactionData(backend: Backend): TransactionData {
-    val request = receive<TransactionRequest>()
-    if (request.accountId.isBlank()) throw TransactionError.AccountNotFound.toApiError()
-    if (request.categoryId.isBlank()) throw TransactionError.CategoryNotFound.toApiError()
+private suspend fun ApplicationCall.transactionData(backend: Backend): TransactionData =
+    receive<TransactionRequest>().toData(baseCurrency(backend))
+
+private fun TransactionRequest.toData(currency: Currency): TransactionData {
+    if (accountId.isBlank()) throw TransactionError.AccountNotFound.toApiError()
+    if (categoryId.isBlank()) throw TransactionError.CategoryNotFound.toApiError()
     return TransactionData(
-        AccountId(request.accountId),
-        CategoryId(request.categoryId),
-        Money(request.amountMinor, baseCurrency(backend)),
-        parseDate(request.date),
-        request.description,
+        AccountId(accountId),
+        CategoryId(categoryId),
+        Money(amountMinor, currency),
+        parseDate(date),
+        description,
     )
 }
 
@@ -308,6 +348,7 @@ internal fun MovementView.toDto() =
         toAccountName = transferTo?.name,
         status = status.apiName,
         origin = origin.apiName,
+        isPart = isPart,
     )
 
 internal fun AccountError.toApiError(): ApiError =
@@ -384,6 +425,10 @@ internal fun TransactionError.toApiError(): ApiError =
 
         TransactionError.CategoryNotFound -> {
             unprocessable(ErrorCodes.CATEGORY_NOT_FOUND, "Category not found")
+        }
+
+        TransactionError.InvalidSplit -> {
+            unprocessable(ErrorCodes.INVALID_SPLIT, "A purchase is divided in 2 to $MAX_PARTS parts")
         }
 
         TransactionError.WrongKind -> {

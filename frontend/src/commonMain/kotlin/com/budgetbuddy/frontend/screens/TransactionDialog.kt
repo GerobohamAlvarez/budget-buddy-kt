@@ -20,6 +20,8 @@ import io.ktor.client.request.request
 import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.SplitPartDto
+import com.budgetbuddy.api.SplitRequest
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionRequest
 import com.budgetbuddy.api.TransferRequest
@@ -75,6 +77,7 @@ fun TransactionDialog(
         mutableStateOf(template?.toAccountId ?: usable.firstOrNull { it.id != accountId }?.id)
     }
     var description by remember { mutableStateOf(template?.description.orEmpty()) }
+    var parts by remember { mutableStateOf(emptyList<PurchasePart>()) }
     var checked by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var duplicating by remember { mutableStateOf(false) }
@@ -85,6 +88,10 @@ fun TransactionDialog(
     val category = choice.category
     val amountMinor = formats.readAmount(amount)?.takeIf { it > 0 }
     val isoDate = formats.readDate(date)
+    val others = if (transfers) emptyList() else parts.map { formats.partAmount(it) }
+    val rest = amountMinor?.takeIf { others.isNotEmpty() && null !in others }?.minus(others.filterNotNull().sum())
+    val partsReady =
+        others.isEmpty() || (rest != null && rest > 0 && parts.all { part -> ofKind.any { it.id == part.categoryId } })
 
     if (duplicating) return TransactionDialog(state, null, accounts, categories, transaction, onClose)
     if (deleting && transaction != null) {
@@ -113,7 +120,17 @@ fun TransactionDialog(
         }
     }
 
+    /** Divides it as the form says; without other parts, it saves it whole. */
+    suspend fun saveParts(whole: TransactionRequest) {
+        val all =
+            listOf(SplitPartDto(whole.categoryId, rest ?: 0)) +
+                parts.mapIndexed { index, part -> SplitPartDto(part.categoryId.orEmpty(), others[index] ?: 0) }
+        val request = SplitRequest(whole.accountId, whole.date, whole.description, all)
+        if (transaction == null) state.api.recordSplit(request) else state.api.splitTransaction(transaction.id, request)
+    }
+
     suspend fun save(request: TransactionRequest) {
+        if (others.isNotEmpty()) return saveParts(request)
         if (transaction == null) {
             state.api.recordTransaction(request)
         } else {
@@ -126,6 +143,7 @@ fun TransactionDialog(
         val account = accountId ?: return
         val target = toAccountId
         if (amountMinor == null || isoDate == null || (if (transfers) target == null else category == null)) return
+        if (!partsReady) return
         val done =
             when (kind) {
                 TRANSFER -> texts.transferSaved
@@ -219,6 +237,9 @@ fun TransactionDialog(
                     Modifier.weight(1f),
                 )
             }
+        }
+        if (!transfers && ofKind.size > 1) {
+            PurchaseParts(parts, { parts = it }, ofKind, rest, category, checked)
         }
         if (transaction != null) LinkButton(texts.duplicate, { duplicating = true }, "duplicate")
     }

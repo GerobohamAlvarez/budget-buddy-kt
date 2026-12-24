@@ -71,6 +71,27 @@ data class ReassignRequest(
     val categoryId: String,
 )
 
+/** A purchase divided between categories of one kind: a transaction for each of its [parts], two or more. */
+@Serializable
+data class SplitRequest(
+    val accountId: String,
+    val date: String,
+    val description: String = "",
+    val parts: List<SplitPartDto>,
+)
+
+@Serializable
+data class SplitPartDto(
+    val categoryId: String,
+    val amountMinor: Long,
+)
+
+/** The transactions of the parts, in order. */
+@Serializable
+data class SplitDto(
+    val ids: List<String>,
+)
+
 /** [date] is `yyyy-MM-dd`. [amountMinor] is always positive: the kind of the category gives its sign. */
 @Serializable
 data class TransactionRequest(
@@ -102,6 +123,8 @@ data class TransactionDto(
     val toAccountName: String? = null,
     val status: String = "paid",
     val origin: String = "manual",
+    /** A part of a purchase divided between categories. */
+    val isPart: Boolean = false,
 )
 
 /** What the paid transactions of a day add up to, negative if more was spent. Transfers do not count. */

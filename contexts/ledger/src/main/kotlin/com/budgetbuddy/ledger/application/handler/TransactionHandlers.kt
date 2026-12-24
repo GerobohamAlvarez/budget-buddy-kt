@@ -4,10 +4,12 @@ import com.budgetbuddy.ledger.application.command.DeleteTransactionCommand
 import com.budgetbuddy.ledger.application.command.ImportTransactionsCommand
 import com.budgetbuddy.ledger.application.command.MarkTransactionPaidCommand
 import com.budgetbuddy.ledger.application.command.ReassignTransactionsCommand
+import com.budgetbuddy.ledger.application.command.RecordSplitCommand
 import com.budgetbuddy.ledger.application.command.RecordTransactionCommand
 import com.budgetbuddy.ledger.application.command.ReopenTransactionCommand
 import com.budgetbuddy.ledger.application.command.RestoreTransactionCommand
 import com.budgetbuddy.ledger.application.command.SkipOccurrenceCommand
+import com.budgetbuddy.ledger.application.command.SplitTransactionCommand
 import com.budgetbuddy.ledger.application.command.TransactionData
 import com.budgetbuddy.ledger.application.command.UpdateTransactionCommand
 import com.budgetbuddy.ledger.domain.aggregate.Transaction
@@ -152,6 +154,75 @@ class ReopenTransactionHandler(
                 ?: return Outcome.Failure(TransactionError.NotFound)
         if (accounts.isArchived(transaction.details.accountId)) return Outcome.Failure(TransactionError.AccountArchived)
         return transaction.reopen().map { transactions.save(transaction) }
+    }
+}
+
+/** Records the parts of a purchase after the first one, or says why one of them is not valid. */
+class PurchaseSplitter(
+    private val transactions: TransactionRepository,
+    private val details: TransactionDetailsFactory,
+) {
+    suspend fun divide(
+        first: Transaction,
+        others: Map<TransactionId, TransactionData>,
+    ): Outcome<TransactionError, Unit> {
+        if (others.isEmpty()) return Outcome.Failure(TransactionError.InvalidSplit)
+        val parts =
+            others.map { (id, data) ->
+                if (transactions.load(id) != null) return Outcome.Failure(TransactionError.AlreadyExists)
+                val part =
+                    details.create(first.userId, data).flatMap {
+                        if (it.kind == first.details.kind) {
+                            first.splitOff(id, it)
+                        } else {
+                            Outcome.Failure(TransactionError.WrongKind)
+                        }
+                    }
+                when (part) {
+                    is Outcome.Success -> part.value
+                    is Outcome.Failure -> return part
+                }
+            }
+        (listOf(first) + parts).forEach { transactions.save(it) }
+        return Outcome.Success(Unit)
+    }
+}
+
+class RecordSplitHandler(
+    private val transactions: TransactionRepository,
+    private val details: TransactionDetailsFactory,
+    private val splitter: PurchaseSplitter,
+) : CommandHandler<RecordSplitCommand, TransactionError> {
+    override val commandType = RecordSplitCommand::class
+
+    override suspend fun handle(command: RecordSplitCommand): Outcome<TransactionError, Unit> {
+        val (id, data) =
+            command.parts.entries.firstOrNull() ?: return Outcome.Failure(TransactionError.InvalidSplit)
+        if (transactions.load(id) != null) return Outcome.Failure(TransactionError.AlreadyExists)
+        return details
+            .create(command.userId, data)
+            .flatMap { Transaction.record(id, command.userId, it) }
+            .flatMap { splitter.divide(it, command.parts - id) }
+    }
+}
+
+class SplitTransactionHandler(
+    private val transactions: TransactionRepository,
+    private val accounts: AccountRepository,
+    private val details: TransactionDetailsFactory,
+    private val splitter: PurchaseSplitter,
+) : CommandHandler<SplitTransactionCommand, TransactionError> {
+    override val commandType = SplitTransactionCommand::class
+
+    override suspend fun handle(command: SplitTransactionCommand): Outcome<TransactionError, Unit> {
+        val transaction =
+            transactions.loadOwned(command.transactionId, command.userId)
+                ?: return Outcome.Failure(TransactionError.NotFound)
+        if (accounts.isArchived(transaction.details.accountId)) return Outcome.Failure(TransactionError.AccountArchived)
+        return details
+            .create(command.userId, command.first)
+            .flatMap { transaction.update(it) }
+            .flatMap { splitter.divide(transaction, command.others) }
     }
 }
 

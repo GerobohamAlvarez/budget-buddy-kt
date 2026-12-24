@@ -2,6 +2,7 @@ package com.budgetbuddy.app.http
 
 import java.time.Clock
 import java.time.LocalDate
+import java.util.Base64
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
@@ -17,6 +18,9 @@ import com.budgetbuddy.api.NewTokenRequest
 import com.budgetbuddy.api.ReassignRequest
 import com.budgetbuddy.api.RecurrenceRequest
 import com.budgetbuddy.api.RuleRequest
+import com.budgetbuddy.api.SplitPartDto
+import com.budgetbuddy.api.SplitRequest
+import com.budgetbuddy.api.StatementRequest
 import com.budgetbuddy.api.TransactionFilterDto
 import com.budgetbuddy.api.TransactionRequest
 import com.budgetbuddy.api.TransferRequest
@@ -139,6 +143,30 @@ class LedgerApiTest : ApiTest() {
             val eva = signedIn("eva")
             assertEquals(0, eva.ruleMatches(rule))
             assertError(HttpStatusCode.NotFound, ErrorCodes.NOT_FOUND) { eva.applyRule(rule) }
+        }
+
+    @Test
+    fun `a purchase is divided, and an import knows it is only one`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            val home = ana.createCategory(NewCategoryRequest("Home 2", "expense", "#1F5AA6"))
+            val parts = listOf(SplitPartDto(ledger.food, 6_000), SplitPartDto(home, 3_000))
+            val request = SplitRequest(ledger.bank, "2026-01-15", "Ikea", parts)
+            val ids = ana.recordSplit(request)
+            assertEquals(2, ana.transactions().items.count { it.isPart && it.id in ids })
+            assertEquals(listOf(6_000L, 3_000L), ana.monthlySummary("2026-01").spending.map { it.amountMinor })
+            val bus = ana.recordTransaction(ledger.request(500, "2026-01-16"))
+            assertEquals(bus, ana.splitTransaction(bus, request.copy(date = "2026-01-16")).first())
+            val csv = "date;description;amount\n2026-01-15;IKEA;-90,00\n2026-01-16;IKEA;-60,00\n"
+            val file = Base64.getEncoder().encodeToString(csv.toByteArray())
+            assertEquals(
+                listOf(true, false),
+                ana.previewStatement(StatementRequest(ledger.bank, file)).rows.map { it.duplicated },
+            )
+            assertError(HttpStatusCode.UnprocessableEntity, ErrorCodes.INVALID_SPLIT) {
+                ana.recordSplit(request.copy(parts = parts.take(1)))
+            }
         }
 
     @Test

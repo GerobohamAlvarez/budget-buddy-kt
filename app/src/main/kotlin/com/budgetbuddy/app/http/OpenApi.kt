@@ -49,6 +49,8 @@ import com.budgetbuddy.api.RuleDto
 import com.budgetbuddy.api.RuleMatchesDto
 import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.SessionDto
+import com.budgetbuddy.api.SplitDto
+import com.budgetbuddy.api.SplitRequest
 import com.budgetbuddy.api.StatementPreviewDto
 import com.budgetbuddy.api.StatementRequest
 import com.budgetbuddy.api.TransactionPageDto
@@ -76,7 +78,7 @@ private class Endpoint(
             }
 
     private companion object {
-        val created = listOf(schema<CreatedDto>(), schema<IssuedTokenDto>()).map { it.serialName }
+        val created = listOf(schema<CreatedDto>(), schema<IssuedTokenDto>(), schema<SplitDto>()).map { it.serialName }
     }
 }
 
@@ -158,6 +160,20 @@ private val endpoints =
                 "Records an expense or an income",
                 schema<TransactionRequest>(),
                 schema<CreatedDto>(),
+            ),
+            Endpoint(
+                Post,
+                "/transactions/split",
+                "Records a purchase divided between categories",
+                schema<SplitRequest>(),
+                schema<SplitDto>(),
+            ),
+            Endpoint(
+                Post,
+                "/transactions/{id}/split",
+                "Divides a transaction, which stays as the first part",
+                schema<SplitRequest>(),
+                schema<SplitDto>(),
             ),
             Endpoint(
                 Post,

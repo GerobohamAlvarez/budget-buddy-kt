@@ -45,6 +45,20 @@ data class SkipOccurrenceCommand(
     val userId: UserId,
 ) : LedgerCommand<TransactionError>
 
+/** Records a purchase divided between categories: one transaction for each of [parts], all of one kind. */
+data class RecordSplitCommand(
+    val userId: UserId,
+    val parts: Map<TransactionId, TransactionData>,
+) : LedgerCommand<TransactionError>
+
+/** Divides a transaction: it keeps [first], and each of [others] is a new one. */
+data class SplitTransactionCommand(
+    val transactionId: TransactionId,
+    val userId: UserId,
+    val first: TransactionData,
+    val others: Map<TransactionId, TransactionData>,
+) : LedgerCommand<TransactionError>
+
 /** Undoes the deletion of a transaction, or that it was skipped. */
 data class RestoreTransactionCommand(
     val transactionId: TransactionId,

@@ -492,6 +492,18 @@ interface Texts {
 
     val duplicate: String
     val searchEverywhere: String
+    val split: String
+    val addPart: String
+    val removePart: String
+    val partOfPurchase: String
+
+    fun restGoesTo(
+        amount: String,
+        category: String,
+    ): String
+
+    val errorTooMuch: String
+    val errorInvalidSplit: String
     val dayNames: List<String>
     val monthNames: List<String>
 

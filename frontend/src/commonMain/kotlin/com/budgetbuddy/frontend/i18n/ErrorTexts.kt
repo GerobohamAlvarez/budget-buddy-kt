@@ -25,6 +25,7 @@ fun Texts.error(code: String): String =
         ErrorCodes.ACCOUNT_IN_USE -> errorAccountInUse
         ErrorCodes.CATEGORY_IN_USE -> errorCategoryInUse
         ErrorCodes.INVALID_REPLACEMENT -> errorReplacement
+        ErrorCodes.INVALID_SPLIT -> errorInvalidSplit
         ErrorCodes.WRONG_KIND -> errorWrongKind
         ErrorCodes.NOT_PENDING -> errorNotPending
         ErrorCodes.SAME_ACCOUNT -> errorSameAccount

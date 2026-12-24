@@ -26,6 +26,7 @@ import com.budgetbuddy.ledger.application.command.LedgerCommand
 import com.budgetbuddy.ledger.application.command.MarkTransactionPaidCommand
 import com.budgetbuddy.ledger.application.command.OpenAccountCommand
 import com.budgetbuddy.ledger.application.command.ReassignTransactionsCommand
+import com.budgetbuddy.ledger.application.command.RecordSplitCommand
 import com.budgetbuddy.ledger.application.command.RecordTransactionCommand
 import com.budgetbuddy.ledger.application.command.RecordTransferCommand
 import com.budgetbuddy.ledger.application.command.RecurrenceData
@@ -36,6 +37,7 @@ import com.budgetbuddy.ledger.application.command.RestoreAccountCommand
 import com.budgetbuddy.ledger.application.command.RestoreTransactionCommand
 import com.budgetbuddy.ledger.application.command.RestoreTransferCommand
 import com.budgetbuddy.ledger.application.command.SkipOccurrenceCommand
+import com.budgetbuddy.ledger.application.command.SplitTransactionCommand
 import com.budgetbuddy.ledger.application.command.StopRecurrenceCommand
 import com.budgetbuddy.ledger.application.command.TransactionData
 import com.budgetbuddy.ledger.application.command.UpdateRecurrenceCommand
@@ -442,6 +444,41 @@ class LedgerContextTest :
             assertEquals(mapOf(food to 2, salary to 1), ask(CountTransactionsQuery(ana)))
             assertSuccess(move(ids.take(2)))
             assertEquals(mapOf(home to 2, salary to 1), ask(CountTransactionsQuery(ana)))
+        }
+
+    @Test
+    fun `a purchase is divided between categories of one kind`() =
+        test {
+            setUp()
+            assertSuccess(dispatch(createCategory(home, "Home")))
+            val ids = listOf("a", "b", "c", "d").map { TransactionId(it) }
+            val whole = RecordSplitCommand(ana, mapOf(ids[0] to data(food, 6_000), ids[1] to data(home, 3_000)))
+            assertFailure(TransactionError.InvalidSplit, dispatch(RecordSplitCommand(ana, emptyMap())))
+            assertFailure(TransactionError.InvalidSplit, dispatch(whole.copy(parts = whole.parts - ids[1])))
+            assertFailure(
+                TransactionError.WrongKind,
+                dispatch(whole.copy(parts = whole.parts + (ids[2] to data(salary, 1)))),
+            )
+            assertEquals(10_000, balance())
+            assertSuccess(dispatch(whole))
+            assertFailure(TransactionError.AlreadyExists, dispatch(whole))
+            assertEquals(1_000, balance())
+            assertEquals(mapOf(food to 1, home to 1), ask(CountTransactionsQuery(ana)))
+
+            // The bank has only one movement, whatever its parts.
+            suspend fun duplicated(minor: Long) =
+                ask(ReviewStatementQuery(ana, bank, listOf(StatementRow(today, minor, ""))))!!.single().isDuplicated
+            assertEquals(listOf(true, false), listOf(duplicated(-9_000), duplicated(-6_000)))
+            // A part can be divided again.
+            val again = SplitTransactionCommand(ids[1], ana, data(home, 2_000), mapOf(ids[2] to data(food, 1_000)))
+            assertFailure(TransactionError.NotFound, dispatch(again.copy(userId = eva)))
+            assertFailure(TransactionError.InvalidSplit, dispatch(again.copy(others = emptyMap())))
+            assertSuccess(dispatch(again))
+            assertEquals(true, duplicated(-9_000))
+            assertEquals(true, ask(ListMovementsQuery(ana)).items.all { it.isPart })
+            assertSuccess(dispatch(DeleteTransactionCommand(ids[2], ana)))
+            assertSuccess(dispatch(RestoreTransactionCommand(ids[2], ana)))
+            assertEquals(true, duplicated(-9_000))
         }
 
     @Test

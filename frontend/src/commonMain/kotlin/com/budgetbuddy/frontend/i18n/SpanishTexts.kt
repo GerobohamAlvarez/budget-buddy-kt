@@ -534,6 +534,18 @@ object SpanishTexts : Texts {
 
     override val duplicate = "Duplicar con la fecha de hoy"
     override val searchEverywhere = "Buscar en todos los meses"
+    override val split = "Dividir entre varias categorías"
+    override val addPart = "Añadir otra categoría"
+    override val removePart = "Quitar esta parte"
+    override val partOfPurchase = "Dividida"
+
+    override fun restGoesTo(
+        amount: String,
+        category: String,
+    ): String = "El resto, $amount, va a $category."
+
+    override val errorTooMuch = "Las partes suman más que el total."
+    override val errorInvalidSplit = "Una compra se divide en dos partes o más."
     override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
     override fun inSentence(monthName: String): String = monthName.lowercase()

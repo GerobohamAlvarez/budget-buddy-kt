@@ -312,6 +312,7 @@ fun TransactionRow(
     val badge =
         when {
             item.status == "pending" -> texts.pending to Tone.WARNING
+            item.isPart -> texts.partOfPurchase to Tone.NEUTRAL
             item.origin == "recurring" -> texts.fromRecurrence to Tone.NEUTRAL
             else -> null
         }

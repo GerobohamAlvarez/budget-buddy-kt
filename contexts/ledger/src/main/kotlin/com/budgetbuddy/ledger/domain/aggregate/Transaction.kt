@@ -28,6 +28,7 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
     lateinit var details: TransactionDetails
         private set
     private lateinit var origin: TransactionOrigin
+    private var splitFrom: TransactionId? = null
     private var deleted = false
     private var wasPending = false
 
@@ -38,10 +39,11 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
             details: TransactionDetails,
             origin: TransactionOrigin = TransactionOrigin.MANUAL,
             recurrenceId: RecurrenceId? = null,
+            splitFrom: TransactionId? = null,
         ): Outcome<TransactionError, Transaction> =
             valid(details).map { validDetails ->
                 val transaction = Transaction()
-                transaction.record(TransactionRecorded(id, userId, validDetails, origin, recurrenceId))
+                transaction.record(TransactionRecorded(id, userId, validDetails, origin, recurrenceId, splitFrom))
                 transaction
             }
 
@@ -73,6 +75,17 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
     fun reassign(categoryId: CategoryId): Outcome<TransactionError, Unit> =
         update(details.copy(categoryId = categoryId))
 
+    /** Another part of the same purchase, that waits for confirmation if this one does. */
+    fun splitOff(
+        partId: TransactionId,
+        partDetails: TransactionDetails,
+    ): Outcome<TransactionError, Transaction> =
+        if (deleted) {
+            Outcome.Failure(TransactionError.NotFound)
+        } else {
+            record(partId, userId, partDetails.copy(status = details.status), origin, splitFrom = splitFrom ?: id)
+        }
+
     /** From now on it counts in balances and reports. */
     fun markPaid(): Outcome<TransactionError, Unit> {
         if (deleted) return Outcome.Failure(TransactionError.NotFound)
@@ -98,7 +111,7 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
 
     /** Undoes [delete] or [skip]; it does nothing to one that is not deleted. */
     fun restore(): Outcome<TransactionError, Unit> {
-        if (deleted) record(TransactionRestored(id, userId, details, origin))
+        if (deleted) record(TransactionRestored(id, userId, details, origin, splitFrom))
         return Outcome.Success(Unit)
     }
 
@@ -119,6 +132,7 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
                 userId = event.userId
                 details = event.details
                 origin = event.origin
+                splitFrom = event.splitFrom
                 wasPending = event.details.status == TransactionStatus.PENDING
             }
 

@@ -29,6 +29,8 @@ data class TransactionRecorded(
     val origin: TransactionOrigin = TransactionOrigin.MANUAL,
     /** The recurrence that generated it. */
     @Contextual val recurrenceId: RecurrenceId? = null,
+    /** The first part, if this is another part of a purchase divided between categories. */
+    @Contextual val splitFrom: TransactionId? = null,
 ) : TransactionEvent
 
 @Serializable
@@ -56,6 +58,7 @@ data class TransactionRestored(
     @Contextual override val userId: UserId,
     val details: TransactionDetails,
     val origin: TransactionOrigin,
+    @Contextual val splitFrom: TransactionId? = null,
 ) : TransactionEvent
 
 /** What a transaction is. [amount] is always positive; [kind] says if it adds or subtracts. */

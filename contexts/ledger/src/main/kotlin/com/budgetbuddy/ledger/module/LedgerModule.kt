@@ -30,7 +30,9 @@ import com.budgetbuddy.ledger.application.handler.ListRulesHandler
 import com.budgetbuddy.ledger.application.handler.MarkTransactionPaidHandler
 import com.budgetbuddy.ledger.application.handler.OccurrenceGenerator
 import com.budgetbuddy.ledger.application.handler.OpenAccountHandler
+import com.budgetbuddy.ledger.application.handler.PurchaseSplitter
 import com.budgetbuddy.ledger.application.handler.ReassignTransactionsHandler
+import com.budgetbuddy.ledger.application.handler.RecordSplitHandler
 import com.budgetbuddy.ledger.application.handler.RecordTransactionHandler
 import com.budgetbuddy.ledger.application.handler.RecordTransferHandler
 import com.budgetbuddy.ledger.application.handler.RecurrenceDetailsFactory
@@ -45,6 +47,7 @@ import com.budgetbuddy.ledger.application.handler.ReviewStatementHandler
 import com.budgetbuddy.ledger.application.handler.RuleMatches
 import com.budgetbuddy.ledger.application.handler.RuleProjectionHandler
 import com.budgetbuddy.ledger.application.handler.SkipOccurrenceHandler
+import com.budgetbuddy.ledger.application.handler.SplitTransactionHandler
 import com.budgetbuddy.ledger.application.handler.StopRecurrenceHandler
 import com.budgetbuddy.ledger.application.handler.TransactionDetailsFactory
 import com.budgetbuddy.ledger.application.handler.TransactionProjectionHandler
@@ -84,6 +87,7 @@ class LedgerModule(
     private val categoryRepository = EventSourcedCategoryRepository(eventStore)
     private val transactionRepository = EventSourcedTransactionRepository(eventStore)
     private val transactionDetails = TransactionDetailsFactory(accountRepository, categoryRepository)
+    private val purchaseSplitter = PurchaseSplitter(transactionRepository, transactionDetails)
     private val transferRepository = EventSourcedTransferRepository(eventStore)
     private val ruleRepository = EventSourcedCategorizationRuleRepository(eventStore)
     private val recurrenceRepository = EventSourcedRecurrenceRepository(eventStore)
@@ -131,6 +135,8 @@ class LedgerModule(
             ReopenTransactionHandler(transactionRepository, accountRepository),
             ReassignTransactionsHandler(transactionRepository, accountRepository, categoryRepository),
             ApplyRuleHandler(ruleRepository, transactionRepository, ruleMatches),
+            SplitTransactionHandler(transactionRepository, accountRepository, transactionDetails, purchaseSplitter),
+            RecordSplitHandler(transactionRepository, transactionDetails, purchaseSplitter),
             // kordon:command-handlers
         )
     override val queryHandlers: List<QueryHandler<*, *>> =

@@ -124,12 +124,12 @@ class JdbcLedgerView(
         when (event) {
             is TransactionRecorded -> {
                 save(event, event.details)
-                saveOrigin(event.transactionId, event.origin)
+                saveSource(event.transactionId, event.origin, event.splitFrom)
             }
 
             is TransactionRestored -> {
                 save(event, event.details)
-                saveOrigin(event.transactionId, event.origin)
+                saveSource(event.transactionId, event.origin, event.splitFrom)
             }
 
             is TransactionUpdated -> {
@@ -142,12 +142,18 @@ class JdbcLedgerView(
         }
     }
 
-    private suspend fun saveOrigin(
+    private suspend fun saveSource(
         id: TransactionId,
         origin: TransactionOrigin,
+        splitFrom: TransactionId?,
     ) {
-        if (origin == TransactionOrigin.MANUAL) return
-        database.execute("UPDATE transactions SET origin = ? WHERE transaction_id = ?", origin.name, id.value)
+        if (origin == TransactionOrigin.MANUAL && splitFrom == null) return
+        database.execute(
+            "UPDATE transactions SET origin = ?, split_from = ? WHERE transaction_id = ?",
+            origin.name,
+            splitFrom?.value,
+            id.value,
+        )
     }
 
     private suspend fun save(
@@ -290,7 +296,8 @@ class JdbcLedgerView(
         to: LocalDate,
     ): List<MovementKey> =
         database.query(
-            "SELECT date, signed_minor FROM account_moves WHERE account_id = ? AND date BETWEEN ? AND ?",
+            "SELECT date, sum(signed_minor)::BIGINT FROM account_moves WHERE account_id = ? AND date BETWEEN ? AND ? " +
+                "GROUP BY move_id, date",
             accountId.value,
             from,
             to,
@@ -384,6 +391,7 @@ class JdbcLedgerView(
             row.getString("description"),
             TransactionStatus.valueOf(row.getString("status")),
             TransactionOrigin.valueOf(row.getString("origin")),
+            row.getBoolean("is_part"),
         )
     }
 
