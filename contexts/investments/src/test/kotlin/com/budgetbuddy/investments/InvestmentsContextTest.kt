@@ -16,6 +16,7 @@ import com.budgetbuddy.investments.application.command.DeletePriceCommand
 import com.budgetbuddy.investments.application.command.InvestmentsCommand
 import com.budgetbuddy.investments.application.command.LoadPricesCommand
 import com.budgetbuddy.investments.application.command.RecordOrderCommand
+import com.budgetbuddy.investments.application.query.FundPosition
 import com.budgetbuddy.investments.application.query.GetPortfolioHistoryQuery
 import com.budgetbuddy.investments.application.query.GetPortfolioQuery
 import com.budgetbuddy.investments.application.query.InvestmentsQuery
@@ -98,6 +99,8 @@ class InvestmentsContextTest :
 
     private suspend fun position() = ask(GetPortfolioQuery(ana)).single()
 
+    private fun FundPosition.realizedMinor() = sales.flatMap { it.parts }.sumOf { it.proceedsMinor - it.costMinor }
+
     @Test
     fun `a fund needs a valid ISIN, that is not repeated, and an investment account of the user`() =
         test {
@@ -149,8 +152,8 @@ class InvestmentsContextTest :
                 assertFailure(FundError.NotEnoughUnits, dispatch(CorrectOrderCommand(bought, world, ana, it)))
             }
             assertSuccess(dispatch(CorrectOrderCommand(bought, world, ana, order(OrderSide.BUY, 10, 20_000, "8"))))
-            assertEquals(10_000, position().position.costMinor)
-            assertEquals(-5_000, position().position.realizedMinor)
+            assertEquals(10_000, position().costMinor)
+            assertEquals(-5_000, position().realizedMinor())
             assertSuccess(dispatch(DeleteOrderCommand(sold, world, ana)))
             assertSuccess(dispatch(DeleteOrderCommand(bought, world, ana)))
             assertFailure(FundError.OrderNotFound, dispatch(DeleteOrderCommand(bought, world, ana)))
@@ -180,10 +183,11 @@ class InvestmentsContextTest :
             // The sale is paid before the purchase is charged, but it was executed later.
             val sale = order(OrderSide.SELL, 2, 6_000, "5").copy(executedOn = today.minusDays(3))
             assertSuccess(record(sale))
-            val position = position().position
+            val position = position()
             assertEquals(today.minusDays(3), position.sales.single().soldOn)
-            assertEquals(today.minusDays(4), position.lots.single().boughtOn)
-            assertEquals(1_000, position.realizedMinor)
+            assertEquals(today.minusDays(4), position.purchases.single().boughtOn)
+            assertEquals(today.minusDays(2), position.sales.single().paidOn)
+            assertEquals(1_000, position.realizedMinor())
             val month = YearMonth.from(today)
             assertEquals(5_000, ask(GetPortfolioHistoryQuery(ana, month, month)).single().costMinor)
         }
@@ -215,6 +219,9 @@ class InvestmentsContextTest :
             assertNull(position().valueMinor)
             assertSuccess(load(price(3, "15.981"), price(1, "16.123"), price(5, "17")))
             assertEquals(80_375, position().valueMinor)
+            val purchase = position().purchases.single()
+            assertEquals(80_375L to BigDecimal("15.6305"), purchase.valueMinor to purchase.unitPrice)
+            assertEquals(BigDecimal("15.6305"), position().orders.single().unitPrice)
             assertSuccess(dispatch(DeletePriceCommand(world, ana, today.minusDays(1))))
             assertEquals(price(3, "15.981"), position().lastPrice)
             assertFailure(FundError.PriceNotFound, dispatch(DeletePriceCommand(world, ana, today)))

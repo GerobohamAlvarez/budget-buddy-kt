@@ -1,7 +1,6 @@
 package com.budgetbuddy.app.http
 
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.YearMonth
 import java.util.Base64
 
@@ -46,10 +45,9 @@ import com.budgetbuddy.investments.application.query.FundPosition
 import com.budgetbuddy.investments.application.query.GetPortfolioHistoryQuery
 import com.budgetbuddy.investments.application.query.GetPortfolioQuery
 import com.budgetbuddy.investments.application.query.ListPricesQuery
+import com.budgetbuddy.investments.application.query.PricedOrder
 import com.budgetbuddy.investments.application.query.ReviewPricesQuery
 import com.budgetbuddy.investments.domain.aggregate.FundError
-import com.budgetbuddy.investments.domain.entity.FundOrder
-import com.budgetbuddy.investments.domain.policy.valueMinor
 import com.budgetbuddy.investments.events.DatedPrice
 import com.budgetbuddy.investments.events.FundDetails
 import com.budgetbuddy.investments.events.FundId
@@ -155,62 +153,49 @@ private suspend fun Backend.portfolioHistory(userId: UserId): List<PortfolioPoin
     }
 }
 
-private fun FundPosition.toDto(): FundDto {
-    val boughtAt = orders.associate { it.orderId to it.price }
-    return FundDto(
+private fun FundPosition.toDto() =
+    FundDto(
         fund.fundId.value,
         fund.details.name,
         fund.details.isin,
         fund.details.accountId.value,
-        position.units.plain(),
-        position.costMinor,
+        units.plain(),
+        costMinor,
         valueMinor,
         lastPrice?.price?.value?.plain(),
         lastPrice?.date?.toString(),
-        position.lots.map { lot ->
+        purchases.map {
             LotDto(
-                lot.boughtOn.toString(),
-                lot.units.plain(),
-                boughtAt.getValue(lot.orderId),
-                lot.costMinor,
-                lastPrice?.price?.valueMinor(lot.units),
+                it.boughtOn.toString(),
+                it.units.plain(),
+                it.unitPrice.toPlainString(),
+                it.costMinor,
+                it.valueMinor,
             )
         },
-        orders.map { order ->
-            val details = order.details
-            OrderDto(
-                order.orderId.value,
-                details.side.apiName,
-                details.date.toString(),
-                details.amount.amountMinor,
-                details.units.value.plain(),
-                order.price,
-                details.executedOn?.toString(),
-            )
-        },
-        position.sales.map { sale ->
+        orders.map { it.toDto() },
+        sales.map { sale ->
             SaleDto(
                 sale.orderId.value,
                 sale.soldOn.toString(),
-                orders
-                    .first { it.orderId == sale.orderId }
-                    .details.date
-                    .toString(),
-                sale.lots.map {
+                sale.paidOn.toString(),
+                sale.parts.map {
                     SoldLotDto(it.boughtOn.toString(), it.units.plain(), it.costMinor, it.proceedsMinor)
                 },
             )
         },
     )
-}
 
-/** What each unit cost or was sold for. It is only shown, so it does not need all its decimals. */
-private val FundOrder.price: String
-    get() =
-        BigDecimal
-            .valueOf(details.amount.amountMinor, 2)
-            .divide(details.units.value, PRICE_DECIMALS, RoundingMode.HALF_UP)
-            .toPlainString()
+private fun PricedOrder.toDto() =
+    OrderDto(
+        orderId.value,
+        details.side.apiName,
+        details.date.toString(),
+        details.amount.amountMinor,
+        details.units.value.plain(),
+        unitPrice.toPlainString(),
+        details.executedOn?.toString(),
+    )
 
 /** Without zeros at the end. */
 private fun BigDecimal.plain(): String = if (signum() == 0) "0" else stripTrailingZeros().toPlainString()
@@ -359,5 +344,4 @@ private fun FundError.toApiError(): ApiError =
     }
 
 private const val MONTHS = 12L
-private const val PRICE_DECIMALS = 4
 private const val MAX_PRICES = 10_000

@@ -55,7 +55,7 @@ class BudgetingModule(
     override val queryHandlers: List<QueryHandler<*, *>> =
         listOf(
             GetBudgetProgressHandler(view),
-            ListSavingsGoalsHandler(goals),
+            ListSavingsGoalsHandler(goals, clock),
             // kordon:query-handlers
         )
     override val eventHandlers: List<EventHandler<*>> =

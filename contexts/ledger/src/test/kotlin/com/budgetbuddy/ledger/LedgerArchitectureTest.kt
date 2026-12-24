@@ -20,6 +20,9 @@ class LedgerArchitectureTest :
     fun `domain uses only the domain layer of the shared kernel`() = assertDomainUsesOnlySharedKernelDomain()
 
     @Test
+    fun `queries and ports expose nothing of the domain`() = assertQueriesExposeNoDomain()
+
+    @Test
     fun `uses no framework`() = assertNoFrameworks()
 
     @Test

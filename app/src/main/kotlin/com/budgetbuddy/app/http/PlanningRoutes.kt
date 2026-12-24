@@ -23,7 +23,6 @@ import com.budgetbuddy.app.Backend
 import com.budgetbuddy.budgeting.application.command.RemoveBudgetCommand
 import com.budgetbuddy.budgeting.application.command.SetBudgetCommand
 import com.budgetbuddy.budgeting.application.query.GetBudgetProgressQuery
-import com.budgetbuddy.budgeting.domain.aggregate.Budget
 import com.budgetbuddy.budgeting.domain.aggregate.BudgetError
 import com.budgetbuddy.ledger.application.command.CreateRecurrenceCommand
 import com.budgetbuddy.ledger.application.command.DeleteTransferCommand

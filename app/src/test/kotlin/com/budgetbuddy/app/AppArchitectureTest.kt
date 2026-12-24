@@ -12,4 +12,8 @@ class AppArchitectureTest :
     ) {
     @Test
     fun `holds only bootstrap and wiring`() = assertOnlyWiring()
+
+    /** `Isin` only tells which column of a file has the ISIN. */
+    @Test
+    fun `takes from the domains only their errors`() = assertUsesOnlyErrorsOfDomains("Isin")
 }

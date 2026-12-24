@@ -19,6 +19,7 @@ import com.budgetbuddy.budgeting.application.port.BudgetProgress
 import com.budgetbuddy.budgeting.application.port.GoalCompletion
 import com.budgetbuddy.budgeting.application.query.BudgetingQuery
 import com.budgetbuddy.budgeting.application.query.GetBudgetProgressQuery
+import com.budgetbuddy.budgeting.application.query.GoalStatus
 import com.budgetbuddy.budgeting.application.query.ListSavingsGoalsQuery
 import com.budgetbuddy.budgeting.domain.aggregate.BudgetError
 import com.budgetbuddy.budgeting.domain.aggregate.SavingsGoalError
@@ -147,7 +148,7 @@ class BudgetingContextTest :
             assertSuccess(dispatch(create))
             assertFailure(SavingsGoalError.AlreadyExists, dispatch(create))
             assertSuccess(dispatch(CreateSavingsGoalCommand(ids[1], ana, car)))
-            assertEquals(listOf(car, trip), ask(ListSavingsGoalsQuery(ana)).map { it.details })
+            assertEquals(listOf(car, trip), ask(ListSavingsGoalsQuery(ana)).map { it.goal.details })
             assertEquals(emptyList(), ask(ListSavingsGoalsQuery(eva)))
             val linked = trip.copy(accountId = AccountId("bank"))
             assertFailure(SavingsGoalError.NotFound, dispatch(ChangeSavingsGoalCommand(ids[0], eva, linked)))
@@ -155,12 +156,29 @@ class BudgetingContextTest :
             assertSuccess(dispatch(CompleteSavingsGoalCommand(ids[1], ana, euros(50))))
             assertEquals(
                 listOf(GoalCompletion(today, euros(50)), null),
-                ask(ListSavingsGoalsQuery(ana)).map { it.completion },
+                ask(ListSavingsGoalsQuery(ana)).map { it.goal.completion },
             )
             assertSuccess(dispatch(ReopenSavingsGoalCommand(ids[1], ana)))
-            assertEquals(listOf(null, null), ask(ListSavingsGoalsQuery(ana)).map { it.completion })
+            assertEquals(listOf(null, null), ask(ListSavingsGoalsQuery(ana)).map { it.goal.completion })
             assertFailure(SavingsGoalError.NotFound, dispatch(DeleteSavingsGoalCommand(ids[1], eva)))
             assertSuccess(dispatch(DeleteSavingsGoalCommand(ids[1], ana)))
-            assertEquals(listOf(linked), ask(ListSavingsGoalsQuery(ana)).map { it.details })
+            assertEquals(listOf(linked), ask(ListSavingsGoalsQuery(ana)).map { it.goal.details })
+        }
+
+    @Test
+    fun `a goal goes by the balance of its account, until it is completed`() =
+        test {
+            val trip = SavingsGoalDetails("Trip", euros(900), today.plusMonths(6), euros(100), AccountId("bank"))
+            val id = SavingsGoalId("trip")
+            assertSuccess(dispatch(CreateSavingsGoalCommand(id, ana, trip)))
+
+            suspend fun goal(balance: Money) =
+                ask(ListSavingsGoalsQuery(ana, mapOf(AccountId("bank") to balance.amountMinor)))
+                    .single()
+                    .run { listOf(savedMinor, monthlyMinor, percentage.toLong()) to status }
+            assertEquals(listOf(30_000L, 10_000L, 33L) to GoalStatus.IN_PROGRESS, goal(euros(300)))
+            assertEquals(listOf(90_000L, 0L, 100L) to GoalStatus.REACHED, goal(euros(900)))
+            assertSuccess(dispatch(CompleteSavingsGoalCommand(id, ana, euros(900))))
+            assertEquals(listOf(90_000L, 0L, 100L) to GoalStatus.COMPLETED, goal(euros(1)))
         }
 }

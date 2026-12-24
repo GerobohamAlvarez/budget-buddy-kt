@@ -52,6 +52,8 @@ Tests mirror the same packages under `src/test/kotlin/`.
 - Technical failures: throw; never wrap them in `Outcome`.
 - Never use `runCatching` (it swallows `CancellationException`).
 - Aggregates change state only by recording domain events.
+- Query results and ports (`application/query`, `application/port`) carry nothing from `domain`; `app` only translates
+  them, and takes from a domain only its errors.
 - Command handlers never call external systems (email, payments, APIs);
   do it in an event handler that reacts to the stored event.
 - Contexts never import each other. A context may depend only on another context's events

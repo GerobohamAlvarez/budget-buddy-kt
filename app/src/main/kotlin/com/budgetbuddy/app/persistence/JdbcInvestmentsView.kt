@@ -4,8 +4,8 @@ import java.time.LocalDate
 
 import com.budgetbuddy.investments.application.port.FundRecord
 import com.budgetbuddy.investments.application.port.InvestmentsView
+import com.budgetbuddy.investments.application.port.OrderRecord
 import com.budgetbuddy.investments.application.port.PayingAccount
-import com.budgetbuddy.investments.domain.entity.FundOrder
 import com.budgetbuddy.investments.events.DatedPrice
 import com.budgetbuddy.investments.events.FundChanged
 import com.budgetbuddy.investments.events.FundCreated
@@ -48,11 +48,11 @@ class JdbcInvestmentsView(
             }
 
             is OrderRecorded -> {
-                save(event, FundOrder(event.orderId, event.accountId, event.details))
+                save(event, OrderRecord(event.orderId, event.accountId, event.details))
             }
 
             is OrderCorrected -> {
-                save(event, FundOrder(event.orderId, event.accountId, event.details))
+                save(event, OrderRecord(event.orderId, event.accountId, event.details))
             }
 
             is OrderDeleted -> {
@@ -93,7 +93,7 @@ class JdbcInvestmentsView(
 
     private suspend fun save(
         event: FundEvent,
-        order: FundOrder,
+        order: OrderRecord,
     ) {
         val details = order.details
         database.execute(
@@ -189,12 +189,12 @@ class JdbcInvestmentsView(
             )
         }
 
-    override suspend fun orders(userId: UserId): Map<FundId, List<FundOrder>> =
+    override suspend fun orders(userId: UserId): Map<FundId, List<OrderRecord>> =
         database
             .query("SELECT * FROM fund_orders WHERE user_id = ? ORDER BY number", userId.value) { row ->
                 val amount = Money(row.getLong("amount_minor"), Currency.valueOf(row.getString("currency")))
                 FundId(row.getString("fund_id")) to
-                    FundOrder(
+                    OrderRecord(
                         OrderId(row.getString("order_id")),
                         AccountId(row.getString("account_id")),
                         OrderDetails(

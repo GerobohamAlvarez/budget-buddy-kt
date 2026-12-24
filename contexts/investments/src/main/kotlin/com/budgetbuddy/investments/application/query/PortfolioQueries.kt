@@ -1,14 +1,14 @@
 package com.budgetbuddy.investments.application.query
 
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 
 import com.budgetbuddy.investments.application.port.FundRecord
-import com.budgetbuddy.investments.domain.entity.FundOrder
-import com.budgetbuddy.investments.domain.policy.Position
-import com.budgetbuddy.investments.domain.policy.valueMinor
 import com.budgetbuddy.investments.events.DatedPrice
 import com.budgetbuddy.investments.events.FundId
+import com.budgetbuddy.investments.events.OrderDetails
+import com.budgetbuddy.investments.events.OrderId
 import com.budgetbuddy.investments.events.UnitPrice
 import com.budgetbuddy.sharedkernel.domain.UserId
 
@@ -17,16 +17,51 @@ data class GetPortfolioQuery(
     val userId: UserId,
 ) : InvestmentsQuery<List<FundPosition>>
 
-/** [orders] has the newest first. */
+/**
+ * What the user has of a fund. The oldest units are sold first (FIFO). [valueMinor] is null without any price: it is
+ * unknown, not zero. [orders] has the newest first.
+ */
 data class FundPosition(
     val fund: FundRecord,
-    val orders: List<FundOrder>,
-    val position: Position,
+    val units: BigDecimal,
+    val costMinor: Long,
+    val valueMinor: Long?,
     val lastPrice: DatedPrice?,
-) {
-    /** Null without any price: it is unknown, not zero. */
-    val valueMinor: Long? get() = lastPrice?.price?.valueMinor(position.units)
-}
+    val purchases: List<OpenPurchase>,
+    val orders: List<PricedOrder>,
+    val sales: List<FundSale>,
+)
+
+/** What is left of a purchase. [unitPrice] is what each unit cost. */
+data class OpenPurchase(
+    val boughtOn: LocalDate,
+    val units: BigDecimal,
+    val unitPrice: BigDecimal,
+    val costMinor: Long,
+    val valueMinor: Long?,
+)
+
+/** An order with what each unit cost, or was sold for. */
+data class PricedOrder(
+    val orderId: OrderId,
+    val details: OrderDetails,
+    val unitPrice: BigDecimal,
+)
+
+/** A sale of the day [soldOn], paid on [paidOn], with the purchases its units come from. */
+data class FundSale(
+    val orderId: OrderId,
+    val soldOn: LocalDate,
+    val paidOn: LocalDate,
+    val parts: List<SoldPart>,
+)
+
+data class SoldPart(
+    val boughtOn: LocalDate,
+    val units: BigDecimal,
+    val costMinor: Long,
+    val proceedsMinor: Long,
+)
 
 /** The prices of a fund, the newest first; empty if it is not of the user. */
 data class ListPricesQuery(

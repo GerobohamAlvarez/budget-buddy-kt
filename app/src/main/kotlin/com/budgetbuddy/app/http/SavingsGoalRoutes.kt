@@ -1,7 +1,5 @@
 package com.budgetbuddy.app.http
 
-import java.time.LocalDate
-
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.request.receive
@@ -25,7 +23,6 @@ import com.budgetbuddy.budgeting.application.command.DeleteSavingsGoalCommand
 import com.budgetbuddy.budgeting.application.command.ReopenSavingsGoalCommand
 import com.budgetbuddy.budgeting.application.query.ListSavingsGoalsQuery
 import com.budgetbuddy.budgeting.domain.aggregate.SavingsGoalError
-import com.budgetbuddy.budgeting.domain.policy.SavingsPlan
 import com.budgetbuddy.budgeting.events.GoalIcon
 import com.budgetbuddy.budgeting.events.SavingsGoalDetails
 import com.budgetbuddy.budgeting.events.SavingsGoalId
@@ -79,28 +76,23 @@ fun Route.savingsGoalRoutes(backend: Backend) {
 /** The balance of an account belongs to the ledger, so it is joined to its goal here. */
 private suspend fun Backend.savingsGoals(userId: UserId): List<SavingsGoalDto> {
     val balances = queryBus.ask(ListAccountsQuery(userId)).associate { it.accountId to it.balanceMinor }
-    return queryBus.ask(ListSavingsGoalsQuery(userId)).map { goal ->
-        val details = goal.details
-        val completion = goal.completion
-        val saved =
-            completion?.saved?.amountMinor
-                ?: details.accountId?.let(balances::get)
-                ?: details.saved.amountMinor
-        val today = LocalDate.now(clock)
-        val plan = SavingsPlan(details.target.amountMinor, saved, details.dueOn, today, completion != null)
+    return queryBus.ask(ListSavingsGoalsQuery(userId, balances)).map { progress ->
+        val details = progress.goal.details
         SavingsGoalDto(
-            goal.savingsGoalId.value,
+            progress.goal.savingsGoalId.value,
             details.name,
-            plan.targetMinor,
+            details.target.amountMinor,
             details.dueOn.toString(),
-            plan.savedMinor,
-            plan.percentage,
-            plan.monthlyMinor,
-            plan.status.apiName,
+            progress.savedMinor,
+            progress.percentage,
+            progress.monthlyMinor,
+            progress.status.apiName,
             details.accountId?.value,
             (details.icon ?: GoalIcon.FLAG).apiName,
             details.color?.hex ?: DEFAULT_GOAL_COLOR,
-            completion?.completedOn?.toString(),
+            progress.goal.completion
+                ?.completedOn
+                ?.toString(),
         )
     }
 }

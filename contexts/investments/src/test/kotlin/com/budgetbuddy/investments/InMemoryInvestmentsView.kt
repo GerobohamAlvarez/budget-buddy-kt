@@ -4,8 +4,8 @@ import java.time.LocalDate
 
 import com.budgetbuddy.investments.application.port.FundRecord
 import com.budgetbuddy.investments.application.port.InvestmentsView
+import com.budgetbuddy.investments.application.port.OrderRecord
 import com.budgetbuddy.investments.application.port.PayingAccount
-import com.budgetbuddy.investments.domain.entity.FundOrder
 import com.budgetbuddy.investments.events.DatedPrice
 import com.budgetbuddy.investments.events.FundChanged
 import com.budgetbuddy.investments.events.FundCreated
@@ -33,7 +33,7 @@ class InMemoryInvestmentsView : InvestmentsView {
         val userId: UserId,
         var record: FundRecord,
     ) {
-        val orders = linkedMapOf<OrderId, FundOrder>()
+        val orders = linkedMapOf<OrderId, OrderRecord>()
         val prices = sortedMapOf<LocalDate, UnitPrice>()
     }
 
@@ -52,11 +52,11 @@ class InMemoryInvestmentsView : InvestmentsView {
             }
 
             is OrderRecorded -> {
-                funds.getValue(id).orders[event.orderId] = FundOrder(event.orderId, event.accountId, event.details)
+                funds.getValue(id).orders[event.orderId] = OrderRecord(event.orderId, event.accountId, event.details)
             }
 
             is OrderCorrected -> {
-                funds.getValue(id).orders[event.orderId] = FundOrder(event.orderId, event.accountId, event.details)
+                funds.getValue(id).orders[event.orderId] = OrderRecord(event.orderId, event.accountId, event.details)
             }
 
             is OrderDeleted -> {

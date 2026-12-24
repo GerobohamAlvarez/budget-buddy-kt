@@ -57,6 +57,36 @@ abstract class ArchitectureTest(
         assertNoViolations("domain may only use $sharedKernelPackage.domain from the shared kernel", violations)
     }
 
+    /** Queries, their results and the ports carry no aggregate, entity or policy: who reads does not depend on them. */
+    protected fun assertQueriesExposeNoDomain() {
+        val violations =
+            listOf("application.query", "application.port").flatMap { layer ->
+                importViolations(layer) { import -> import.startsWith("$rootPackage.domain.") }
+            }
+        assertNoViolations("Queries and ports may not use the domain of the context", violations)
+    }
+
+    /** From the domain of the contexts it only uses their errors, to translate them, and what is in [allowed]. */
+    protected fun assertUsesOnlyErrorsOfDomains(
+        vararg allowed: String,
+        basePackage: String = rootPackage.substringBeforeLast('.'),
+    ) {
+        val violations =
+            files.flatMap { file ->
+                file.imports
+                    .map { it.name }
+                    .filter { import ->
+                        val segments = import.removePrefix("$basePackage.").split('.')
+                        import.startsWith("$basePackage.") &&
+                            segments.first() != "sharedkernel" &&
+                            segments.getOrNull(1) == "domain" &&
+                            !isErrorType(import) &&
+                            segments.last() !in allowed
+                    }.map { import -> "${file.name}: $import" }
+            }
+        assertNoViolations("$module may only use the errors of the domains", violations)
+    }
+
     /** No import from a framework (Spring, Ktor, JPA…). */
     protected fun assertNoFrameworks() {
         val violations =
