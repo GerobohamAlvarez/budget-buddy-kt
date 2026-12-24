@@ -23,6 +23,7 @@ import com.budgetbuddy.api.DayTotalDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
+import com.budgetbuddy.api.ReassignRequest
 import com.budgetbuddy.api.RuleDto
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionPageDto
@@ -233,6 +234,45 @@ class LedgerScreensTest {
             waitForText("La cuenta está archivada. Restáurala para usarla.")
             click("dismiss-notice")
             onNodeWithTag("notice").assertDoesNotExist()
+        }
+
+    @Test
+    fun `several transactions change their category, and back`() =
+        onComputer {
+            val taxi = CategoryDto("taxi", "Taxi", "expense", "#1F5AA6")
+            categories = categories + taxi
+            transactions = transactions +
+                TransactionDto("t2", "bank", "Banco", taxi, 900, "2026-12-22", "Uber", "expense") +
+                TransactionDto("t3", "bank", "Banco", salary, 900, "2026-12-22", "Premio", "income") +
+                TransactionDto("t4", "bank", "Banco", null, 900, "2026-12-22", "Hucha", "transfer", "visa", "Visa")
+            val server = server("/transactions")
+            server.answers["POST /api/transactions/category"] = { "" }
+            setContent { App(server.platform) }
+            click("select")
+            click("mark-Uber")
+            // Only those of the same kind can go with it.
+            onNodeWithTag("mark-Premio").assertDoesNotExist()
+            onNodeWithTag("mark-Hucha").assertDoesNotExist()
+            click("select-page")
+            onNodeWithTag("selected-count").assertTextEquals("2 marcadas")
+            click("change-category")
+            click("dialog-submit")
+            onNodeWithTag("category-error").assertExists()
+            choose("category", "leisure")
+            click("dialog-submit")
+            waitForText("2 transacciones pasan a Ocio")
+            onNodeWithTag("selection").assertDoesNotExist()
+            click("undo")
+            waitForText("Deshecho")
+            val sent = server.sent("POST /api/transactions/category")
+            assertEquals(
+                listOf(
+                    ReassignRequest(listOf("t2", "t1"), "leisure"),
+                    ReassignRequest(listOf("t2"), "taxi"),
+                    ReassignRequest(listOf("t1"), "food"),
+                ),
+                sent.map { ApiJson.decodeFromString(it.body) },
+            )
         }
 
     @Test

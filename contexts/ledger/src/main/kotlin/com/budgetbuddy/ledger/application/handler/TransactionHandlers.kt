@@ -3,6 +3,7 @@ package com.budgetbuddy.ledger.application.handler
 import com.budgetbuddy.ledger.application.command.DeleteTransactionCommand
 import com.budgetbuddy.ledger.application.command.ImportTransactionsCommand
 import com.budgetbuddy.ledger.application.command.MarkTransactionPaidCommand
+import com.budgetbuddy.ledger.application.command.ReassignTransactionsCommand
 import com.budgetbuddy.ledger.application.command.RecordTransactionCommand
 import com.budgetbuddy.ledger.application.command.ReopenTransactionCommand
 import com.budgetbuddy.ledger.application.command.RestoreTransactionCommand
@@ -151,6 +152,33 @@ class ReopenTransactionHandler(
                 ?: return Outcome.Failure(TransactionError.NotFound)
         if (accounts.isArchived(transaction.details.accountId)) return Outcome.Failure(TransactionError.AccountArchived)
         return transaction.reopen().map { transactions.save(transaction) }
+    }
+}
+
+class ReassignTransactionsHandler(
+    private val transactions: TransactionRepository,
+    private val accounts: AccountRepository,
+    private val categories: CategoryRepository,
+) : CommandHandler<ReassignTransactionsCommand, TransactionError> {
+    override val commandType = ReassignTransactionsCommand::class
+
+    override suspend fun handle(command: ReassignTransactionsCommand): Outcome<TransactionError, Unit> {
+        val category =
+            categories.loadOwned(command.categoryId, command.userId)
+                ?: return Outcome.Failure(TransactionError.CategoryNotFound)
+        val moved =
+            command.transactionIds.map { id ->
+                val transaction =
+                    transactions.loadOwned(id, command.userId) ?: return Outcome.Failure(TransactionError.NotFound)
+                val details = transaction.details
+                if (details.kind != category.kind) return Outcome.Failure(TransactionError.WrongKind)
+                if (accounts.isArchived(details.accountId)) return Outcome.Failure(TransactionError.AccountArchived)
+                val outcome = transaction.reassign(category.id)
+                if (outcome is Outcome.Failure) return outcome
+                transaction
+            }
+        moved.forEach { transactions.save(it) }
+        return Outcome.Success(Unit)
     }
 }
 

@@ -110,7 +110,7 @@ class ListRulesHandler(
 
 /**
  * A movement of the account only makes one row a duplicate: two equal coffees on a day are two movements.
- * If several rules fit, the one with the longest text wins; the category must suit the sign of the amount.
+ * The category must suit the sign of the amount.
  */
 class ReviewStatementHandler(
     private val view: LedgerView,
@@ -128,20 +128,13 @@ class ReviewStatementHandler(
                 .groupingBy { it }
                 .eachCount()
                 .toMutableMap()
-        val kinds = view.categories(query.userId).associate { it.categoryId to it.kind }
-        val byLength = rules.of(query.userId).sortedByDescending { it.text.length }
+        val book = RuleBook(rules.of(query.userId), view.categories(query.userId))
         return query.rows.map { row ->
             val key = MovementKey(row.date, row.signedMinor)
             val left = stored[key] ?: 0
             if (left > 0) stored[key] = left - 1
             val kind = if (row.signedMinor < 0) TransactionKind.EXPENSE else TransactionKind.INCOME
-            ReviewedRow(
-                isDuplicated = left > 0,
-                rule =
-                    byLength.firstOrNull {
-                        kinds[it.categoryId] == kind && row.description.contains(it.text, ignoreCase = true)
-                    },
-            )
+            ReviewedRow(isDuplicated = left > 0, rule = book.ruleFor(kind, row.description))
         }
     }
 }

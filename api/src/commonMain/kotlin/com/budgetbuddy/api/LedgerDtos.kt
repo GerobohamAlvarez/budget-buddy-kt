@@ -64,6 +64,13 @@ data class NewCategoryRequest(
     val icon: String = "other",
 )
 
+/** Several transactions, all expenses or all incomes, that change to a category. */
+@Serializable
+data class ReassignRequest(
+    val transactionIds: List<String>,
+    val categoryId: String,
+)
+
 /** [date] is `yyyy-MM-dd`. [amountMinor] is always positive: the kind of the category gives its sign. */
 @Serializable
 data class TransactionRequest(

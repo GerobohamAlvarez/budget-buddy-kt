@@ -10,6 +10,7 @@ import com.budgetbuddy.ledger.application.port.MovementView
 import com.budgetbuddy.ledger.application.port.RecurrenceRecord
 import com.budgetbuddy.ledger.application.port.RuleRecord
 import com.budgetbuddy.ledger.events.AccountId
+import com.budgetbuddy.ledger.events.CategorizationRuleId
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
@@ -79,3 +80,12 @@ data class ReviewStatementQuery(
     val accountId: AccountId,
     val rows: List<StatementRow>,
 ) : LedgerQuery<List<ReviewedRow>?>
+
+/**
+ * How many stored transactions a rule fits that have another category. Those that a more precise rule fits,
+ * and those of archived accounts, are left out.
+ */
+data class CountRuleMatchesQuery(
+    val userId: UserId,
+    val ruleId: CategorizationRuleId,
+) : LedgerQuery<Int>

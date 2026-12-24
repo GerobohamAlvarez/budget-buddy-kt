@@ -17,7 +17,8 @@ class CategorizationRule private constructor() : AggregateRoot<CategorizationRul
         private set
     lateinit var userId: UserId
         private set
-    private lateinit var categoryId: CategoryId
+    lateinit var categoryId: CategoryId
+        private set
     private var deleted = false
 
     companion object {

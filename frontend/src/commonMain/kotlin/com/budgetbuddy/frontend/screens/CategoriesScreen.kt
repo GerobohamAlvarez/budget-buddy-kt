@@ -11,6 +11,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.ktor.client.request.delete
@@ -41,6 +42,7 @@ import com.budgetbuddy.frontend.ui.NewButton
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.RowAction
+import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.Segmented
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.SideBySide
@@ -66,10 +68,18 @@ fun CategoriesScreen(state: AppState) {
         deleted = null
         if (changed) version++
     }
+    var showsRules by remember { mutableStateOf(false) }
     PageHeader(texts.categories, texts.categoriesSubtitle) {
+        SecondaryButton(texts.rulesShort, { showsRules = true }, Modifier.testTag("rules"))
         NewButton(texts.newCategory, texts.newOne, "new-category") { creating = true }
     }
     Loaded(state, version, load = { state.api.categories() }) { categories ->
+        if (showsRules) {
+            RulesDialog(state, categories) {
+                showsRules = false
+                version++
+            }
+        }
         val (incomes, expenses) = categories.partition { it.kind == INCOME }
         if (LocalNarrow.current) {
             Segmented(listOf(EXPENSE to texts.expenses, INCOME to texts.incomes), kind, { kind = it }, "filter-kind")

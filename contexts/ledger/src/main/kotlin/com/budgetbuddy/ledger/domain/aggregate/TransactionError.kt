@@ -16,6 +16,9 @@ sealed interface TransactionError {
     /** Only a pending occurrence of a recurrence can be skipped, and only what was one can go back to it. */
     data object NotPending : TransactionError
 
+    /** An expense cannot have a category of incomes, nor the other way round. */
+    data object WrongKind : TransactionError
+
     data object InvalidAmount : TransactionError
 
     /** Longer than 200 characters. */

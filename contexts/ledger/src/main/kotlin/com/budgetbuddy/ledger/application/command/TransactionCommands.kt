@@ -57,6 +57,13 @@ data class ReopenTransactionCommand(
     val userId: UserId,
 ) : LedgerCommand<TransactionError>
 
+/** Moves several transactions to another category of their kind: all of them, or none if one cannot move. */
+data class ReassignTransactionsCommand(
+    val transactionIds: Set<TransactionId>,
+    val userId: UserId,
+    val categoryId: CategoryId,
+) : LedgerCommand<TransactionError>
+
 /** Records them all, or none if one is not valid. */
 data class ImportTransactionsCommand(
     val userId: UserId,

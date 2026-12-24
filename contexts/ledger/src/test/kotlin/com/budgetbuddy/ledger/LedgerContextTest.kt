@@ -10,6 +10,7 @@ import com.budgetbuddy.identity.events.Email
 import com.budgetbuddy.identity.events.Language
 import com.budgetbuddy.identity.events.Preferences
 import com.budgetbuddy.identity.events.UserRegistered
+import com.budgetbuddy.ledger.application.command.ApplyRuleCommand
 import com.budgetbuddy.ledger.application.command.ArchiveAccountCommand
 import com.budgetbuddy.ledger.application.command.ChangeCategoryColorCommand
 import com.budgetbuddy.ledger.application.command.CreateCategoryCommand
@@ -24,6 +25,7 @@ import com.budgetbuddy.ledger.application.command.ImportTransactionsCommand
 import com.budgetbuddy.ledger.application.command.LedgerCommand
 import com.budgetbuddy.ledger.application.command.MarkTransactionPaidCommand
 import com.budgetbuddy.ledger.application.command.OpenAccountCommand
+import com.budgetbuddy.ledger.application.command.ReassignTransactionsCommand
 import com.budgetbuddy.ledger.application.command.RecordTransactionCommand
 import com.budgetbuddy.ledger.application.command.RecordTransferCommand
 import com.budgetbuddy.ledger.application.command.RecurrenceData
@@ -40,6 +42,7 @@ import com.budgetbuddy.ledger.application.command.UpdateRecurrenceCommand
 import com.budgetbuddy.ledger.application.command.UpdateTransactionCommand
 import com.budgetbuddy.ledger.application.command.UpdateTransferCommand
 import com.budgetbuddy.ledger.application.port.MovementFilter
+import com.budgetbuddy.ledger.application.query.CountRuleMatchesQuery
 import com.budgetbuddy.ledger.application.query.CountTransactionsQuery
 import com.budgetbuddy.ledger.application.query.LedgerQuery
 import com.budgetbuddy.ledger.application.query.ListAccountsQuery
@@ -415,6 +418,64 @@ class LedgerContextTest :
             )
             assertSuccess(dispatch(DeleteRuleCommand(CategorizationRuleId("short"), ana)))
             assertEquals(1, ask(ListRulesQuery(ana)).size)
+        }
+
+    @Test
+    fun `several transactions change their category together, or none does`() =
+        test {
+            setUp()
+            assertSuccess(dispatch(createCategory(home, "Home")))
+            val ids = listOf("a", "b", "pay").map { TransactionId(it) }
+            assertSuccess(dispatch(RecordTransactionCommand(ids[0], ana, data(food, 1))))
+            assertSuccess(dispatch(RecordTransactionCommand(ids[1], ana, data(food, 2))))
+            assertSuccess(dispatch(RecordTransactionCommand(ids[2], ana, data(salary, 3))))
+
+            suspend fun move(
+                moved: List<TransactionId>,
+                to: CategoryId = home,
+                user: UserId = ana,
+            ) = dispatch(ReassignTransactionsCommand(moved.toSet(), user, to))
+            assertFailure(TransactionError.WrongKind, move(ids))
+            assertFailure(TransactionError.NotFound, move(ids.take(2) + TransactionId("none")))
+            assertFailure(TransactionError.CategoryNotFound, move(ids, CategoryId("none")))
+            assertFailure(TransactionError.CategoryNotFound, move(ids.take(2), user = eva))
+            assertEquals(mapOf(food to 2, salary to 1), ask(CountTransactionsQuery(ana)))
+            assertSuccess(move(ids.take(2)))
+            assertEquals(mapOf(home to 2, salary to 1), ask(CountTransactionsQuery(ana)))
+        }
+
+    @Test
+    fun `a new rule reaches what was recorded before it`() =
+        test {
+            setUp()
+            assertSuccess(dispatch(createCategory(home, "Home")))
+
+            suspend fun record(
+                id: String,
+                description: String,
+                category: CategoryId = food,
+            ) = assertSuccess(
+                dispatch(
+                    RecordTransactionCommand(
+                        TransactionId(id),
+                        ana,
+                        data(category, 100).copy(description = description),
+                    ),
+                ),
+            )
+            record("fits", "IKEA Madrid")
+            record("already", "Ikea", home)
+            record("income", "Ikea refund", salary)
+            record("precise", "Ikea restaurant")
+            val rule = CategorizationRuleId("ikea")
+            assertSuccess(dispatch(CreateRuleCommand(CategorizationRuleId("r"), ana, "ikea restaurant", food)))
+            assertSuccess(dispatch(CreateRuleCommand(rule, ana, "ikea", home)))
+            assertEquals(1, ask(CountRuleMatchesQuery(ana, rule)))
+            assertEquals(0, ask(CountRuleMatchesQuery(eva, rule)))
+            assertFailure(CategorizationRuleError.NotFound, dispatch(ApplyRuleCommand(rule, eva)))
+            assertSuccess(dispatch(ApplyRuleCommand(rule, ana)))
+            assertEquals(mapOf(home to 2, food to 1, salary to 1), ask(CountTransactionsQuery(ana)))
+            assertEquals(0, ask(CountRuleMatchesQuery(ana, rule)))
         }
 
     @Test

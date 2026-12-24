@@ -297,7 +297,7 @@ object EnglishTexts : Texts {
     override val importNeedsAccount = "You need an account to import into first."
     override val ruleText = "If the description contains"
     override val addRule = "Add rule"
-    override val noRules = "No rules yet. They apply to imports."
+    override val noRules = "No rules yet. They apply to imports and propose the category of what you record."
     override val rulesNote = "If several fit, the one with the longest text wins."
     override val changePassword = "Change password"
     override val currentPassword = "Current password"
@@ -489,6 +489,50 @@ object EnglishTexts : Texts {
     override val transferDeleted = "Transfer deleted"
 
     override fun byRule(text: String): String = "By your rule “$text”"
+
+    override val errorWrongKind = "The category is not of the same kind as the transactions."
+    override val select = "Select"
+    override val stopSelecting = "Stop selecting"
+    override val selectPage = "Mark all on this page"
+    override val selectNote = "Mark those whose category you want to change: only expenses or only income."
+    override val changeCategory = "Change category"
+
+    override fun selectedCount(count: Int): String = "$count marked"
+
+    override fun newCategoryOf(count: Int): String =
+        if (count ==
+            1
+        ) {
+            "New category of 1 transaction"
+        } else {
+            "New category of $count transactions"
+        }
+
+    override fun movedTo(
+        count: Int,
+        category: String,
+    ): String =
+        if (count ==
+            1
+        ) {
+            "1 transaction moved to $category"
+        } else {
+            "$count transactions moved to $category"
+        }
+
+    override fun ruleOffer(
+        count: Int,
+        text: String,
+    ): String =
+        if (count ==
+            1
+        ) {
+            "You already have 1 transaction with “$text” in another category."
+        } else {
+            "You already have $count transactions with “$text” in another category."
+        }
+
+    override fun applyRule(category: String): String = "Move to $category"
 
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")

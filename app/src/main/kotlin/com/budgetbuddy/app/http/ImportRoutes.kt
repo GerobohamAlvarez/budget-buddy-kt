@@ -20,6 +20,7 @@ import com.budgetbuddy.api.CreatedDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.ImportRequest
 import com.budgetbuddy.api.RuleDto
+import com.budgetbuddy.api.RuleMatchesDto
 import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.StatementPreviewDto
 import com.budgetbuddy.api.StatementRequest
@@ -29,10 +30,12 @@ import com.budgetbuddy.app.csv.BankStatement
 import com.budgetbuddy.app.csv.DateOrder
 import com.budgetbuddy.app.csv.MovementCsv
 import com.budgetbuddy.app.csv.StatementColumns
+import com.budgetbuddy.ledger.application.command.ApplyRuleCommand
 import com.budgetbuddy.ledger.application.command.CreateRuleCommand
 import com.budgetbuddy.ledger.application.command.DeleteRuleCommand
 import com.budgetbuddy.ledger.application.command.ImportTransactionsCommand
 import com.budgetbuddy.ledger.application.command.TransactionData
+import com.budgetbuddy.ledger.application.query.CountRuleMatchesQuery
 import com.budgetbuddy.ledger.application.query.ExportMovementsQuery
 import com.budgetbuddy.ledger.application.query.ListCategoriesQuery
 import com.budgetbuddy.ledger.application.query.ListRulesQuery
@@ -64,6 +67,16 @@ fun Route.ruleRoutes(backend: Backend) {
             .dispatch(CreateRuleCommand(id, call.userId, request.text, CategoryId(request.categoryId)))
             .getOrElse { throw it.toApiError() }
         call.respond(HttpStatusCode.Created, CreatedDto(id.value))
+    }
+    get("/rules/{id}/matches") {
+        val query = CountRuleMatchesQuery(call.userId, CategorizationRuleId(call.id))
+        call.respond(RuleMatchesDto(backend.queryBus.ask(query)))
+    }
+    post("/rules/{id}/apply") {
+        backend.commandBus
+            .dispatch(ApplyRuleCommand(CategorizationRuleId(call.id), call.userId))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.NoContent)
     }
     delete("/rules/{id}") {
         backend.commandBus

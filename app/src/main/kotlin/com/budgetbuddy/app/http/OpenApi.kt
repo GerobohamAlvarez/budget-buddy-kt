@@ -41,10 +41,12 @@ import com.budgetbuddy.api.NewTokenRequest
 import com.budgetbuddy.api.PasswordRequest
 import com.budgetbuddy.api.PreferencesDto
 import com.budgetbuddy.api.ProfileDto
+import com.budgetbuddy.api.ReassignRequest
 import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.RecurrenceRequest
 import com.budgetbuddy.api.RegisterRequest
 import com.budgetbuddy.api.RuleDto
+import com.budgetbuddy.api.RuleMatchesDto
 import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.SessionDto
 import com.budgetbuddy.api.StatementPreviewDto
@@ -157,6 +159,12 @@ private val endpoints =
                 schema<TransactionRequest>(),
                 schema<CreatedDto>(),
             ),
+            Endpoint(
+                Post,
+                "/transactions/category",
+                "Moves several transactions to a category",
+                schema<ReassignRequest>(),
+            ),
             Endpoint(Put, "/transactions/{id}", "Changes a transaction", schema<TransactionRequest>()),
             Endpoint(Delete, "/transactions/{id}", "Deletes a transaction"),
             Endpoint(Post, "/transactions/{id}/pay", "Confirms a pending transaction"),
@@ -204,6 +212,13 @@ private val endpoints =
             Endpoint(Get, "/reports/forecast", "Balance expected in December", response = schema<ForecastResponse>()),
             Endpoint(Get, "/rules", "Categorization rules", response = listOfSchema<RuleDto>()),
             Endpoint(Post, "/rules", "Creates a rule", schema<RuleRequest>(), schema<CreatedDto>()),
+            Endpoint(
+                Get,
+                "/rules/{id}/matches",
+                "How many stored transactions the rule would change",
+                response = schema<RuleMatchesDto>(),
+            ),
+            Endpoint(Post, "/rules/{id}/apply", "Applies the rule to the stored transactions"),
             Endpoint(Delete, "/rules/{id}", "Deletes a rule"),
             Endpoint(
                 Post,

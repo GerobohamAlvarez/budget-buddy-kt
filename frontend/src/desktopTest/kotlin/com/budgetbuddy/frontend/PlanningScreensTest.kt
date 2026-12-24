@@ -39,6 +39,7 @@ import com.budgetbuddy.api.PasswordRequest
 import com.budgetbuddy.api.PendingDto
 import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.RecurrenceRequest
+import com.budgetbuddy.api.RuleMatchesDto
 import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.SessionDto
 import com.budgetbuddy.api.StatementPreviewDto
@@ -428,9 +429,36 @@ class PlanningScreensTest {
             waitForTag("rule-uber")
             onNodeWithTag("rule-text").performTextInput("uber")
             click("dialog-submit")
+            onNodeWithTag("rule-category-error").assertExists()
+            choose("rule-category", "food")
+            click("dialog-submit")
             text("rule-text-error", "Ya tienes una regla con ese texto.")
             click("delete-uber")
             waitUntil { server.sent("GET /api/rules").size == 2 }
+        }
+
+    @Test
+    fun `a new rule offers to change what was already there`() =
+        onComputer {
+            val server =
+                server(
+                    "/categories",
+                    "GET /api/rules" to { "[]" },
+                    "POST /api/rules" to { json(CreatedDto("rule")) },
+                    "GET /api/rules/rule/matches" to { json(RuleMatchesDto(3)) },
+                    "POST /api/rules/rule/apply" to { "" },
+                )
+            setContent { App(server.platform) }
+            click("rules")
+            waitForTag("rule-text")
+            onNodeWithTag("rule-text").performTextInput("uber")
+            choose("rule-category", "food")
+            click("dialog-submit")
+            waitForText("Ya tienes 3 transacciones con «uber» en otra categoría.")
+            click("apply-rule")
+            waitForText("3 transacciones pasan a Comida")
+            assertEquals(1, server.sent("POST /api/rules/rule/apply").size)
+            onNodeWithTag("rule-offer").assertDoesNotExist()
         }
 
     @Test

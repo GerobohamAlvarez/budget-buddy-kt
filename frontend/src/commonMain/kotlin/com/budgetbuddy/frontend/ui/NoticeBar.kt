@@ -7,16 +7,20 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -25,8 +29,14 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 
 import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.Notice
@@ -96,6 +106,27 @@ fun NoticeBar(
             contentAlignment = Alignment.Center,
         ) { GlyphIcon(Glyph.CLOSE, 16.dp, palette.background) }
     }
+}
+
+/** [content] over the page, at the bottom of the window, wherever the page is scrolled to. */
+@Composable
+fun BottomPopup(content: @Composable () -> Unit) {
+    val margin = with(LocalDensity.current) { (if (LocalNarrow.current) BAR_HEIGHT else 24.dp).roundToPx() }
+    val position =
+        remember(margin) {
+            object : PopupPositionProvider {
+                override fun calculatePosition(
+                    anchorBounds: IntRect,
+                    windowSize: IntSize,
+                    layoutDirection: LayoutDirection,
+                    popupContentSize: IntSize,
+                ) = IntOffset(
+                    (windowSize.width - popupContentSize.width) / 2,
+                    windowSize.height - popupContentSize.height - margin,
+                )
+            }
+        }
+    Popup(position, content = content)
 }
 
 private const val READ_MS = 4_000L

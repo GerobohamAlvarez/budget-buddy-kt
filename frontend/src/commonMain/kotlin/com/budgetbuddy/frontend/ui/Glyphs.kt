@@ -2,6 +2,7 @@ package com.budgetbuddy.frontend.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -135,6 +136,23 @@ fun Disc(
         Modifier.size(size).background(color?.tint() ?: palette.control, CircleShape),
         contentAlignment = Alignment.Center,
     ) { GlyphIcon(glyph, size * 0.45f, color ?: palette.text) }
+}
+
+/** In place of the icon of a row while the user marks several. */
+@Composable
+fun MarkDisc(marked: Boolean) {
+    val palette = LocalPalette.current
+    Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+        val look =
+            if (marked) {
+                Modifier.background(palette.primary, CircleShape)
+            } else {
+                Modifier.border(2.dp, palette.textMuted, CircleShape)
+            }
+        Box(Modifier.size(28.dp).then(look), contentAlignment = Alignment.Center) {
+            if (marked) GlyphIcon(Glyph.CHECK, 16.dp, palette.onPrimary)
+        }
+    }
 }
 
 /** The icon of a category in its colour; without one, that of a transfer. */

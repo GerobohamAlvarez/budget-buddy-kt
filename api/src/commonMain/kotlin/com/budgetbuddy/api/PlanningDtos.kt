@@ -53,6 +53,12 @@ data class RuleDto(
     val categoryId: String,
 )
 
+/** How many transactions, already there, a rule would change. */
+@Serializable
+data class RuleMatchesDto(
+    val count: Int,
+)
+
 @Serializable
 data class BudgetRequest(
     val limitMinor: Long,

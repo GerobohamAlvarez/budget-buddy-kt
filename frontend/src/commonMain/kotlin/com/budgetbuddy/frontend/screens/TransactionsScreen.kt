@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
@@ -47,6 +48,7 @@ import com.budgetbuddy.frontend.ui.LinkButton
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
 import com.budgetbuddy.frontend.ui.LocalNarrow
+import com.budgetbuddy.frontend.ui.MarkDisc
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
@@ -78,6 +80,7 @@ fun TransactionsScreen(state: AppState) {
     var searching by remember { mutableStateOf(query.text != null) }
     var creating by remember { mutableStateOf(false) }
     var edited by remember { mutableStateOf<TransactionDto?>(null) }
+    val selection = remember { Selection() }
     var totals by remember { mutableStateOf<TransactionPageDto?>(null) }
 
     fun close(changed: Boolean) {
@@ -95,6 +98,7 @@ fun TransactionsScreen(state: AppState) {
             RoundButton(Glyph.SEARCH, texts.search, "search", { searching = !searching })
         } else {
             ExportButton(state, query)
+            SelectButton(selection)
             PrimaryButton(texts.newTransaction, { creating = true }, Modifier.testTag("new-transaction"))
         }
     }
@@ -111,7 +115,8 @@ fun TransactionsScreen(state: AppState) {
             }
         },
     ) { data ->
-        Filters(state, query, data, searching)
+        Filters(state, query, data, searching, selection)
+        if (selection.active) SelectionBar(state, selection, data.categories) { version++ }
         Panel(spacing = 4.dp) {
             if (data.page.items.isEmpty()) {
                 val missing = data.accounts.isEmpty() || data.categories.isEmpty()
@@ -126,7 +131,11 @@ fun TransactionsScreen(state: AppState) {
                     }
                 }
             } else {
-                Days(state.today, data.page) { edited = it }
+                if (selection.active) {
+                    Muted(texts.selectNote)
+                    LinkButton(texts.selectPage, { selection.addAll(data.page.items) }, "select-page")
+                }
+                Days(state.today, data.page, selection) { edited = it }
                 if (data.page.total > PAGE_SIZE) Footer(state, query, data.page)
             }
         }
@@ -143,6 +152,7 @@ private fun Filters(
     query: TransactionQuery,
     data: TransactionsData,
     searching: Boolean,
+    selection: Selection,
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
@@ -222,6 +232,7 @@ private fun Filters(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             choices()
+            SelectButton(selection)
             ExportButton(state, query)
         }
     } else {
@@ -240,6 +251,7 @@ private fun Filters(
 private fun Days(
     today: String,
     page: TransactionPageDto,
+    selection: Selection,
     onEdit: (TransactionDto) -> Unit,
 ) {
     val texts = LocalTexts.current
@@ -252,8 +264,17 @@ private fun Days(
             totals[date]?.let { Muted(formats.money(it, signed = true), Modifier.testTag("day-$date")) }
         }
         items.forEach { item ->
-            val action = RowAction("edit-${item.description}", "${texts.edit} ${item.description}") { onEdit(item) }
-            TransactionRow(item, item.place(), action)
+            if (selection.active) {
+                val action =
+                    RowAction("mark-${item.description}", "${texts.select} ${item.description}") {
+                        selection.toggle(item)
+                    }
+                val marked = item.id in selection.items
+                TransactionRow(item, item.place(), action.takeIf { selection.accepts(item) }, marked)
+            } else {
+                val action = RowAction("edit-${item.description}", "${texts.edit} ${item.description}") { onEdit(item) }
+                TransactionRow(item, item.place(), action)
+            }
         }
     }
 }
@@ -264,11 +285,13 @@ fun TransactionDto.place(short: Boolean = false): String {
     return if (short) category.name else "${category.name} · $accountName"
 }
 
+/** [marked] is null unless the user is marking several transactions. */
 @Composable
 fun TransactionRow(
     item: TransactionDto,
     subtitle: String,
     action: RowAction? = null,
+    marked: Boolean? = null,
 ) {
     val texts = LocalTexts.current
     val badge =
@@ -280,10 +303,24 @@ fun TransactionRow(
     ListRow(
         item.description.ifEmpty { item.category?.name ?: texts.transfer },
         subtitle,
+        if (marked == null) Modifier else Modifier.semantics { selected = marked },
         action = action,
-        icon = { CategoryDisc(item.category) },
+        icon = {
+            if (marked == null) {
+                CategoryDisc(item.category)
+            } else if (action != null) {
+                MarkDisc(marked)
+            }
+        },
+        muted = marked != null && action == null,
         badge = { badge?.let { (text, tone) -> Badge(text, tone) } },
     ) { Amount(item) }
+}
+
+@Composable
+private fun SelectButton(selection: Selection) {
+    if (selection.active) return
+    SecondaryButton(LocalTexts.current.select, selection::start, Modifier.testTag("select"))
 }
 
 @Composable

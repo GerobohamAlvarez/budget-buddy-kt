@@ -26,6 +26,7 @@ object ErrorCodes {
     const val ACCOUNT_IN_USE = "account_in_use"
     const val CATEGORY_IN_USE = "category_in_use"
     const val INVALID_REPLACEMENT = "invalid_replacement"
+    const val WRONG_KIND = "wrong_kind"
     const val NOT_PENDING = "not_pending"
     const val SAME_ACCOUNT = "same_account"
     const val INVALID_PERIOD = "invalid_period"

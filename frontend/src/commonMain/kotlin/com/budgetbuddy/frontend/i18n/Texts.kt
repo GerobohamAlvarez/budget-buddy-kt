@@ -467,6 +467,29 @@ interface Texts {
 
     fun byRule(text: String): String
 
+    val errorWrongKind: String
+    val select: String
+    val stopSelecting: String
+    val selectPage: String
+    val selectNote: String
+    val changeCategory: String
+
+    fun selectedCount(count: Int): String
+
+    fun newCategoryOf(count: Int): String
+
+    fun movedTo(
+        count: Int,
+        category: String,
+    ): String
+
+    fun ruleOffer(
+        count: Int,
+        text: String,
+    ): String
+
+    fun applyRule(category: String): String
+
     val dayNames: List<String>
     val monthNames: List<String>
 

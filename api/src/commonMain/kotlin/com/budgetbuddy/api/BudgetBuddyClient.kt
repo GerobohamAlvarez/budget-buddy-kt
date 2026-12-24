@@ -157,6 +157,11 @@ class BudgetBuddyClient(
         send(HttpMethod.Put, "/transactions/$id", request)
     }
 
+    /** Moves the transactions to a category of their kind; all of them, or none if it fails. */
+    suspend fun reassignTransactions(request: ReassignRequest) {
+        send(HttpMethod.Post, "/transactions/category", request)
+    }
+
     suspend fun deleteTransaction(id: String) {
         delete("/transactions/$id")
     }
@@ -257,6 +262,13 @@ class BudgetBuddyClient(
 
     suspend fun deleteRule(id: String) {
         delete("/rules/$id")
+    }
+
+    /** How many of the transactions already there would change with [applyRule]. */
+    suspend fun ruleMatches(id: String): Int = get("/rules/$id/matches").body<RuleMatchesDto>().count
+
+    suspend fun applyRule(id: String) {
+        post("/rules/$id/apply")
     }
 
     suspend fun previewStatement(request: StatementRequest): StatementPreviewDto =

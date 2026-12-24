@@ -14,6 +14,7 @@ import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
 import com.budgetbuddy.api.NewTokenRequest
+import com.budgetbuddy.api.ReassignRequest
 import com.budgetbuddy.api.RecurrenceRequest
 import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.TransactionFilterDto
@@ -105,6 +106,40 @@ class LedgerApiTest : ApiTest() {
         }
 
     private suspend fun BudgetBuddyClient.spent() = budgets().single().spentMinor
+
+    @Test
+    fun `several transactions change their category, by hand or with a rule`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            val home = ana.createCategory(NewCategoryRequest("Home 2", "expense", "#1F5AA6"))
+            val lamp = ana.recordTransaction(ledger.request(1_000, description = "IKEA lamp"))
+            val lunch = ana.recordTransaction(ledger.request(2_000, description = "Lunch"))
+            val pay = ana.recordTransaction(ledger.request(3_000, category = ledger.salary))
+            val rule = ana.createRule(RuleRequest("ikea", home))
+            assertEquals(1, ana.ruleMatches(rule))
+            ana.applyRule(rule)
+            assertEquals(0, ana.ruleMatches(rule))
+            assertEquals(1, ana.transactions(TransactionFilterDto(categoryId = home)).total)
+            ana.reassignTransactions(ReassignRequest(listOf(lamp, lunch), ledger.food))
+            assertEquals(
+                3_000,
+                ana
+                    .monthlySummary("2026-01")
+                    .spending
+                    .single()
+                    .amountMinor,
+            )
+            assertError(HttpStatusCode.UnprocessableEntity, ErrorCodes.WRONG_KIND) {
+                ana.reassignTransactions(ReassignRequest(listOf(lunch, pay), home))
+            }
+            assertError(HttpStatusCode.BadRequest, ErrorCodes.INVALID_REQUEST) {
+                ana.reassignTransactions(ReassignRequest(List(201) { "$it" }, home))
+            }
+            val eva = signedIn("eva")
+            assertEquals(0, eva.ruleMatches(rule))
+            assertError(HttpStatusCode.NotFound, ErrorCodes.NOT_FOUND) { eva.applyRule(rule) }
+        }
 
     @Test
     fun `filters and pages`() =

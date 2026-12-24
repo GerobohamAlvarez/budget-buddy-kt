@@ -23,6 +23,7 @@ import com.budgetbuddy.api.IconRequest
 import com.budgetbuddy.api.NameRequest
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
+import com.budgetbuddy.api.ReassignRequest
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionPageDto
 import com.budgetbuddy.api.TransactionRequest
@@ -35,6 +36,7 @@ import com.budgetbuddy.ledger.application.command.DeleteCategoryCommand
 import com.budgetbuddy.ledger.application.command.DeleteTransactionCommand
 import com.budgetbuddy.ledger.application.command.MarkTransactionPaidCommand
 import com.budgetbuddy.ledger.application.command.OpenAccountCommand
+import com.budgetbuddy.ledger.application.command.ReassignTransactionsCommand
 import com.budgetbuddy.ledger.application.command.RecordTransactionCommand
 import com.budgetbuddy.ledger.application.command.RenameAccountCommand
 import com.budgetbuddy.ledger.application.command.RenameCategoryCommand
@@ -193,6 +195,18 @@ fun Route.transactionRoutes(backend: Backend) {
             .getOrElse { throw it.toApiError() }
         call.respond(HttpStatusCode.Created, CreatedDto(id.value))
     }
+    post("/transactions/category") {
+        val request = call.receive<ReassignRequest>()
+        if (request.transactionIds.size > MAX_REASSIGNED || request.transactionIds.any { it.isBlank() }) {
+            throw invalidRequest("Up to $MAX_REASSIGNED transactions at a time")
+        }
+        if (request.categoryId.isBlank()) throw TransactionError.CategoryNotFound.toApiError()
+        val ids = request.transactionIds.map { TransactionId(it) }.toSet()
+        backend.commandBus
+            .dispatch(ReassignTransactionsCommand(ids, call.userId, CategoryId(request.categoryId)))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.NoContent)
+    }
     put("/transactions/{id}") {
         val data = call.transactionData(backend)
         backend.commandBus
@@ -249,6 +263,7 @@ internal fun ApplicationCall.movementFilter() =
     )
 
 private const val DEFAULT_PAGE_SIZE = 50
+private const val MAX_REASSIGNED = 200
 
 /** The `{id}` of the path. */
 internal val ApplicationCall.id: String get() = parameters.getOrFail("id")
@@ -369,6 +384,10 @@ internal fun TransactionError.toApiError(): ApiError =
 
         TransactionError.CategoryNotFound -> {
             unprocessable(ErrorCodes.CATEGORY_NOT_FOUND, "Category not found")
+        }
+
+        TransactionError.WrongKind -> {
+            unprocessable(ErrorCodes.WRONG_KIND, "The category is not of the same kind as the transactions")
         }
 
         TransactionError.InvalidAmount -> {

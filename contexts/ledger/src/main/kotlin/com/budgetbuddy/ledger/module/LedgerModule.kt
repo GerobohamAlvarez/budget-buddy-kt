@@ -3,10 +3,12 @@ package com.budgetbuddy.ledger.module
 import java.time.Clock
 
 import com.budgetbuddy.ledger.application.handler.AccountProjectionHandler
+import com.budgetbuddy.ledger.application.handler.ApplyRuleHandler
 import com.budgetbuddy.ledger.application.handler.ArchiveAccountHandler
 import com.budgetbuddy.ledger.application.handler.CategoryProjectionHandler
 import com.budgetbuddy.ledger.application.handler.ChangeCategoryColorHandler
 import com.budgetbuddy.ledger.application.handler.ChangeCategoryIconHandler
+import com.budgetbuddy.ledger.application.handler.CountRuleMatchesHandler
 import com.budgetbuddy.ledger.application.handler.CountTransactionsHandler
 import com.budgetbuddy.ledger.application.handler.CreateCategoryHandler
 import com.budgetbuddy.ledger.application.handler.CreateRecurrenceHandler
@@ -28,6 +30,7 @@ import com.budgetbuddy.ledger.application.handler.ListRulesHandler
 import com.budgetbuddy.ledger.application.handler.MarkTransactionPaidHandler
 import com.budgetbuddy.ledger.application.handler.OccurrenceGenerator
 import com.budgetbuddy.ledger.application.handler.OpenAccountHandler
+import com.budgetbuddy.ledger.application.handler.ReassignTransactionsHandler
 import com.budgetbuddy.ledger.application.handler.RecordTransactionHandler
 import com.budgetbuddy.ledger.application.handler.RecordTransferHandler
 import com.budgetbuddy.ledger.application.handler.RecurrenceDetailsFactory
@@ -39,6 +42,7 @@ import com.budgetbuddy.ledger.application.handler.RestoreAccountHandler
 import com.budgetbuddy.ledger.application.handler.RestoreTransactionHandler
 import com.budgetbuddy.ledger.application.handler.RestoreTransferHandler
 import com.budgetbuddy.ledger.application.handler.ReviewStatementHandler
+import com.budgetbuddy.ledger.application.handler.RuleMatches
 import com.budgetbuddy.ledger.application.handler.RuleProjectionHandler
 import com.budgetbuddy.ledger.application.handler.SkipOccurrenceHandler
 import com.budgetbuddy.ledger.application.handler.StopRecurrenceHandler
@@ -85,6 +89,7 @@ class LedgerModule(
     private val recurrenceRepository = EventSourcedRecurrenceRepository(eventStore)
     private val recurrenceDetails = RecurrenceDetailsFactory(accountRepository, categoryRepository)
     private val occurrences = OccurrenceGenerator(recurrenceRepository, transactionRepository, clock)
+    private val ruleMatches = RuleMatches(view, ruleView)
     // kordon:repositories
 
     override val commandHandlers: List<CommandHandler<*, *>> =
@@ -124,6 +129,8 @@ class LedgerModule(
             RestoreTransactionHandler(transactionRepository, accountRepository, categoryRepository),
             RestoreTransferHandler(transferRepository, accountRepository),
             ReopenTransactionHandler(transactionRepository, accountRepository),
+            ReassignTransactionsHandler(transactionRepository, accountRepository, categoryRepository),
+            ApplyRuleHandler(ruleRepository, transactionRepository, ruleMatches),
             // kordon:command-handlers
         )
     override val queryHandlers: List<QueryHandler<*, *>> =
@@ -138,6 +145,7 @@ class LedgerModule(
             UsersWithDueOccurrencesHandler(recurrenceView, clock),
             ListRulesHandler(ruleView),
             ReviewStatementHandler(view, ruleView),
+            CountRuleMatchesHandler(ruleMatches),
             // kordon:query-handlers
         )
     override val eventHandlers: List<EventHandler<*>> =

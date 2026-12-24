@@ -1,6 +1,7 @@
 package com.budgetbuddy.frontend.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +36,12 @@ import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
+/** What a new rule would change among the transactions that were already there. */
+private class RuleOffer(
+    val rule: RuleDto,
+    val count: Int,
+)
+
 /** The rules that categorize what is imported: adds and deletes them. */
 @Composable
 fun RulesDialog(
@@ -45,22 +52,39 @@ fun RulesDialog(
     val texts = LocalTexts.current
     var version by remember { mutableIntStateOf(0) }
     var text by remember { mutableStateOf("") }
-    var categoryId by remember { mutableStateOf(categories.firstOrNull()?.id) }
+    var categoryId by remember { mutableStateOf<String?>(null) }
+    var offer by remember { mutableStateOf<RuleOffer?>(null) }
+    var applied by remember { mutableStateOf<String?>(null) }
+    var checked by remember { mutableStateOf(false) }
     val submission = rememberSubmission(state)
     val textCodes = setOf(ErrorCodes.INVALID_RULE_TEXT, ErrorCodes.RULE_TEXT_TAKEN)
 
     fun add() {
+        checked = true
         val category = categoryId ?: return
+        offer = null
+        applied = null
         submission.run {
-            state.api.createRule(RuleRequest(text.trim(), category))
+            val rule = RuleDto(state.api.createRule(RuleRequest(text.trim(), category)), text.trim(), category)
             text = ""
+            checked = false
             version++
+            offer = RuleOffer(rule, state.api.ruleMatches(rule.id)).takeIf { it.count > 0 }
         }
     }
+
+    fun apply(accepted: RuleOffer) =
+        submission.run {
+            state.api.applyRule(accepted.rule.id)
+            val name = categories.firstOrNull { it.id == accepted.rule.categoryId }?.name.orEmpty()
+            applied = texts.movedTo(accepted.count, name)
+            offer = null
+        }
 
     fun remove(rule: RuleDto) =
         submission.run {
             state.api.deleteRule(rule.id)
+            if (offer?.rule?.id == rule.id) offer = null
             version++
         }
     FormDialog(texts.rules, submission, onClose, ::add, texts.addRule, fieldCodes = textCodes) {
@@ -84,6 +108,14 @@ fun RulesDialog(
                 }
             }
         }
+        offer?.let {
+            val name = categories.firstOrNull { category -> category.id == it.rule.categoryId }?.name.orEmpty()
+            Column(Modifier.testTag("rule-offer")) {
+                Muted(texts.ruleOffer(it.count, it.rule.text))
+                LinkButton(texts.applyRule(name), { apply(it) }, "apply-rule")
+            }
+        }
+        applied?.let { Muted(it, Modifier.testTag("rule-applied")) }
         HorizontalDivider(color = LocalPalette.current.track)
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LabeledField(
@@ -97,11 +129,13 @@ fun RulesDialog(
             )
             SelectField(
                 texts.category,
-                categories.map { it.id to it.name },
+                categories.map<CategoryDto, Pair<String?, String>> { it.id to it.name },
                 categoryId,
                 { categoryId = it },
                 "rule-category",
                 Modifier.weight(1f),
+                error = texts.errorCategoryMissing.takeIf { checked && categoryId == null },
+                placeholder = texts.notChosen,
             )
         }
         Muted(texts.rulesNote, size = 13.sp)
