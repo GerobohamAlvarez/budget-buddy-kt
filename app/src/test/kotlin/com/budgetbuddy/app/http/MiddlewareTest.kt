@@ -71,6 +71,16 @@ class MiddlewareTest {
         }
 
     @Test
+    fun `without a database a session is not taken for an expired one`() =
+        api {
+            val token = session()
+            database.close()
+            val response = client.get("/api/whoami") { bearerAuth(token) }
+            assertEquals(HttpStatusCode.InternalServerError, response.status)
+            assertEquals(ErrorCodes.INTERNAL, errorIn(response.bodyAsText()).code)
+        }
+
+    @Test
     fun `the user comes from the token`() =
         api {
             val token = session()

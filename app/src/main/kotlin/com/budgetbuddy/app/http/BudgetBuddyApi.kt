@@ -1,6 +1,7 @@
 package com.budgetbuddy.app.http
 
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -26,6 +27,7 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.get
 import io.ktor.server.routing.route
 import io.ktor.server.routing.routing
+import io.ktor.util.AttributeKey
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
 
@@ -109,11 +111,21 @@ private fun Application.installSessions(backend: Backend) {
             verifier(backend.tokens.verifier)
             validate { credential ->
                 val user = credential.subject?.takeIf { it.isNotBlank() } ?: return@validate null
-                val current = backend.queryBus.ask(GetCredentialsVersionQuery(UserId(user)))
+                val current =
+                    try {
+                        backend.queryBus.ask(GetCredentialsVersionQuery(UserId(user)))
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (failure: Exception) {
+                        // Ktor would take it for a token that is not valid, and the user would lose the session.
+                        attributes.put(SESSION_FAILURE, failure)
+                        return@validate null
+                    }
                 val signedWith = credential.payload.getClaim(JwtTokens.CREDENTIALS_CLAIM).asString()
                 if (current != null && current == signedWith) JWTPrincipal(credential.payload) else null
             }
             challenge { _, _ ->
+                call.attributes.getOrNull(SESSION_FAILURE)?.let { throw it }
                 call.respond(
                     HttpStatusCode.Unauthorized,
                     ErrorDto(ErrorCodes.UNAUTHORIZED, "A valid session token is required"),
@@ -163,4 +175,5 @@ private fun Application.installLogging() {
     }
 }
 
+private val SESSION_FAILURE = AttributeKey<Exception>("session-failure")
 private const val REQUEST_ID_LENGTH = 8
