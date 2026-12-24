@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -326,6 +327,9 @@ fun TransactionRow(
                 CategoryDisc(item.category)
             } else if (action != null) {
                 MarkDisc(marked)
+            } else {
+                // As wide as the mark of the others, to be in line with them.
+                Spacer(Modifier.size(44.dp))
             }
         },
         muted = marked != null && action == null,
