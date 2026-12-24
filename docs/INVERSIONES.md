@@ -1,69 +1,144 @@
-# Inversiones — borrador, fuera del MVP
+# Inversiones — diseño, fuera del MVP
 
-Aparcado el 2026-12-23 para replantearlo. **No se implementa nada de este documento** hasta que se decida y se
-vuelva a pasar a `PLAN.md`. Lo que sigue es el diseño tal como estaba al sacarlo del plan.
+Aparcado el 2026-12-23 y replanteado el 2026-12-24 para reducirlo a lo necesario: fondos en euros, con órdenes
+a mano y NAV desde CSV. **No se implementa nada de este documento** hasta que se pase a `PLAN.md`.
 
-## Decisiones que había
+## El caso que cubre
+
+El dinero pasa por tres sitios:
+
+> **Banco** → **cuenta de inversión** (dinero en espera) → **fondo indexado**
+
+| Paso | Qué ocurre | ¿Gasto o ingreso? |
+| --- | --- | --- |
+| Enviar dinero a la cuenta de inversión | Baja el banco, sube el dinero en espera | No, es una transferencia |
+| Comprar el fondo | Baja el dinero en espera, suben las participaciones | No, es una compra |
+| Cambia el NAV (valor liquidativo) | Cambia el valor del fondo | No, es ganancia o pérdida sin realizar |
+
+**Patrimonio = saldo de las cuentas (incluido el dinero en espera) + participaciones × último NAV.** Comprar no lo
+cambia.
+
+Hoy hay un solo fondo, `IE000ZYRH0Q7` (iShares Developed World Index Fund, clase S, acumulación, EUR), en
+MyInvestor. El diseño admite varios fondos y no depende de ninguna gestora ni de ningún bróker.
+
+## Decisiones
 
 | Tema | Decisión |
 | --- | --- |
-| Monedas | Cuentas y transacciones siempre en la moneda base del usuario. Solo los activos de inversión pueden cotizar en otra moneda (EUR y USD): cada operación guarda su tipo de cambio, y la valoración usa el tipo de cambio actual introducido a mano. Todo se muestra en la moneda base |
-| Inversiones | Renta variable: acciones, ETF y fondos. Cada cartera está ligada a una cuenta de tipo inversión (la del bróker): comprar (importe más comisiones) resta de su saldo; vender y cobrar dividendos netos suma. **Plusvalías por FIFO por usuario e ISIN**, no por cartera: los lotes del mismo ISIN en varios brókers forman una sola cola por fecha de compra, como exige Hacienda para valores homogéneos; el coste medio se muestra solo como dato. La cantidad sí se lleva por cartera: no se puede vender en una cartera más de lo que hay en ella. Si se vende con pérdidas y hay recompra del mismo ISIN dentro del plazo legal, se muestra un aviso, sin calcular el ajuste fiscal. Un traspaso entre fondos no genera plusvalía: los lotes pasan al fondo destino con su fecha y su coste. Los movimientos que las inversiones generan en la cuenta del bróker no cuentan como gasto ni ingreso del mes y no se editan desde Transacciones |
-| Precios de inversión | Introducidos a mano (valor liquidativo o cotización, con su fecha); la app avisa si un precio tiene más de 7 días. Se leen a través de un puerto `PriceSource` en `investments`, con una sola implementación, la manual: un proveedor automático se podrá añadir después sin tocar el dominio. Ninguna API externa ni clave en el MVP |
+| Alcance | Solo fondos en euros. La app registra lo que el usuario ya hizo; nunca ejecuta operaciones |
+| Datos | Todo se carga a mano o desde CSV. Ninguna API externa, clave ni descarga automática |
+| Ficheros | Solo CSV. Si el origen da otro formato, lo convierte el usuario |
+| Importaciones | Dos, independientes: banco y NAV. Se cargan en cualquier orden, y repetir un mes o un año no duplica nada |
+| Órdenes | A mano, cuando ya están liquidadas: fecha del cargo, importe cobrado y participaciones |
+| Dinero | Una orden mueve el dinero en espera, sin contar como gasto ni ingreso. No se importa el extracto de la cuenta de inversión: sus intereses y comisiones se apuntan a mano |
+| Precio de compra | No se escribe: es importe cobrado ÷ participaciones. El NAV solo sirve para valorar, nunca para calcular lo pagado |
+| Valor | Usa el último NAV cargado, con su fecha a la vista. No hace falta uno por día |
+| Ventas | Por FIFO, por usuario e ISIN |
+| Correcciones | Órdenes y NAV se pueden corregir y borrar |
 
-## Inversiones (`investments`)
+## Las dos importaciones
 
-Solo registra lo que el usuario hizo en su broker; nunca ejecuta operaciones.
+| CSV | Columnas | Qué es la misma fila | Si ya existe |
+| --- | --- | --- | --- |
+| Banco | Fecha, descripción, importe | Cuenta, fecha, importe y descripción originales | Se omite |
+| NAV | Fecha, valor; ISIN opcional | Fondo y fecha | Se omite; si cambió el valor, se actualiza |
+
+En el banco se cuentan las repeticiones: dos filas iguales del mismo día son dos movimientos.
+
+**Parte común:** leer el CSV, asignar columnas (la app las propone y las recuerda) y vista previa con filas nuevas,
+repetidas y actualizadas. Los duplicados se comprueban al previsualizar y **otra vez al guardar**.
+
+**Lectura de valores.** El lector actual (`BankStatement`) necesita dos cambios para los NAV:
+
+- **Decimales:** `readAmount` lee céntimos y toma `16,123` por dieciséis mil ciento veintitrés. Los NAV necesitan su
+  propia lectura, con todos sus decimales y sin pasar por céntimos.
+- **Fechas:** aceptar el mes en letras, en inglés y español (`22-Dec-26`), como las da BlackRock.
+
+### Banco
+
+El importador ya existe (X1). Hoy compara cuenta, día e importe, también con las transferencias. Falta:
+
+- **Marcar una fila como transferencia** a otra cuenta. Hoy todo lo importado es gasto o ingreso, así que enviar dinero
+  a la cuenta de inversión contaría como gasto.
+- **Guardar la fila original** con cada movimiento, para reconocerla aunque después se edite o se borre, y para
+  distinguir dos compras del mismo importe el mismo día.
+- **Avisar de un posible duplicado** si coincide el importe y la fecha difiere en pocos días: pasa con lo apuntado a
+  mano y con los recurrentes.
+
+### NAV
+
+- Un NAV es siempre ISIN, fecha y valor, venga de donde venga. Si el fichero no trae el ISIN, se elige el fondo.
+- También se puede escribir uno suelto.
+
+## Órdenes a mano
+
+- **Datos:** fondo, compra o venta, fecha del cargo o del abono, importe real y participaciones con sus decimales.
+- **Solo liquidadas:** así no hay estados pendientes ni importes provisionales.
+- **Posible repetida:** se avisa si el fondo ya tiene una orden con la misma fecha, importe y participaciones.
+- **Control:** si el dinero en espera de la app no coincide con el del bróker, falta algo por apuntar.
+
+**Por qué no se importan.** El fichero de MyInvestor trae fecha, ISIN, importe estimado, participaciones y estado. La fecha
+es la de ejecución, no la de liquidación, y el importe no siempre es lo cobrado (200 € estimados, 199,40 € reales).
+Deducir el importe con el NAV tampoco es fiable: en dos órdenes, el NAV del día no cuadraba y el de dos días hábiles
+después solo encajaba de forma aproximada.
+
+## Funcionalidades (`investments`)
 
 | Id | Funcionalidad | Prio |
 | --- | --- | --- |
-| I1 | Cartera ligada a la cuenta del bróker; activos con nombre, ISIN, ticker opcional, tipo (acción, ETF, fondo) y moneda (EUR o USD) | P1 |
-| I2 | Registrar compra y venta (fecha, cantidad con decimales, precio, comisiones, tipo de cambio si es USD) y traspaso entre fondos | P1 |
-| I3 | Precio actual a mano por activo, con fecha; aviso si tiene más de 7 días. Tipo de cambio USD/EUR actual a mano | P1 |
-| I4 | Posiciones: cantidad, coste (FIFO), valor, plusvalía latente y rentabilidad, en la moneda base; total de la cartera | P1 |
-| I5 | Plusvalías y minusvalías realizadas por año, venta a venta con los lotes FIFO que consume, para la declaración de la renta. Aviso en las ventas con pérdidas si hay recompra del mismo ISIN dentro del plazo legal, antes o después de la venta | P1 |
-| I6 | Dividendos: bruto, retención en origen, retención en España y neto cobrado; total por año | P1 |
-| I7 | Reparto de la cartera por activo y por moneda (gráfico) y evolución del valor | P2 |
-| I8 | Importar operaciones desde el CSV del bróker con el importador de X1 (asignación de columnas guardada; plantilla para MyInvestor si hay un archivo de ejemplo en `docs/samples/`) | P2 |
+| I1 | Fondos: nombre, ISIN y cuenta de inversión desde la que se paga | P1 |
+| I2 | Registrar, corregir y borrar órdenes de compra y venta; no se pueden vender más participaciones de las que hay | P1 |
+| I3 | NAV a mano y desde CSV | P1 |
+| I4 | Posición por fondo y total: participaciones, coste de lo que se mantiene (FIFO), valor, ganancia en euros y en %, y fecha del último NAV | P1 |
+| I5 | Patrimonio en el dashboard: cuentas más fondos | P1 |
+| I6 | Evolución del valor y de lo aportado | P2 |
+| I7 | Ganancias realizadas por año, venta a venta con sus lotes FIFO | P2 |
 
-## Etapa 9 — Inversiones (I1–I8)
+## Etapas
 
-**T9.1 Dominio.** `Portfolio` (cartera y su cuenta), `Asset` y `Holding`, uno por usuario e ISIN, con la cola
-única de lotes FIFO y la cantidad por cartera. `RecordBuy`, `RecordSell`, `RecordFundTransfer`,
-`RecordDividend`, `UpdatePrice`, `UpdateExchangeRate`. Un traspaso toca dos `Holding`: sale del origen con sus
-lotes en el evento y un event handler los incorpora al destino. Los eventos de compra, venta y traspaso llevan
-el coste que añaden o consumen, porque lo usan `ledger` y `reporting`. Importes intermedios y cantidades con
-`BigDecimal` en value objects; tests de FIFO con ventas parciales, varios lotes, el mismo ISIN en dos carteras,
-traspasos y USD.
+**1. Importación del banco (`ledger`).** Transferencias, fila original, comprobación al guardar y aviso de posible
+duplicado. Sirve por sí sola, sin inversiones.
 
-**T9.2 Precios.** Puerto `PriceSource` con la implementación manual.
+**2. Fondos y órdenes.** Contexto `investments`, creado con `kordon add context investments`. Participaciones y NAV con
+`BigDecimal` en value objects. Tests de FIFO con ventas parciales y varios lotes, y de
+corregir o borrar una orden anterior a una venta.
 
-**T9.3 Conexión con las cuentas.** Solo por eventos. `ledger` reacciona a compras, ventas y dividendos y
-registra el movimiento en la cuenta del bróker, en la moneda base y de forma idempotente (repetir un evento no
-duplica el movimiento). `investments` mantiene, con los eventos de `ledger`, un read model de cuentas para
-comprobar que la cartera se liga a una cuenta de tipo inversión del mismo usuario.
+**3. NAV.** Carga a mano y desde CSV.
 
-**T9.4 Read models.** `Holdings`, `RealizedGains` (por año, con el aviso de recompra) y `Dividends` (por año).
-El plazo de recompra es de dos meses para acciones y ETF cotizados; el de los fondos se comprueba en una fuente
-oficial antes de implementarlo y se anota en `docs/DECISIONS.md`.
+**4. Pantallas.** Inversiones (posiciones, órdenes, NAV y evolución) y patrimonio en el dashboard.
 
-**T9.5 Front.** Pantalla de inversiones (posiciones, operaciones, plusvalías, dividendos) y patrimonio neto en
-el dashboard (D5). El coste y la plusvalía se muestran por ISIN; por cartera, solo cantidad y valor.
+Prueba en el navegador: importar un extracto con un envío a la cuenta de inversión y comprobar que no cuenta como
+gasto; apuntar una compra y comprobar el dinero en espera, las participaciones y que el gasto del mes no cambia;
+cargar NAV y comprobar el valor y la ganancia; repetir los dos ficheros y comprobar que nada se duplica.
 
-**T9.6 Reparto y evolución (I7).**
+## Notas técnicas
 
-**T9.7 Importar operaciones del bróker (I8).** Solo CSV. Si no hay archivo de ejemplo de MyInvestor en
-`docs/samples/`, solo la asignación de columnas genérica, y se anota en `docs/BLOCKED.md` que falta la plantilla.
+- **Conexión con las cuentas:** solo por eventos. `ledger` reacciona a las órdenes registradas, corregidas y borradas, y
+  ajusta la cuenta de inversión de forma idempotente. Es un movimiento propio, ni gasto ni ingreso, y no se edita
+  desde Transacciones.
+- **Cuenta de inversión:** `investments` mantiene, con los eventos de `ledger`, un read model de cuentas para comprobar
+  que es del mismo usuario y de tipo inversión.
+- **NAV como eventos:** los carga el usuario y pueden no estar en ningún otro sitio. Un evento por carga con todos sus
+  valores, no uno por día: un histórico puede traer miles.
+- **D5:** el patrimonio neto pasa a ser cuentas más fondos.
+- **D7:** la previsión se calcula sobre el saldo de las cuentas más el coste FIFO de lo que se mantiene, para que
+  invertir no parezca gastar. `reporting` tendría que escuchar los eventos de `investments`.
+- **MCP:** una herramienta de lectura, `get_holdings`. Ninguna que cree órdenes.
 
-Prueba en el navegador: dos carteras con el mismo ISIN, comprar en ambas, vender parte en una y comprobar los
-lotes consumidos, el saldo de la cuenta del bróker y que el gasto del mes no cambia; registrar un dividendo y un
-traspaso; vender con pérdidas y recomprar para ver el aviso.
+## Por confirmar
 
-## Qué más habría que cambiar en el plan al retomarlo
+- Qué fecha cuenta como adquisición para Hacienda, la de ejecución o la de liquidación, antes de hacer I7.
 
-- Crear el contexto con `kordon add context investments` y añadir la pantalla al menú.
-- **D5:** el patrimonio neto pasa a ser cuentas más inversiones.
-- **D7:** la previsión pasa a calcularse sobre el capital (saldo de las cuentas más coste FIFO de las posiciones
-  abiertas), para que invertir no parezca gastar. `reporting` tendría que escuchar los eventos de `investments`.
-- **MCP:** herramienta de lectura `get_holdings`; nunca herramientas que operen sobre inversiones.
-- **Después:** proveedor automático de precios e importación desde Excel.
+## Más adelante
+
+- **Traspasos entre fondos.** Lo primero que hará falta con un segundo fondo: no generan plusvalía, y los lotes pasan al
+  destino con su fecha y su coste. Registrarlos como venta y compra daría una ganancia que no existe.
+- **Descarga automática del NAV.** La ficha de BlackRock enlaza un fichero con todo el histórico, sin clave. Probado el
+  2026-12-24 con el fondo actual (producto 345277): 329 valores. Es XML con extensión `.xls`, no es una API
+  documentada y no se han revisado sus condiciones de uso.
+- **Estimar los días sin NAV** con un ETF del mismo índice y el cambio EUR/USD. Con el NAV de `IE00B4L5Y983` y el cambio
+  del BCE, el error medio fue del 0,21 %, frente al 0,58 % de usar el NAV del día anterior. Para el precio en el
+  momento, el candidato es URTH, que figura en el plan gratuito de Twelve Data; falta probarlo con una clave.
+- **Importar órdenes**, si algún bróker da el importe cobrado y la fecha de liquidación.
+- **Otros formatos** (`.xls`, `.xlsx`), acciones y ETF, dividendos, otras divisas y el aviso por recompra tras vender
+  con pérdidas.

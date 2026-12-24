@@ -23,5 +23,6 @@ Estado para retomar el trabajo. Se actualiza al cerrar cada tarea.
 - [x] Diseño nuevo: icono por categoría, total por día, tema claro y oscuro, y versión móvil
 - [x] Mejoras de uso: deshacer, avisos, sesión que se renueva, cambios en bloque, reglas sobre lo antiguo, duplicar,
   buscar en todos los meses, dividir una compra, comparar con la media y objetivos de ahorro
+- [ ] Etapa 11 — Inversiones: T11.1 a T11.11 (diseño en `INVERSIONES.md`, mockup enlazado en `PLAN.md`)
 
-Después del MVP: T10.4 (historial de cambios de una transacción) e inversiones (`INVERSIONES.md`).
+Después del MVP queda también T10.4 (historial de cambios de una transacción).

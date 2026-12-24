@@ -24,7 +24,7 @@ Tomadas con el usuario el 2026-12-23. Prevalecen sobre cualquier otra parte de e
 
 | Tema | Decisión |
 | --- | --- |
-| Alcance | **El MVP** de la sección "Alcance del MVP", etapa a etapa en el orden de la sección 5. El resto de la etapa 10 queda para después del MVP. **Las inversiones quedan fuera** hasta replantearlas: no se implementa nada de `docs/INVERSIONES.md`, que es solo un borrador. La antigua etapa 9c (OAuth y Keycloak) queda **fuera**: todo funciona en local |
+| Alcance | **El MVP** de la sección "Alcance del MVP", etapa a etapa en el orden de la sección 5. El resto de la etapa 10 queda para después del MVP. **Las inversiones** no son del MVP: pasaron al plan el 2026-12-24 y son la etapa 11. La antigua etapa 9c (OAuth y Keycloak) queda **fuera**: todo funciona en local |
 | Front | Spike T0.1 primero. Si Compose `wasmJs` no se puede probar de forma fiable en el navegador, se cambia **sin preguntar** a Compose HTML (Kotlin/JS, con DOM), que sigue usando el módulo `api` |
 | Serialización de eventos | kotlinx-serialization: plugin y `@Serializable` permitidos **solo en los módulos `events`** de este proyecto (no en `domain` ni `application`). Cada evento con `@SerialName("<contexto>.<Evento>.v1")` estable |
 | Librerías | Sin preguntar, en su última versión estable y en el catálogo de versiones: Ktor (servidor y cliente), kotlinx-serialization, una librería de JWT, una de bcrypt, el driver de Postgres, Flyway, Testcontainers, una de CSV y el SDK oficial de Kotlin para MCP. Ninguna otra salvo que no haya alternativa razonable, y entonces se anota en `docs/DECISIONS.md` |
@@ -62,8 +62,8 @@ Un MVP completo y pulido antes de añadir nada más. Entra:
 | Transversal | S1–S4 |
 
 Etapas del MVP, en orden: 0, 1, 2, 3, 4, 5, 6, 7, 8, 9b y, de la etapa 10, solo T10.1 (D4 y D5), T10.5 (X3), T10.7
-(previsión) y T10.6 (prueba completa, la última). Quedan después del MVP: T10.4 (historial de cambios, T5), las
-inversiones (borrador en `docs/INVERSIONES.md`) y las metas de ahorro (sin decidir cómo se gestionan).
+(previsión) y T10.6 (prueba completa, la última). Quedan después del MVP: T10.4 (historial de cambios, T5) y las
+inversiones (etapa 11).
 
 "Potente" significa que cada funcionalidad del MVP está terminada de verdad: validaciones y mensajes de
 error claros en los dos idiomas, estados vacíos y de carga, confirmación antes de borrar, filtros que se
@@ -91,6 +91,7 @@ budget-buddy-kt/
 │   ├── identity/   # usuarios
 │   ├── ledger/     # cuentas, categorías, transacciones, recurrentes, importación
 │   ├── budgeting/  # presupuestos
+│   ├── investments/ # fondos, órdenes y valores liquidativos (etapa 11)
 │   └── reporting/  # solo lectura: dashboard e informes
 ├── frontend/       # Compose Multiplatform
 ├── docker-compose.yml
@@ -138,7 +139,7 @@ https://claude.ai/artifact/CBeuhmkCMb8JVRrVRxHhuG (léela con la herramienta `re
   fondo `#F3F6F9`, azul marino `#0B1F3A` (barra lateral y texto), azul `#1F5AA6` (acento,
   botones e ingresos), dorado `#E0A030` (detalles del logo y gráficos), gastos `#B54708`; Inter y Space
   Grotesk. Los datos son de ejemplo.
-- La pantalla de Inversiones de la maqueta, y cualquier dato de inversiones en las demás, no se implementan.
+- La pantalla de Inversiones de esta maqueta no vale: la referencia es la de la etapa 11.
 - Donde la maqueta y la sección 4 no coincidan, manda la sección 4; anota la diferencia en
   `docs/DECISIONS.md`. Lo que la maqueta no muestre (tema oscuro, inglés, estados vacíos y de carga) se
   diseña con el mismo estilo.
@@ -239,7 +240,7 @@ Prioridad: **P1** imprescindible para usarla a diario, **P2** muy útil, **P3** 
 | D2 | Gasto por categoría del mes (gráfico de donut) | P1 |
 | D3 | Últimas transacciones | P1 |
 | D4 | Evolución de 12 meses (ingresos frente a gastos) | P2 |
-| D5 | Ahorro acumulado y patrimonio neto (suma de los saldos de las cuentas) | P2 |
+| D5 | Ahorro acumulado y patrimonio neto (suma de los saldos de las cuentas; desde la etapa 11, más el valor de los fondos) | P2 |
 | D6 | Estados vacíos claros cuando no hay datos | P1 |
 | D7 | Previsión a final de año: saldo previsto de las cuentas el 31/12 con una regresión lineal, y gráfico del histórico con la proyección | P1 |
 | D8 | Gasto de cada categoría frente a su media y a los meses anteriores | P2 |
@@ -251,6 +252,22 @@ Prioridad: **P1** imprescindible para usarla a diario, **P2** muy útil, **P3** 
 | X1 | Importar CSV del banco: asignar columnas, vista previa, detección de duplicados | P2 |
 | X2 | Reglas de categorización ("contiene MERCADONA" → Comida) aplicadas al importar; una nueva puede aplicarse a lo ya guardado | P2 |
 | X3 | Exportar transacciones a CSV | P3 |
+| X4 | Al importar, marcar una fila como transferencia a otra cuenta propia | P1 |
+| X5 | Reconocer una fila ya importada aunque el movimiento se haya editado o borrado, y avisar de un posible duplicado | P1 |
+
+### Inversiones (`investments`)
+
+Solo fondos en euros. La app apunta lo que el usuario ya hizo; nunca ejecuta operaciones ni consulta APIs externas.
+
+| Id | Funcionalidad | Prio |
+| --- | --- | --- |
+| I1 | Fondos: nombre, ISIN y cuenta de inversión desde la que se paga | P1 |
+| I2 | Registrar, corregir y borrar órdenes de compra y venta; no se pueden vender más participaciones de las que hay | P1 |
+| I3 | NAV (valor liquidativo) a mano y desde CSV | P1 |
+| I4 | Posición por fondo y total: participaciones, coste de lo que se mantiene (FIFO), valor, ganancia en euros y en %, y fecha del último NAV | P1 |
+| I5 | Patrimonio en el dashboard: cuentas más fondos | P1 |
+| I6 | Evolución del valor y del coste | P2 |
+| I7 | Ganancias realizadas por año, venta a venta con sus lotes FIFO | P2 |
 
 ### Asistente por MCP (`app`)
 
@@ -262,7 +279,7 @@ a un command o una query de los buses, con el `UserId` del token. Los contextos 
 | --- | --- | --- |
 | M1 | Servidor MCP por HTTP (streamable HTTP) dentro de `app`, en `/mcp`, con el SDK oficial de Kotlin | P2 |
 | M2 | Tokens personales de acceso: crearlos y revocarlos desde el perfil, con alcance `read` o `read-write`; el MCP no acepta el JWT de sesión | P2 |
-| M3 | Herramientas de lectura: `get_monthly_summary`, `list_transactions` (mes, categoría, texto), `get_spending_by_category`, `get_budget_status`, `list_accounts`, `list_categories`, `get_forecast` | P2 |
+| M3 | Herramientas de lectura: `get_monthly_summary`, `list_transactions` (mes, categoría, texto), `get_spending_by_category`, `get_budget_status`, `list_accounts`, `list_categories`, `get_forecast`; en la etapa 11, `get_holdings` | P2 |
 | M4 | Herramientas de escritura (solo con alcance `read-write`): `record_expense`, `record_income`, `categorize_transaction`, `mark_recurring_paid`. Nunca borrar | P2 |
 | M5 | Registro de cada llamada MCP (herramienta, usuario, resultado) visible en el perfil | P3 |
 
@@ -468,6 +485,97 @@ alimentado por eventos de `ledger`, query
 cuenta abierta a mitad del historial);
 widget del dashboard como en la maqueta; herramienta MCP `get_forecast`. **T10.6** Prueba completa del MVP entero en el navegador, de registro a importación y MCP, con
 capturas en el informe.
+
+### Etapa 11 — Inversiones (X4, X5, I1–I7)
+
+Aprobada el 2026-12-24. Tres referencias, por orden de prioridad:
+
+1. Esta etapa.
+2. `docs/INVERSIONES.md`: el caso, las decisiones, las notas técnicas y lo que queda para más adelante. Su aviso de no
+   implementar nada ya no se aplica a lo que recoge esta etapa.
+3. El mockup, en el lienzo https://claude.ai/artifact/CRmFwThYpjugruv9wK5obA, bajo los títulos «Inversiones» e
+   «Inversiones, tema claro» (archivos `project/Inversiones*.dc.html` y `project/Inv*.dc.html`). Sus importes son
+   inventados. «Inversiones» va en el menú después de «Cuentas» y, en el móvil, dentro de «Más».
+
+Reglas que no se negocian:
+
+- Patrimonio = saldo de las cuentas (con el dinero en espera) + participaciones × último NAV. Comprar no lo cambia.
+- Ni el envío a la cuenta de inversión, ni una orden, ni un cambio de NAV cuentan como gasto o ingreso.
+- El precio de compra no se escribe: es importe cobrado ÷ participaciones. El NAV solo sirve para valorar.
+- Participaciones y NAV son `BigDecimal` en value objects y conservan todos sus decimales; los importes siguen en `Money`.
+
+**11a. Importación del banco (`ledger`).** Sirve por sí sola, sin inversiones.
+
+**T11.1 Fila original y duplicados (X5).** Cada movimiento importado guarda cuenta, fecha, importe y descripción
+originales (campos nuevos del evento, con valor por defecto). Con ellos se reconoce la fila aunque el movimiento se
+edite, se borre o se divida. Dos filas iguales del mismo día son dos movimientos: se cuentan las repeticiones. Se
+comprueba en la vista previa y otra vez al guardar. Lo importado antes de este cambio no tiene fila original y se
+sigue comparando como hasta ahora. Si coincide el importe y la fecha difiere en pocos días, se avisa de un posible
+duplicado y decide el usuario; cuántos días, en `docs/DECISIONS.md`.
+
+**T11.2 Filas como transferencia (X4).** En la vista previa, una fila puede ir a otra cuenta propia en vez de a una
+categoría, en los dos sentidos según su signo. Al guardar se registra como transferencia.
+
+Prueba en el navegador: importar un extracto con un envío a la cuenta de inversión y ver que baja el banco, sube el
+dinero en espera y no cambia el gasto del mes; importarlo otra vez y no se añade nada, tampoco tras editar un
+movimiento y borrar otro.
+
+**11b. Fondos y órdenes (I1, I2, I4).**
+
+**T11.3 Contexto y fondos (I1).** `kordon add context investments`. Alta, edición y listado de fondos: ISIN con su dígito
+de control, sin repetir por usuario. Un read model de cuentas, con los eventos de `ledger`, comprueba que la cuenta es
+del mismo usuario y de tipo inversión. Migración, endpoints y tests de aislamiento entre usuarios.
+
+**T11.4 Órdenes (I2).** Registrar, corregir y borrar compras y ventas ya liquidadas: fondo, fecha del cargo o abono,
+importe y participaciones. No se puede vender más de lo que hay **en esa fecha**, y se rechaza corregir o borrar una
+orden si deja sin participaciones a una venta posterior. Se avisa, sin bloquear, si ya hay una orden del fondo con la
+misma fecha, importe y participaciones.
+
+**T11.5 Dinero en espera (`ledger`).** `ledger` reacciona a las órdenes registradas, corregidas y borradas y ajusta la
+cuenta de inversión de forma idempotente. Es un movimiento propio: ni gasto ni ingreso, y no se edita desde
+Transacciones. Presupuestos, informes y exportación no lo cuentan como gasto.
+
+**T11.6 Posición FIFO (I4).** Función pura que, con las órdenes de un usuario e ISIN, da los lotes que quedan, su coste
+y lo realizado en cada venta. Los céntimos se reparten sin perder ninguno. Tests: venta parcial, venta que cruza
+varios lotes, venta total, y corregir o borrar una orden anterior a una venta. Un fondo sin NAV muestra participaciones
+y coste, y su valor sale como «sin valor», nunca como cero.
+
+**11c. Valor liquidativo (I3).**
+
+**T11.7 NAV a mano y desde CSV.** Un NAV es ISIN, fecha y valor; uno por fondo y día. Se puede escribir uno suelto,
+corregirlo y borrarlo. En el CSV el ISIN es opcional: si no viene, se elige el fondo. La vista previa separa nuevos,
+repetidos (se omiten) y cambiados (se actualizan), y se vuelve a comprobar al guardar. Un solo evento por carga, con
+todos sus valores. Dos cambios de lectura respecto a `BankStatement`: los NAV se leen con todos sus decimales y sin
+pasar por céntimos (`16,123` es dieciséis con ciento veintitrés), y las fechas admiten el mes en letras en español y en
+inglés (`22-Dec-26`). La app propone las columnas y recuerda las elegidas.
+
+**11d. Pantallas y patrimonio (I5, I6).**
+
+**T11.8 Pantallas.** Las del mockup, en ordenador y móvil, claro y oscuro, español e inglés: Inversiones (valor,
+ganancia sin vender, dinero en espera, evolución del valor y del coste, fondos y órdenes), un fondo (compra a compra y
+sus valores), nueva orden y cargar valores. El mockup no dibuja, y hay que diseñar con el mismo estilo: alta y edición
+de un fondo, corregir y borrar una orden (con confirmación), los avisos de orden repetida y de vender de más, y los
+estados vacíos. La fecha del último NAV está siempre a la vista. El bloque «Ventas» no se muestra hasta T11.11.
+
+**T11.9 Dashboard, previsión y MCP (I5, D5, D7, M3).** `reporting` escucha los eventos de `investments`. «Tu dinero» pasa a
+ser cuentas más fondos, también en los meses anteriores (con el último NAV conocido al cierre de cada mes), con el
+desglose debajo; sin fondos queda como hoy. La previsión se calcula sobre el saldo de las cuentas más el coste FIFO de
+lo que se mantiene, para que invertir no parezca gastar. En MCP, una herramienta de lectura, `get_holdings`; ninguna
+que cree órdenes.
+
+**T11.10 Prueba completa.** En el navegador, con un usuario de prueba y nunca con el de demostración: importar un
+extracto con un envío a la cuenta de inversión (no cuenta como gasto); apuntar una compra (cambian el dinero en espera y
+las participaciones, no el gasto del mes ni el patrimonio salvo por el NAV); cargar NAV (valor y ganancia); corregir y
+borrar una orden; repetir los dos ficheros (nada se duplica). Capturas, README y `docs/PROGRESS.md`.
+
+**11e. Ventas del año (I7).**
+
+**T11.11 Ganancias realizadas.** Pantalla «Ventas»: por año, venta a venta con sus lotes. **Antes de empezar, confirmar**
+qué fecha cuenta como adquisición para Hacienda, la de ejecución o la de liquidación. Solo afecta a esta tarea; si es la
+de ejecución, las órdenes necesitan un campo de fecha más, opcional en los eventos.
+
+Fuera de esta etapa: traspasos entre fondos, descarga automática del NAV, estimar los días sin NAV, importar órdenes,
+otros formatos, acciones, ETF, dividendos y otras divisas (ver «Más adelante» en `docs/INVERSIONES.md`).
 
 ## 6. Cuándo parar
 
