@@ -74,6 +74,9 @@ data class BudgetDto(
     val level: String,
 )
 
+/** The colour of the goals that were created before they had one. */
+const val DEFAULT_GOAL_COLOR = "#1F5AA6"
+
 /** With an [accountId], what is saved is the balance of that account, and [savedMinor] does not count. */
 @Serializable
 data class SavingsGoalRequest(
@@ -82,11 +85,14 @@ data class SavingsGoalRequest(
     val dueOn: String,
     val savedMinor: Long = 0,
     val accountId: String? = null,
+    val icon: String = "flag",
+    val color: String = DEFAULT_GOAL_COLOR,
 )
 
 /**
  * [savedMinor] is what there is now. [monthlyMinor] is what to save each month to be on time; zero if it is reached
- * or its day has passed. [status]: `in_progress`, `reached` or `overdue`.
+ * or its day has passed. [status]: `in_progress`, `reached`, `overdue` or
+ * `completed`; a completed one keeps in [savedMinor] what there was on [completedOn].
  */
 @Serializable
 data class SavingsGoalDto(
@@ -99,4 +105,7 @@ data class SavingsGoalDto(
     val monthlyMinor: Long,
     val status: String,
     val accountId: String? = null,
+    val icon: String = "flag",
+    val color: String = DEFAULT_GOAL_COLOR,
+    val completedOn: String? = null,
 )

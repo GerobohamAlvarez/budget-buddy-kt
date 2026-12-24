@@ -554,6 +554,18 @@ interface Texts {
     fun goalCount(count: Int): String
 
     val goalDeleted: String
+    val completeGoal: String
+    val completedGoals: String
+    val goalCompleted: String
+    val reopenGoal: String
+    val goalReopened: String
+
+    fun goalCompletedOn(
+        day: String,
+        saved: String,
+        target: String,
+    ): String
+
     val errorPastDate: String
     val investments: String
     val investmentsSubtitle: String

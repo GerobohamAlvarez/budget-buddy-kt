@@ -1,5 +1,6 @@
 package com.budgetbuddy.budgeting
 
+import com.budgetbuddy.budgeting.application.port.GoalCompletion
 import com.budgetbuddy.budgeting.application.port.SavingsGoalRecord
 import com.budgetbuddy.budgeting.application.port.SavingsGoalView
 import com.budgetbuddy.budgeting.events.SavingsGoalId
@@ -14,6 +15,13 @@ class InMemorySavingsGoalView : SavingsGoalView {
         goal: SavingsGoalRecord,
     ) {
         goals[goal.savingsGoalId] = userId to goal
+    }
+
+    override suspend fun complete(
+        savingsGoalId: SavingsGoalId,
+        completion: GoalCompletion?,
+    ) {
+        goals.computeIfPresent(savingsGoalId) { _, (user, goal) -> user to goal.copy(completion = completion) }
     }
 
     override suspend fun remove(savingsGoalId: SavingsGoalId) {

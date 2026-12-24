@@ -82,6 +82,7 @@ enum class Glyph(
     BOOK("M12 6c-2-1.5-5-2-8-2v14c3 0 6 .5 8 2 2-1.5 5-2 8-2V4c-3 0-6 .5-8 2z M12 6v14"),
     CAR("M4 16v-4l2-6h12l2 6v4z M4 12h16 M7 19v-3 M17 19v-3"),
     REFUND("M9 5L4 10l5 5 M4 10h10a5 5 0 0 1 0 10h-3"),
+    SHIELD("M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z M9 12l2 2 4-4"),
     DOTS("M5 12h.01 M12 12h.01 M19 12h.01"),
     ;
 
@@ -106,6 +107,23 @@ enum class Glyph(
                 "refund" to REFUND,
                 "other" to DOTS,
             )
+
+        /** The icons of the savings goals, by the name they are stored with. */
+        val ofGoals: Map<String, Glyph> =
+            linkedMapOf("flag" to FLAG, "savings" to CASH, "shield" to SHIELD) +
+                listOf(
+                    "home",
+                    "car",
+                    "travel",
+                    "gift",
+                    "education",
+                    "health",
+                    "work",
+                    "screen",
+                    "leisure",
+                    "sport",
+                    "clothes",
+                ).associateWith(ofCategories::getValue)
     }
 }
 

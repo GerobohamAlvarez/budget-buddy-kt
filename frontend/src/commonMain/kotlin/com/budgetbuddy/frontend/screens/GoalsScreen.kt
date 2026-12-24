@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -33,15 +34,20 @@ import com.budgetbuddy.frontend.Notice
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
+import com.budgetbuddy.frontend.theme.CATEGORY_COLORS
 import com.budgetbuddy.frontend.theme.LocalPalette
+import com.budgetbuddy.frontend.theme.categoryColor
 import com.budgetbuddy.frontend.ui.CardGrid
 import com.budgetbuddy.frontend.ui.CellText
+import com.budgetbuddy.frontend.ui.ColorPicker
 import com.budgetbuddy.frontend.ui.DateField
 import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.EmptyState
+import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.Glyph
 import com.budgetbuddy.frontend.ui.Heading
+import com.budgetbuddy.frontend.ui.IconPicker
 import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
@@ -49,9 +55,11 @@ import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.NewButton
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
-import com.budgetbuddy.frontend.ui.ProgressBar
+import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.ShareBar
+import com.budgetbuddy.frontend.ui.Submission
 import com.budgetbuddy.frontend.ui.Tone
 import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.rememberSubmission
@@ -93,16 +101,34 @@ fun GoalsScreen(state: AppState) {
         if (data.goals.isEmpty()) {
             Panel { EmptyState(texts.noGoals, texts.noGoalsNote) }
         } else {
+            val (completed, open) = data.goals.partition { it.completedOn != null }
+            val submission = rememberSubmission(state)
+            submission.failure?.let { ErrorBanner(texts.error(it)) }
             val monthly = data.goals.sumOf { it.monthlyMinor }
-            if (data.goals.size > 1 && monthly > 0) {
+            if (open.size > 1 && monthly > 0) {
                 Panel(spacing = 2.dp) {
                     Muted(texts.goalNeedMonthly)
                     Heading(LocalFormats.current.money(monthly), Modifier.testTag("goals-monthly"), size = 28.sp)
                 }
             }
-            CardGrid(data.goals, CARDS_PER_ROW) { goal, card ->
+            CardGrid(open, CARDS_PER_ROW) { goal, card ->
                 val account = data.accounts.firstOrNull { it.id == goal.accountId }
-                GoalCard(goal, account, { edited = goal }, card)
+                GoalCard(goal, account, submission, { edited = goal }, card) {
+                    // It is undone from the notice, when this screen may be another one.
+                    val undo: suspend () -> Unit = { state.api.reopenSavingsGoal(goal.id) }
+                    submission.run(Notice(texts.goalCompleted, undo)) {
+                        state.api.completeSavingsGoal(goal.id)
+                        version++
+                    }
+                }
+            }
+            if (completed.isNotEmpty()) {
+                CompletedGoals(completed, submission) { goal ->
+                    submission.run(Notice(texts.goalReopened)) {
+                        state.api.reopenSavingsGoal(goal.id)
+                        version++
+                    }
+                }
             }
         }
         if (creating) GoalDialog(state, null, data.accounts, ::close)
@@ -114,8 +140,10 @@ fun GoalsScreen(state: AppState) {
 private fun GoalCard(
     goal: SavingsGoalDto,
     account: AccountDto?,
+    submission: Submission,
     onEdit: () -> Unit,
     modifier: Modifier,
+    onComplete: () -> Unit,
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
@@ -127,7 +155,7 @@ private fun GoalCard(
         }
     val due = texts.goalUntil(texts.inSentence(formats.month(goal.dueOn.take(7))))
     Panel(modifier.testTag("goal-${goal.name}")) {
-        ListRow(goal.name, listOfNotNull(due, account?.name).joinToString(" · "), icon = { Disc(Glyph.FLAG) }) {
+        ListRow(goal.name, listOfNotNull(due, account?.name).joinToString(" · "), icon = { GoalDisc(goal) }) {
             SecondaryButton(
                 texts.edit,
                 onEdit,
@@ -138,17 +166,70 @@ private fun GoalCard(
             Heading(formats.money(goal.savedMinor), size = 26.sp)
             Muted("${texts.ofLimit(formats.money(goal.targetMinor))} · ${texts.percent(goal.percentage)}")
         }
-        ProgressBar(goal.percentage, tone, "${goal.name}: ${texts.percent(goal.percentage)}")
-        CellText(
-            when (goal.status) {
-                "reached" -> texts.goalReached
-                "overdue" -> texts.goalOverdue(formats.money(goal.targetMinor - goal.savedMinor))
-                else -> texts.goalMonthly(formats.money(goal.monthlyMinor))
-            },
-            Modifier.testTag("plan-${goal.name}"),
-            color = if (tone == Tone.INFO) LocalPalette.current.text else tone.color(),
-            weight = FontWeight.SemiBold,
+        ShareBar(
+            goal.percentage / 100f,
+            categoryColor(goal.color, LocalPalette.current),
+            Modifier.semantics { contentDescription = "${goal.name}: ${texts.percent(goal.percentage)}" },
         )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            CellText(
+                when (goal.status) {
+                    "reached" -> texts.goalReached
+                    "overdue" -> texts.goalOverdue(formats.money(goal.targetMinor - goal.savedMinor))
+                    else -> texts.goalMonthly(formats.money(goal.monthlyMinor))
+                },
+                Modifier.weight(1f).testTag("plan-${goal.name}"),
+                color = if (tone == Tone.INFO) LocalPalette.current.text else tone.color(),
+                weight = FontWeight.SemiBold,
+            )
+            val tagged =
+                Modifier
+                    .testTag("complete-${goal.name}")
+                    .semantics { contentDescription = "${texts.completeGoal} ${goal.name}" }
+            if (goal.status == "reached") {
+                PrimaryButton(texts.completeGoal, onComplete, tagged, !submission.running)
+            } else {
+                SecondaryButton(texts.completeGoal, onComplete, tagged, !submission.running)
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoalDisc(goal: SavingsGoalDto) =
+    Disc(Glyph.ofGoals[goal.icon] ?: Glyph.FLAG, categoryColor(goal.color, LocalPalette.current))
+
+/** What the user is done with: it asks for no more savings, and keeps what there was that day. */
+@Composable
+private fun CompletedGoals(
+    goals: List<SavingsGoalDto>,
+    submission: Submission,
+    onReopen: (SavingsGoalDto) -> Unit,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    Panel(title = texts.completedGoals, spacing = 4.dp) {
+        goals.sortedByDescending { it.completedOn }.forEach { goal ->
+            ListRow(
+                goal.name,
+                texts.goalCompletedOn(
+                    formats.shortDay(goal.completedOn.orEmpty()),
+                    formats.money(goal.savedMinor),
+                    formats.money(goal.targetMinor),
+                ),
+                Modifier.testTag("completed-${goal.name}"),
+                icon = { GoalDisc(goal) },
+            ) {
+                SecondaryButton(
+                    texts.reopenGoal,
+                    { onReopen(goal) },
+                    Modifier
+                        .testTag("reopen-${goal.name}")
+                        .semantics { contentDescription = "${texts.reopenGoal} ${goal.name}" },
+                    !submission.running,
+                )
+            }
+        }
     }
 }
 
@@ -175,6 +256,9 @@ private fun GoalDialog(
                 .orEmpty(),
         )
     }
+    var icon by remember { mutableStateOf(goal?.icon ?: "flag") }
+    var color by remember { mutableStateOf(goal?.color ?: CATEGORY_COLORS.first()) }
+    val shownColor = categoryColor(color, LocalPalette.current)
     var checked by remember { mutableStateOf(false) }
     val submission = rememberSubmission(state)
     val targetMinor = formats.readAmount(target)?.takeIf { it > 0 }
@@ -184,7 +268,7 @@ private fun GoalDialog(
     fun submit() {
         checked = true
         if (name.isBlank() || targetMinor == null || dueOn == null || savedMinor == null) return
-        val request = SavingsGoalRequest(name, targetMinor, dueOn, savedMinor, accountId)
+        val request = SavingsGoalRequest(name, targetMinor, dueOn, savedMinor, accountId, icon, color)
         submission.run(Notice(texts.saved)) {
             if (goal == null) state.api.createSavingsGoal(request) else state.api.changeSavingsGoal(goal.id, request)
             onClose(true)
@@ -194,7 +278,15 @@ private fun GoalDialog(
     fun delete(deleted: SavingsGoalDto) {
         val kept = if (deleted.accountId == null) deleted.savedMinor else 0
         val same =
-            SavingsGoalRequest(deleted.name, deleted.targetMinor, deleted.dueOn, kept, deleted.accountId)
+            SavingsGoalRequest(
+                deleted.name,
+                deleted.targetMinor,
+                deleted.dueOn,
+                kept,
+                deleted.accountId,
+                deleted.icon,
+                deleted.color,
+            )
         // A goal whose day has passed cannot be created again.
         val undo: (suspend () -> Unit)? =
             if (deleted.dueOn < state.today) null else ({ state.api.createSavingsGoal(same) })
@@ -211,16 +303,19 @@ private fun GoalDialog(
         fieldCodes = setOf(ErrorCodes.INVALID_NAME, ErrorCodes.PAST_DATE),
         onDelete = goal?.let { { delete(it) } },
     ) {
-        LabeledField(
-            texts.goalName,
-            name,
-            { name = it },
-            "goal-name",
-            startsFocused = goal == null,
-            error =
-                texts.required.takeIf { checked && name.isBlank() }
-                    ?: texts.errorInvalidName.takeIf { submission.code == ErrorCodes.INVALID_NAME },
-        )
+        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Disc(Glyph.ofGoals[icon] ?: Glyph.FLAG, shownColor, 56.dp)
+            LabeledField(
+                texts.goalName,
+                name,
+                { name = it },
+                "goal-name",
+                startsFocused = goal == null,
+                error =
+                    texts.required.takeIf { checked && name.isBlank() }
+                        ?: texts.errorInvalidName.takeIf { submission.code == ErrorCodes.INVALID_NAME },
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LabeledField(
                 texts.goalTarget,
@@ -266,5 +361,7 @@ private fun GoalDialog(
         } else {
             Muted(texts.goalAccountNote, size = 13.sp)
         }
+        ColorPicker(texts.color, (CATEGORY_COLORS + color).distinct(), color) { color = it }
+        IconPicker(texts.icon, texts.iconNames, icon, shownColor, Glyph.ofGoals) { icon = it }
     }
 }

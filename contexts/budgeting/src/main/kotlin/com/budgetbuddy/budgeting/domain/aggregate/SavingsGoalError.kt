@@ -11,6 +11,11 @@ sealed interface SavingsGoalError {
     /** The target is not positive, or what is saved is negative. */
     data object InvalidAmount : SavingsGoalError
 
+    /** A completed goal does not change until it is reopened. */
+    data object AlreadyCompleted : SavingsGoalError
+
+    data object NotCompleted : SavingsGoalError
+
     /** The day has already passed. */
     data object PastDate : SavingsGoalError
 }

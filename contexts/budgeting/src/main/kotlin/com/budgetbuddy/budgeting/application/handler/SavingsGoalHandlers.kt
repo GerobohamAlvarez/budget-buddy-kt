@@ -6,6 +6,7 @@ import java.time.LocalDate
 import com.budgetbuddy.budgeting.application.command.ChangeSavingsGoalCommand
 import com.budgetbuddy.budgeting.application.command.CreateSavingsGoalCommand
 import com.budgetbuddy.budgeting.application.command.DeleteSavingsGoalCommand
+import com.budgetbuddy.budgeting.application.port.GoalCompletion
 import com.budgetbuddy.budgeting.application.port.SavingsGoalRecord
 import com.budgetbuddy.budgeting.application.port.SavingsGoalView
 import com.budgetbuddy.budgeting.application.query.ListSavingsGoalsQuery
@@ -13,10 +14,12 @@ import com.budgetbuddy.budgeting.domain.aggregate.SavingsGoal
 import com.budgetbuddy.budgeting.domain.aggregate.SavingsGoalError
 import com.budgetbuddy.budgeting.domain.repository.SavingsGoalRepository
 import com.budgetbuddy.budgeting.events.SavingsGoalChanged
+import com.budgetbuddy.budgeting.events.SavingsGoalCompleted
 import com.budgetbuddy.budgeting.events.SavingsGoalCreated
 import com.budgetbuddy.budgeting.events.SavingsGoalDeleted
 import com.budgetbuddy.budgeting.events.SavingsGoalEvent
 import com.budgetbuddy.budgeting.events.SavingsGoalId
+import com.budgetbuddy.budgeting.events.SavingsGoalReopened
 import com.budgetbuddy.sharedkernel.application.CommandHandler
 import com.budgetbuddy.sharedkernel.application.Projection
 import com.budgetbuddy.sharedkernel.application.QueryHandler
@@ -66,7 +69,7 @@ class DeleteSavingsGoalHandler(
 }
 
 /** Null if there is none, or it belongs to another user. */
-private suspend fun SavingsGoalRepository.loadOwned(
+internal suspend fun SavingsGoalRepository.loadOwned(
     id: SavingsGoalId,
     userId: UserId,
 ): SavingsGoal? = load(id)?.takeIf { it.userId == userId }
@@ -92,6 +95,8 @@ class SavingsGoalProjectionHandler(
         when (event) {
             is SavingsGoalCreated -> view.save(event.userId, SavingsGoalRecord(id, event.details))
             is SavingsGoalChanged -> view.save(event.userId, SavingsGoalRecord(id, event.details))
+            is SavingsGoalCompleted -> view.complete(id, GoalCompletion(event.completedOn, event.saved))
+            is SavingsGoalReopened -> view.complete(id, null)
             is SavingsGoalDeleted -> view.remove(id)
         }
     }

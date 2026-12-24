@@ -6,11 +6,13 @@ import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 
 import com.budgetbuddy.budgeting.events.SavingsGoalChanged
+import com.budgetbuddy.budgeting.events.SavingsGoalCompleted
 import com.budgetbuddy.budgeting.events.SavingsGoalCreated
 import com.budgetbuddy.budgeting.events.SavingsGoalDeleted
 import com.budgetbuddy.budgeting.events.SavingsGoalDetails
 import com.budgetbuddy.budgeting.events.SavingsGoalEvent
 import com.budgetbuddy.budgeting.events.SavingsGoalId
+import com.budgetbuddy.budgeting.events.SavingsGoalReopened
 import com.budgetbuddy.sharedkernel.domain.Currency
 import com.budgetbuddy.sharedkernel.domain.Money
 import com.budgetbuddy.sharedkernel.domain.Outcome
@@ -53,6 +55,24 @@ class SavingsGoalTest : AggregateTest<SavingsGoal, SavingsGoalEvent>(SavingsGoal
             .`when` { it.change(trip.copy(dueOn = later.minusDays(5)), later) }
             .thenFailure(SavingsGoalError.PastDate)
         given(created).`when` { it.change(trip.copy(name = ""), today) }.thenFailure(SavingsGoalError.InvalidName)
+    }
+
+    @Test
+    fun `is completed, reached or not, and does not change until it is reopened`() {
+        val completed = SavingsGoalCompleted(id, ana, today, euros(100))
+        val reopened = SavingsGoalReopened(id, ana)
+        val more = trip.copy(saved = euros(100))
+        given(created).`when` { it.complete(euros(100), today) }.thenEvents(completed)
+        given(created).`when` { it.reopen() }.thenFailure(SavingsGoalError.NotCompleted)
+        given(created, completed)
+            .`when` { it.complete(euros(100), today) }
+            .thenFailure(SavingsGoalError.AlreadyCompleted)
+        given(created, completed).`when` { it.change(more, today) }.thenFailure(SavingsGoalError.AlreadyCompleted)
+        given(created, completed).`when` { it.delete() }.thenEvents(SavingsGoalDeleted(id, ana))
+        given(created, completed).`when` { it.reopen() }.thenEvents(reopened)
+        given(created, completed, reopened)
+            .`when` { it.change(more, today) }
+            .thenEvents(SavingsGoalChanged(id, ana, more))
     }
 
     @Test

@@ -6,6 +6,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import com.budgetbuddy.ledger.events.AccountId
+import com.budgetbuddy.ledger.events.Color
 import com.budgetbuddy.sharedkernel.domain.DomainEvent
 import com.budgetbuddy.sharedkernel.domain.Money
 import com.budgetbuddy.sharedkernel.domain.UserId
@@ -18,7 +19,10 @@ sealed interface SavingsGoalEvent : DomainEvent {
     val userId: UserId
 }
 
-/** With an account, what is saved is its balance; without one, it is [saved], that the user keeps up to date. */
+/**
+ * With an account, what is saved is its balance; without one, it is [saved], that the user keeps up to date.
+ * The goals created before they had an [icon] and a [color] have none.
+ */
 @Serializable
 data class SavingsGoalDetails(
     val name: String,
@@ -26,6 +30,8 @@ data class SavingsGoalDetails(
     @Contextual val dueOn: LocalDate,
     @Contextual val saved: Money,
     @Contextual val accountId: AccountId? = null,
+    val icon: GoalIcon? = null,
+    val color: Color? = null,
 ) : ValueObject
 
 @Serializable

@@ -3,11 +3,13 @@ package com.budgetbuddy.budgeting.domain.aggregate
 import java.time.LocalDate
 
 import com.budgetbuddy.budgeting.events.SavingsGoalChanged
+import com.budgetbuddy.budgeting.events.SavingsGoalCompleted
 import com.budgetbuddy.budgeting.events.SavingsGoalCreated
 import com.budgetbuddy.budgeting.events.SavingsGoalDeleted
 import com.budgetbuddy.budgeting.events.SavingsGoalDetails
 import com.budgetbuddy.budgeting.events.SavingsGoalEvent
 import com.budgetbuddy.budgeting.events.SavingsGoalId
+import com.budgetbuddy.budgeting.events.SavingsGoalReopened
 import com.budgetbuddy.sharedkernel.domain.AggregateRoot
 import com.budgetbuddy.sharedkernel.domain.Money
 import com.budgetbuddy.sharedkernel.domain.Outcome
@@ -22,6 +24,7 @@ class SavingsGoal private constructor() : AggregateRoot<SavingsGoalId, SavingsGo
     lateinit var userId: UserId
         private set
     private lateinit var details: SavingsGoalDetails
+    private var completed = false
     var deleted = false
         private set
 
@@ -65,10 +68,29 @@ class SavingsGoal private constructor() : AggregateRoot<SavingsGoalId, SavingsGo
         today: LocalDate,
     ): Outcome<SavingsGoalError, Unit> {
         if (deleted) return Outcome.Failure(SavingsGoalError.NotFound)
+        if (completed) return Outcome.Failure(SavingsGoalError.AlreadyCompleted)
         if (newDetails.dueOn < today && newDetails.dueOn != details.dueOn) {
             return Outcome.Failure(SavingsGoalError.PastDate)
         }
         return valid(newDetails).map { if (it != details) record(SavingsGoalChanged(id, userId, it)) }
+    }
+
+    /** Closes the goal, reached or not, with what is [saved] today. */
+    fun complete(
+        saved: Money,
+        today: LocalDate,
+    ): Outcome<SavingsGoalError, Unit> {
+        if (deleted) return Outcome.Failure(SavingsGoalError.NotFound)
+        if (completed) return Outcome.Failure(SavingsGoalError.AlreadyCompleted)
+        record(SavingsGoalCompleted(id, userId, today, saved))
+        return Outcome.Success(Unit)
+    }
+
+    fun reopen(): Outcome<SavingsGoalError, Unit> {
+        if (deleted) return Outcome.Failure(SavingsGoalError.NotFound)
+        if (!completed) return Outcome.Failure(SavingsGoalError.NotCompleted)
+        record(SavingsGoalReopened(id, userId))
+        return Outcome.Success(Unit)
     }
 
     fun delete(): Outcome<SavingsGoalError, Unit> {
@@ -91,6 +113,14 @@ class SavingsGoal private constructor() : AggregateRoot<SavingsGoalId, SavingsGo
 
             is SavingsGoalDeleted -> {
                 deleted = true
+            }
+
+            is SavingsGoalCompleted -> {
+                completed = true
+            }
+
+            is SavingsGoalReopened -> {
+                completed = false
             }
             // kordon:apply
         }

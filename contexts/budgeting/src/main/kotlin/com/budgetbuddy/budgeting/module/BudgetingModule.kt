@@ -5,12 +5,14 @@ import java.time.Clock
 import com.budgetbuddy.budgeting.application.handler.BudgetCategoryProjectionHandler
 import com.budgetbuddy.budgeting.application.handler.BudgetProjectionHandler
 import com.budgetbuddy.budgeting.application.handler.ChangeSavingsGoalHandler
+import com.budgetbuddy.budgeting.application.handler.CompleteSavingsGoalHandler
 import com.budgetbuddy.budgeting.application.handler.CreateSavingsGoalHandler
 import com.budgetbuddy.budgeting.application.handler.DeleteSavingsGoalHandler
 import com.budgetbuddy.budgeting.application.handler.DeletedCategoryHandler
 import com.budgetbuddy.budgeting.application.handler.GetBudgetProgressHandler
 import com.budgetbuddy.budgeting.application.handler.ListSavingsGoalsHandler
 import com.budgetbuddy.budgeting.application.handler.RemoveBudgetHandler
+import com.budgetbuddy.budgeting.application.handler.ReopenSavingsGoalHandler
 import com.budgetbuddy.budgeting.application.handler.SavingsGoalProjectionHandler
 import com.budgetbuddy.budgeting.application.handler.SetBudgetHandler
 import com.budgetbuddy.budgeting.application.handler.SpendingProjectionHandler
@@ -46,6 +48,8 @@ class BudgetingModule(
             CreateSavingsGoalHandler(savingsGoalRepository, clock),
             ChangeSavingsGoalHandler(savingsGoalRepository, clock),
             DeleteSavingsGoalHandler(savingsGoalRepository),
+            CompleteSavingsGoalHandler(savingsGoalRepository, clock),
+            ReopenSavingsGoalHandler(savingsGoalRepository),
             // kordon:command-handlers
         )
     override val queryHandlers: List<QueryHandler<*, *>> =

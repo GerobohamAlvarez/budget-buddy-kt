@@ -229,6 +229,8 @@ private val endpoints =
             ),
             Endpoint(Post, "/goals", "Creates a savings goal", schema<SavingsGoalRequest>(), schema<CreatedDto>()),
             Endpoint(Put, "/goals/{id}", "Changes a savings goal", schema<SavingsGoalRequest>()),
+            Endpoint(Post, "/goals/{id}/complete", "Completes a savings goal, reached or not"),
+            Endpoint(Post, "/goals/{id}/reopen", "Goes on with a completed savings goal"),
             Endpoint(Delete, "/goals/{id}", "Deletes a savings goal"),
             Endpoint(Get, "/funds", "Funds with their orders and their value", response = schema<PortfolioDto>()),
             Endpoint(Post, "/funds", "Creates a fund", schema<FundRequest>(), schema<CreatedDto>()),

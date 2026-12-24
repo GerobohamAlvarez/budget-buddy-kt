@@ -102,6 +102,8 @@ class PlanningApiTest : ApiTest() {
                 "POST /goals",
                 "PUT /goals/x",
                 "DELETE /goals/x",
+                "POST /goals/x/complete",
+                "POST /goals/x/reopen",
                 "GET /reports/summary",
                 "GET /reports/evolution",
                 "GET /reports/comparison",
@@ -286,6 +288,34 @@ class PlanningApiTest : ApiTest() {
             assertError(invalid, ErrorCodes.PAST_DATE) { ana.createSavingsGoal(request.copy(dueOn = "2020-01-01")) }
             ana.deleteSavingsGoal(id)
             assertEquals(emptyList(), ana.savingsGoals())
+        }
+
+    @Test
+    fun `a savings goal has its icon and colour, and keeps what was saved when it is completed`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            val eva = signedIn("eva")
+            val request =
+                SavingsGoalRequest("Trip", 90_000, today.plusMonths(4).toString(), 0, home.bank, "travel", "#be185d")
+            val id = ana.createSavingsGoal(request)
+            assertEquals("travel" to "#BE185D", ana.savingsGoals().single().run { icon to color })
+            assertError(invalid, ErrorCodes.INVALID_COLOR) { ana.createSavingsGoal(request.copy(color = "red")) }
+            assertError(HttpStatusCode.BadRequest, ErrorCodes.INVALID_REQUEST) {
+                ana.createSavingsGoal(request.copy(icon = "unicorn"))
+            }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.completeSavingsGoal(id) }
+            ana.completeSavingsGoal(id)
+            home.spend(3_000)
+            val done = ana.savingsGoals().single()
+            assertEquals(listOf(10_000L, 0L), done.run { listOf(savedMinor, monthlyMinor) })
+            assertEquals("completed" to today.toString(), done.run { status to completedOn })
+            assertError(conflict, ErrorCodes.CONFLICT) { ana.completeSavingsGoal(id) }
+            assertError(conflict, ErrorCodes.CONFLICT) { ana.changeSavingsGoal(id, request) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.reopenSavingsGoal(id) }
+            ana.reopenSavingsGoal(id)
+            assertEquals(7_000L to null, ana.savingsGoals().single().run { savedMinor to completedOn })
+            assertError(conflict, ErrorCodes.CONFLICT) { ana.reopenSavingsGoal(id) }
         }
 
     @Test

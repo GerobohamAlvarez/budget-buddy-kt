@@ -10,6 +10,7 @@ data class SavingsPlan(
     val savedMinor: Long,
     val dueOn: LocalDate,
     val today: LocalDate,
+    val completed: Boolean = false,
 ) {
     val leftMinor: Long get() = (targetMinor - savedMinor).coerceAtLeast(0)
 
@@ -19,6 +20,7 @@ data class SavingsPlan(
     val status: SavingsStatus
         get() =
             when {
+                completed -> SavingsStatus.COMPLETED
                 leftMinor == 0L -> SavingsStatus.REACHED
                 dueOn < today -> SavingsStatus.OVERDUE
                 else -> SavingsStatus.IN_PROGRESS
@@ -39,4 +41,7 @@ enum class SavingsStatus {
 
     /** The day has passed without reaching it. */
     OVERDUE,
+
+    /** The user is done with it, reached or not. */
+    COMPLETED,
 }

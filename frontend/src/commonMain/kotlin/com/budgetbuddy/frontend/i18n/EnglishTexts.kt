@@ -431,6 +431,9 @@ object EnglishTexts : Texts {
 
     override val iconNames =
         mapOf(
+            "flag" to "Goal",
+            "savings" to "Savings",
+            "shield" to "Protection",
             "food" to "Food",
             "home" to "Home",
             "leisure" to "Leisure",
@@ -603,6 +606,18 @@ object EnglishTexts : Texts {
     override fun goalCount(count: Int): String = if (count == 1) "1 goal" else "$count goals"
 
     override val goalDeleted = "Goal deleted"
+    override val completeGoal = "Complete"
+    override val completedGoals = "Completed"
+    override val goalCompleted = "Goal completed"
+    override val reopenGoal = "Reopen"
+    override val goalReopened = "Goal reopened"
+
+    override fun goalCompletedOn(
+        day: String,
+        saved: String,
+        target: String,
+    ): String = "Completed on $day · $saved of $target"
+
     override val errorPastDate = "That date has already passed."
     override val investments = "Investments"
     override val investmentsSubtitle = "Your funds, the orders you record and what they are worth"

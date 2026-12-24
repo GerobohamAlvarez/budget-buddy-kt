@@ -144,6 +144,8 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
   cero; los meses anteriores a la primera transacción no cuentan.
 - Un objetivo de ahorro está en `budgeting`. Lo ahorrado se apunta a mano o es el saldo de una cuenta; ese saldo lo une
   la API, porque es de `ledger`. Dos objetivos con la misma cuenta cuentan el mismo dinero.
+- Un objetivo se completa a mano, llegue o no a la meta. Guarda lo que había ese día, así gastar luego ese dinero no lo
+  cambia. Ya no pide ahorrar, y para corregirlo o borrarlo hay que reabrirlo.
 - Lo que hay que apartar al mes es lo que falta entre los meses que quedan, redondeado hacia arriba. El mes de la fecha
   no se cuenta, salvo que sea el actual.
 

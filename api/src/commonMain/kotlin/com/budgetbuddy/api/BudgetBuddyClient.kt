@@ -314,6 +314,14 @@ class BudgetBuddyClient(
         send(HttpMethod.Put, "/goals/$id", request)
     }
 
+    suspend fun completeSavingsGoal(id: String) {
+        post("/goals/$id/complete")
+    }
+
+    suspend fun reopenSavingsGoal(id: String) {
+        post("/goals/$id/reopen")
+    }
+
     suspend fun deleteSavingsGoal(id: String) {
         delete("/goals/$id")
     }

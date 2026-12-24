@@ -8,12 +8,15 @@ import org.junit.jupiter.api.Test
 
 import com.budgetbuddy.budgeting.application.command.BudgetingCommand
 import com.budgetbuddy.budgeting.application.command.ChangeSavingsGoalCommand
+import com.budgetbuddy.budgeting.application.command.CompleteSavingsGoalCommand
 import com.budgetbuddy.budgeting.application.command.CreateSavingsGoalCommand
 import com.budgetbuddy.budgeting.application.command.DeleteSavingsGoalCommand
 import com.budgetbuddy.budgeting.application.command.RemoveBudgetCommand
+import com.budgetbuddy.budgeting.application.command.ReopenSavingsGoalCommand
 import com.budgetbuddy.budgeting.application.command.SetBudgetCommand
 import com.budgetbuddy.budgeting.application.port.BudgetLevel
 import com.budgetbuddy.budgeting.application.port.BudgetProgress
+import com.budgetbuddy.budgeting.application.port.GoalCompletion
 import com.budgetbuddy.budgeting.application.query.BudgetingQuery
 import com.budgetbuddy.budgeting.application.query.GetBudgetProgressQuery
 import com.budgetbuddy.budgeting.application.query.ListSavingsGoalsQuery
@@ -149,6 +152,13 @@ class BudgetingContextTest :
             val linked = trip.copy(accountId = AccountId("bank"))
             assertFailure(SavingsGoalError.NotFound, dispatch(ChangeSavingsGoalCommand(ids[0], eva, linked)))
             assertSuccess(dispatch(ChangeSavingsGoalCommand(ids[0], ana, linked)))
+            assertSuccess(dispatch(CompleteSavingsGoalCommand(ids[1], ana, euros(50))))
+            assertEquals(
+                listOf(GoalCompletion(today, euros(50)), null),
+                ask(ListSavingsGoalsQuery(ana)).map { it.completion },
+            )
+            assertSuccess(dispatch(ReopenSavingsGoalCommand(ids[1], ana)))
+            assertEquals(listOf(null, null), ask(ListSavingsGoalsQuery(ana)).map { it.completion })
             assertFailure(SavingsGoalError.NotFound, dispatch(DeleteSavingsGoalCommand(ids[1], eva)))
             assertSuccess(dispatch(DeleteSavingsGoalCommand(ids[1], ana)))
             assertEquals(listOf(linked), ask(ListSavingsGoalsQuery(ana)).map { it.details })

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -344,13 +345,17 @@ class PlanningScreensTest {
             val trip = SavingsGoalDto("trip", "Viaje", 90_000, "2027-06-30", 10_000, 11, 13_334, "in_progress")
             val car = trip.copy(id = "car", name = "Coche", status = "reached", monthlyMinor = 0, accountId = "bank")
             val old = trip.copy(id = "old", name = "Sofá", dueOn = "2026-01-01", status = "overdue", monthlyMinor = 0)
+            val done = car.copy(id = "done", name = "Moto", status = "completed", completedOn = "2026-11-02")
             val server =
                 server(
                     "/goals",
-                    "GET /api/goals" to { json(listOf(trip, car, old)) },
+                    "GET /api/goals" to { json(listOf(trip, car, old, done)) },
                     "POST /api/goals" to { json(CreatedDto("new")) },
                     "PUT /api/goals/trip" to { "" },
                     "DELETE /api/goals/trip" to { "" },
+                    "POST /api/goals/car/complete" to { "" },
+                    "POST /api/goals/car/reopen" to { "" },
+                    "POST /api/goals/done/reopen" to { "" },
                 )
             setContent { App(server.platform) }
             text("plan-Viaje", "Aparta 133,34 € al mes")
@@ -363,12 +368,14 @@ class PlanningScreensTest {
             onNodeWithTag("goal-name").performTextInput("Casa")
             onNodeWithTag("goal-target").performTextInput("5000")
             onNodeWithTag("goal-due").performTextInput("31/12/2027")
+            onNodeWithTag("color-#BE185D").performScrollTo().performClick()
+            onNodeWithTag("icon-home").performScrollTo().performClick()
             choose("goal-account", "bank")
             onNodeWithTag("goal-saved").assertDoesNotExist()
             click("dialog-submit")
             waitUntil { server.sent("GET /api/goals").size == 2 }
             assertEquals(
-                SavingsGoalRequest("Casa", 500_000, "2027-12-31", 0, "bank"),
+                SavingsGoalRequest("Casa", 500_000, "2027-12-31", 0, "bank", "home", "#BE185D"),
                 server.body("POST /api/goals"),
             )
             click("edit-Viaje")
@@ -380,6 +387,13 @@ class PlanningScreensTest {
             click("dialog-delete")
             click("undo")
             waitUntil { server.sent("POST /api/goals").size == 2 }
+            onNodeWithTag("plan-Moto").assertDoesNotExist()
+            click("complete-Coche")
+            waitUntil { server.sent("POST /api/goals/car/complete").size == 1 }
+            click("undo")
+            waitUntil { server.sent("POST /api/goals/car/reopen").size == 1 }
+            click("reopen-Moto")
+            waitUntil { server.sent("POST /api/goals/done/reopen").size == 1 }
         }
 
     @Test

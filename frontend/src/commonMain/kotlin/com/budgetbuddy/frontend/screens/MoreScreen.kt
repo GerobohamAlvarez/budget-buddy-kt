@@ -50,7 +50,7 @@ fun MoreScreen(state: AppState) {
                     accounts.await().count { !it.archived },
                     categories.await().size,
                     pending.await().total,
-                    goals.await().size,
+                    goals.await().count { it.completedOn == null },
                     funds.await().funds.size,
                 )
             }
