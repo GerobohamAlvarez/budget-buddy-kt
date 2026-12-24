@@ -17,6 +17,7 @@ import kotlinx.serialization.serializer
 
 import io.ktor.http.HttpMethod
 
+import com.budgetbuddy.api.AboutUserDto
 import com.budgetbuddy.api.AccessTokenDto
 import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.BudgetDto
@@ -26,6 +27,7 @@ import com.budgetbuddy.api.ColorRequest
 import com.budgetbuddy.api.CreatedDto
 import com.budgetbuddy.api.ErrorDto
 import com.budgetbuddy.api.EvolutionMonthDto
+import com.budgetbuddy.api.FinancialOverviewResponse
 import com.budgetbuddy.api.ForecastResponse
 import com.budgetbuddy.api.FundRequest
 import com.budgetbuddy.api.HealthDto
@@ -51,6 +53,7 @@ import com.budgetbuddy.api.PriceDto
 import com.budgetbuddy.api.PricesFileRequest
 import com.budgetbuddy.api.PricesPreviewDto
 import com.budgetbuddy.api.ProfileDto
+import com.budgetbuddy.api.ProposalDto
 import com.budgetbuddy.api.ReassignRequest
 import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.RecurrenceRequest
@@ -62,6 +65,7 @@ import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.SavingsGoalDto
 import com.budgetbuddy.api.SavingsGoalRequest
 import com.budgetbuddy.api.SessionDto
+import com.budgetbuddy.api.SpendingReviewDto
 import com.budgetbuddy.api.SplitDto
 import com.budgetbuddy.api.SplitRequest
 import com.budgetbuddy.api.StatementPreviewDto
@@ -136,6 +140,21 @@ private val endpoints =
             ),
             Endpoint(Delete, "/me/tokens", "Revokes every token"),
             Endpoint(Delete, "/me/tokens/{id}", "Revokes a token"),
+            Endpoint(
+                Get,
+                "/me/about",
+                "What the user says about their life",
+                response = schema<AboutUserDto>(),
+            ),
+            Endpoint(Put, "/me/about", "Changes what the user says about their life", schema<AboutUserDto>()),
+            Endpoint(
+                Get,
+                "/me/proposals",
+                "Changes of assistants that wait for the user",
+                response = listOfSchema<ProposalDto>(),
+            ),
+            Endpoint(Post, "/me/proposals/{id}/approve", "Makes the change of a proposal"),
+            Endpoint(Delete, "/me/proposals/{id}", "Discards a proposal"),
             Endpoint(Get, "/me/mcp-calls", "Last calls of assistants", response = listOfSchema<McpCallDto>()),
             Endpoint(Get, "/accounts", "Accounts with their balance", response = listOfSchema<AccountDto>()),
             Endpoint(Post, "/accounts", "Opens an account", schema<NewAccountRequest>(), schema<CreatedDto>()),
@@ -306,6 +325,18 @@ private val endpoints =
                 "What happened between two days, against what happened between other two",
                 response = schema<PeriodReportDto>(),
                 query = listOf("from", "to", "againstFrom", "againstTo"),
+            ),
+            Endpoint(
+                Get,
+                "/reports/overview",
+                "What a usual month is like",
+                response = schema<FinancialOverviewResponse>(),
+            ),
+            Endpoint(
+                Get,
+                "/reports/to-review",
+                "Expenses that are worth a look",
+                response = schema<SpendingReviewDto>(),
             ),
             Endpoint(Get, "/reports/forecast", "Balance expected in December", response = schema<ForecastResponse>()),
             Endpoint(Get, "/rules", "Categorization rules", response = listOfSchema<RuleDto>()),

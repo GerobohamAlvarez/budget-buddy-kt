@@ -164,7 +164,7 @@ private suspend fun ApplicationCall.recurrenceData(backend: Backend): Recurrence
     )
 }
 
-private fun RecurrenceRecord.toDto() =
+internal fun RecurrenceRecord.toDto() =
     RecurrenceDto(
         recurrenceId.value,
         details.accountId.value,

@@ -19,6 +19,8 @@ import com.budgetbuddy.api.CategoryComparisonDto
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.CategorySpendingDto
 import com.budgetbuddy.api.EvolutionMonthDto
+import com.budgetbuddy.api.FinancialOverviewDto
+import com.budgetbuddy.api.FinancialOverviewResponse
 import com.budgetbuddy.api.ForecastDto
 import com.budgetbuddy.api.ForecastResponse
 import com.budgetbuddy.api.FundDto
@@ -37,10 +39,14 @@ import com.budgetbuddy.api.PeriodSpendingDto
 import com.budgetbuddy.api.PortfolioDto
 import com.budgetbuddy.api.PortfolioPointDto
 import com.budgetbuddy.api.PriceDto
+import com.budgetbuddy.api.ProposalDetailDto
+import com.budgetbuddy.api.ProposalDto
 import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.SaleDto
 import com.budgetbuddy.api.SavingsGoalDto
 import com.budgetbuddy.api.SoldLotDto
+import com.budgetbuddy.api.SpendingReviewDto
+import com.budgetbuddy.api.SpendingToReviewDto
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionPageDto
 import com.budgetbuddy.api.WorthPointDto
@@ -202,6 +208,45 @@ class StillScreensTest {
                             },
                         )
                     },
+                "GET /api/reports/to-review" to
+                    {
+                        val item =
+                            SpendingToReviewDto("repeated", "Cuota", categories[1], 1_299, null, 9, "2026-12-05", 1)
+                        json(SpendingReviewDto(List(20) { item }, 1_299))
+                    },
+                "GET /api/me/proposals" to
+                    {
+                        json(
+                            List(5) {
+                                ProposalDto(
+                                    "p$it",
+                                    "Claude",
+                                    "categorize_transactions",
+                                    "2026-12-23T10:15:00Z",
+                                    listOf(ProposalDetailDto("category", "Casa")),
+                                    List(9) { id -> transaction(id, "paid") },
+                                )
+                            },
+                        )
+                    },
+                "GET /api/reports/overview" to
+                    {
+                        val month = MonthAmountsDto("2026-08", 0, 0)
+                        val overview =
+                            FinancialOverviewDto(
+                                "2026-01",
+                                "2026-11",
+                                210_000,
+                                160_000,
+                                1,
+                                1,
+                                1,
+                                30,
+                                month,
+                                emptyList(),
+                            )
+                        json(FinancialOverviewResponse(overview))
+                    },
                 "GET /api/rules" to { "[]" },
                 "GET /api/me/tokens" to {
                     json(
@@ -291,7 +336,7 @@ class StillScreensTest {
     fun `categories stay still`() = page("/categories", "edit-Categoría 1")
 
     @Test
-    fun `recurring transactions stay still`() = page("/recurring", "confirm-all")
+    fun `recurring transactions stay still`() = page("/recurring", "confirm-all", "review")
 
     @Test
     fun `budgets stay still`() = page("/budgets", "budget-Categoría 1")
@@ -315,7 +360,7 @@ class StillScreensTest {
     fun `the password of the backups fits`() = dialog("/profile", "tab-backups", "encrypt-backups")
 
     @Test
-    fun `the profile stays still`() = page("/profile", "profile-save", "password", "assistants", "backups")
+    fun `the profile stays still`() = page("/profile", "profile-save", "about", "password", "assistants", "backups")
 
     @Test
     fun `the way in stays still`() =

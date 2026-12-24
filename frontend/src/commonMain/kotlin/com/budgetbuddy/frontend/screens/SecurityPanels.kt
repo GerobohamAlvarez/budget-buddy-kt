@@ -4,6 +4,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
@@ -27,6 +28,7 @@ import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.McpCallDto
 import com.budgetbuddy.api.NewTokenRequest
 import com.budgetbuddy.api.PasswordRequest
+import com.budgetbuddy.api.ProposalDto
 import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
@@ -42,6 +44,7 @@ import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.Glyph
+import com.budgetbuddy.frontend.ui.GlyphIcon
 import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
@@ -117,6 +120,7 @@ fun PasswordPanel(
 private class AssistantsData(
     val tokens: List<AccessTokenDto>,
     val calls: List<McpCallDto>,
+    val proposals: List<ProposalDto>,
 )
 
 /** The personal tokens for assistants and what they have done with them. */
@@ -150,7 +154,7 @@ fun AssistantsPanel(state: AppState) {
                     texts.expiredDay(formats.date(token.expiresOn))
                 }
             val badge: @Composable () -> Unit = {
-                Badge(texts.scope(token.scope), if (token.scope == "read") Tone.NEUTRAL else Tone.INFO)
+                Badge(texts.scope(token.scope), if (token.scope == "read_write") Tone.INFO else Tone.NEUTRAL)
             }
             ListRow(
                 token.name,
@@ -183,13 +187,16 @@ fun AssistantsPanel(state: AppState) {
         coroutineScope {
             val tokens = async { state.api.accessTokens().also { all -> names = all.map { it.name } } }
             val calls = async { state.api.mcpCalls() }
-            AssistantsData(tokens.await(), calls.await())
+            val proposals = async { state.api.proposals() }
+            AssistantsData(tokens.await(), calls.await(), proposals.await())
         }
     }
     if (narrow) {
         Panel(title = texts.assistants, action = add) {
             Muted(texts.assistantsNote)
+            AiWarning()
             Loaded(state, version, load = load) { data ->
+                ProposalList(state, data.proposals) { version++ }
                 listed(data)
                 HorizontalDivider(color = LocalPalette.current.track)
                 CellText(texts.lastCalls, weight = FontWeight.SemiBold)
@@ -202,12 +209,20 @@ fun AssistantsPanel(state: AppState) {
                 1f to {
                     Panel(it, texts.assistants, add, scrolls = true) {
                         Muted(texts.assistantsNote)
+                        AiWarning()
                         listed(data)
                     }
                 },
                 1f to {
-                    Panel(it, texts.lastCalls, spacing = 4.dp, scrolls = true) {
-                        if (data.calls.isEmpty()) Muted(texts.noCalls) else CallList(state, data.calls)
+                    Column(it, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        if (data.proposals.isNotEmpty()) {
+                            Panel(Modifier.weight(2f), texts.proposals, scrolls = true) {
+                                ProposalList(state, data.proposals) { version++ }
+                            }
+                        }
+                        Panel(Modifier.weight(1f), texts.lastCalls, spacing = 4.dp, scrolls = true) {
+                            if (data.calls.isEmpty()) Muted(texts.noCalls) else CallList(state, data.calls)
+                        }
                     }
                 },
                 fills = true,
@@ -246,7 +261,35 @@ fun AssistantsPanel(state: AppState) {
     }
 }
 
-private fun Texts.scope(scope: String) = if (scope == "read") scopeRead else scopeWrite
+/** What happens with the data once an assistant has them is not in the hands of the app. */
+@Composable
+private fun AiWarning() {
+    Row(Modifier.testTag("ai-warning"), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        GlyphIcon(Glyph.WARNING, 20.dp, LocalPalette.current.warning)
+        Muted(LocalTexts.current.aiWarning, Modifier.weight(1f), size = 13.sp)
+    }
+}
+
+private fun Texts.scope(scope: String) = scopes.firstOrNull { it.first == scope }?.second ?: scope
+
+private val Texts.scopes: List<Pair<String, String>>
+    get() =
+        listOf(
+            ADVICE to scopeAdvice,
+            "read" to scopeRead,
+            "propose" to scopePropose,
+            "read_write" to scopeWrite,
+        )
+
+private fun Texts.scopeNote(scope: String) =
+    when (scope) {
+        ADVICE -> scopeAdviceNote
+        "read" -> scopeReadNote
+        "propose" -> scopeProposeNote
+        else -> scopeWriteNote
+    }
+
+private const val ADVICE = "advice"
 
 @Composable
 private fun CallList(
@@ -297,6 +340,8 @@ private fun NewTokenDialog(
                 assistant,
                 {
                     if (name == freeName(assistant)) name = freeName(it)
+                    // What a small model can manage, and the least it can break if a text tricks it.
+                    if (it == Assistant.LM_STUDIO) scope = ADVICE
                     assistant = it
                 },
                 "token-assistant",
@@ -310,11 +355,13 @@ private fun NewTokenDialog(
             )
             SelectField(
                 texts.scope,
-                listOf("read" to texts.scopeRead, "read_write" to texts.scopeWrite),
+                texts.scopes,
                 scope,
                 { scope = it },
                 "token-scope",
             )
+            Muted(texts.scopeNote(scope), size = 13.sp)
+            AiWarning()
         }
     } else {
         FormDialog(texts.yourToken, submission, onClose, onClose, texts.done, onlyInforms = true, wide = true) {
@@ -325,6 +372,7 @@ private fun NewTokenDialog(
                     Assistant.CLAUDE_CODE -> texts.connectClaudeCode
                     Assistant.CLAUDE_DESKTOP -> texts.connectClaudeDesktop
                     Assistant.CODEX -> texts.connectCodex
+                    Assistant.LM_STUDIO -> texts.connectLmStudio
                 },
             )
             CopyField(assistant.label, assistant.setup(state.mcpUrl, token), "issued-command", state::copy)

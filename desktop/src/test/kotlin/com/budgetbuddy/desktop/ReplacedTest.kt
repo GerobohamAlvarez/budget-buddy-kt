@@ -2,6 +2,7 @@ package com.budgetbuddy.desktop
 
 import java.io.File
 import java.sql.DriverManager
+import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFails
@@ -34,10 +35,18 @@ class ReplacedTest {
     fun `without its programs the database ends and loses nothing`() {
         fun postgres(programs: File) = LocalPostgres(programs, File(folder, "data"), File(folder, "logs"), "secret")
 
+        // A process that was being born when the database ended can keep its port, and nobody answers there.
+        val access =
+            Properties().apply {
+                put("user", LocalPostgres.USER)
+                put("password", "secret")
+                put("socketTimeout", "10")
+            }
+
         fun query(
             url: String,
             sql: String,
-        ) = DriverManager.getConnection(url, LocalPostgres.USER, "secret").use { connection ->
+        ) = DriverManager.getConnection(url, access).use { connection ->
             connection.createStatement().use { statement ->
                 if (statement.execute(sql)) statement.resultSet.run { next().let { getInt(1) } } else null
             }

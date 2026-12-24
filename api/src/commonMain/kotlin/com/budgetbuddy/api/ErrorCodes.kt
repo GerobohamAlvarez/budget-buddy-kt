@@ -54,4 +54,7 @@ object ErrorCodes {
     const val EXECUTED_AFTER_SETTLED = "executed_after_settled"
     const val NOT_ENOUGH_UNITS = "not_enough_units"
     const val ORDER_REPEATED = "order_repeated"
+
+    const val INVALID_ABOUT = "invalid_about"
+    const val TOO_MANY_PROPOSALS = "too_many_proposals"
 }

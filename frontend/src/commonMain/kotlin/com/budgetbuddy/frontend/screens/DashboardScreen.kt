@@ -136,6 +136,7 @@ private class DashboardData(
     override val accounts: List<AccountDto>,
     override val categories: List<CategoryDto>,
     val comparison: MonthComparisonDto,
+    val proposals: Int,
 ) : Recordable
 
 @Composable
@@ -215,6 +216,7 @@ private suspend fun AppState.loadDashboard(month: String): DashboardData =
         val accounts = async { api.accounts() }
         val categories = async { api.categories() }
         val comparison = async { api.comparison(month) }
+        val proposals = async { api.proposals().size }
         DashboardData(
             summary.await(),
             budgets.await(),
@@ -225,6 +227,7 @@ private suspend fun AppState.loadDashboard(month: String): DashboardData =
             accounts.await(),
             categories.await(),
             comparison.await(),
+            proposals.await(),
         )
     }
 
@@ -238,6 +241,7 @@ private fun Overview(
     if (LocalNarrow.current) {
         val whole = Modifier.fillMaxWidth()
         MoneyPanel(state, month, data, whole)
+        ProposalsNotice(state, data.proposals)
         PendingSummary(state, data.pending, onChange = onChange)
         SummaryCards(data.summary)
         Alerts(state, data.budgets)
@@ -291,10 +295,15 @@ private fun General(
         }
         StillPage(Modifier.width(290.dp).fillMaxHeight(), tag = "notices") {
             val alerts = data.budgets.any { it.tone() != Tone.GOOD }
+            ProposalsNotice(state, data.proposals)
             PendingSummary(state, data.pending, if (alerts) 1 else SHOWN_PENDING, onChange)
-            Alerts(state, data.budgets)
+            Alerts(state, data.budgets, if (data.proposals > 0) 1 else SHOWN_ALERTS)
             // The chart has it too.
-            if (!alerts || data.pending.isEmpty()) ForecastPanel(data.forecast, Modifier.fillsPage(170.dp))
+            if (data.proposals == 0 &&
+                (!alerts || data.pending.isEmpty())
+            ) {
+                ForecastPanel(data.forecast, Modifier.fillsPage(170.dp))
+            }
         }
     }
 }
@@ -489,23 +498,44 @@ private fun PendingSummary(
     }
 }
 
+/** Only if there are some: the way to what assistants want to change. */
+@Composable
+private fun ProposalsNotice(
+    state: AppState,
+    count: Int,
+) {
+    if (count == 0) return
+    val text = LocalTexts.current.proposalsWaiting(count)
+    Panel {
+        LinkButton(
+            text,
+            {
+                state.tabs[Page.PROFILE] = ASSISTANTS
+                state.open(Page.PROFILE)
+            },
+            "all-proposals",
+        )
+    }
+}
+
 /** The budgets nearest to their limit or furthest over it, and the way to the rest. */
 @Composable
 private fun Alerts(
     state: AppState,
     budgets: List<BudgetDto>,
+    most: Int = SHOWN_ALERTS,
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
     val alerts = budgets.filter { it.tone() != Tone.GOOD }.sortedByDescending { it.percentage }
     if (alerts.isEmpty()) return
     val more: @Composable () -> Unit = {
-        if (alerts.size > SHOWN_ALERTS) {
+        if (alerts.size > most) {
             LinkButton(texts.seeAllOf(alerts.size), { state.open(Page.BUDGETS) }, "all-alerts")
         }
     }
     Panel(title = texts.alerts, action = more, spacing = 4.dp) {
-        alerts.take(SHOWN_ALERTS).forEach { budget ->
+        alerts.take(most).forEach { budget ->
             val name = budget.category.name
             val over = budget.spentMinor - budget.limitMinor
             val what = if (over > 0) texts.exceededBy(formats.money(over)) else texts.reached(budget.percentage)

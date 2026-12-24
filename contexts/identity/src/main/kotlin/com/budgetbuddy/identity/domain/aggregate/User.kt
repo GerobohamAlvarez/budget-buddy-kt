@@ -1,5 +1,7 @@
 package com.budgetbuddy.identity.domain.aggregate
 
+import com.budgetbuddy.identity.events.AboutUser
+import com.budgetbuddy.identity.events.AboutUserChanged
 import com.budgetbuddy.identity.events.Email
 import com.budgetbuddy.identity.events.PasswordHash
 import com.budgetbuddy.identity.events.PasswordSet
@@ -27,9 +29,17 @@ class User private constructor() : AggregateRoot<UserId, UserEvent>() {
 
     private lateinit var name: String
     private lateinit var preferences: Preferences
+    private var about = AboutUser()
 
     companion object {
         const val MAX_NAME_LENGTH = 80
+        private const val MAX_NOTE_LENGTH = 500
+        private const val MAX_MINOR = 1_000_000_000_000
+        private val PEOPLE = 1..20
+        private val CUSHION = 0..60
+
+        /** From 0 to 100 %. */
+        private val INTEREST = 0..10_000
 
         /** Creates a new user. The password was already checked with `PasswordPolicy` and hashed. */
         fun register(
@@ -83,6 +93,22 @@ class User private constructor() : AggregateRoot<UserId, UserEvent>() {
         return Outcome.Success(Unit)
     }
 
+    fun changeAbout(changed: AboutUser): Outcome<UserError, Unit> {
+        val trimmed = changed.copy(note = changed.note.trim())
+        if (!trimmed.isValid()) return Outcome.Failure(UserError.InvalidAbout)
+        if (trimmed != about) record(AboutUserChanged(id, trimmed))
+        return Outcome.Success(Unit)
+    }
+
+    private fun AboutUser.isValid(): Boolean =
+        (people ?: 1) in PEOPLE &&
+            (dependents ?: 0) in 0 until (people ?: PEOPLE.last) &&
+            (debtMinor ?: 0) in 0..MAX_MINOR &&
+            (debtMonthlyMinor ?: 0) in 0..MAX_MINOR &&
+            (debtInterest ?: 0) in INTEREST &&
+            (cushionMonths ?: 0) in CUSHION &&
+            note.length <= MAX_NOTE_LENGTH
+
     override fun apply(event: UserEvent) {
         when (event) {
             is UserRegistered -> {
@@ -99,6 +125,10 @@ class User private constructor() : AggregateRoot<UserId, UserEvent>() {
 
             is PreferencesChanged -> {
                 preferences = event.preferences
+            }
+
+            is AboutUserChanged -> {
+                about = event.about
             }
             // kordon:apply
         }

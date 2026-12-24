@@ -18,9 +18,11 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.encodedPath
 import io.ktor.http.headersOf
 
+import com.budgetbuddy.api.AboutUserDto
 import com.budgetbuddy.api.ApiJson
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.ErrorDto
+import com.budgetbuddy.api.FinancialOverviewResponse
 import com.budgetbuddy.api.PreferencesDto
 import com.budgetbuddy.api.ProfileDto
 
@@ -40,7 +42,13 @@ class FakeServer(
     vararg routes: Pair<String, () -> String>,
 ) {
     val answers =
-        mutableMapOf("GET /api/me" to { json(ProfileDto("ana@example.com", "Ana", PreferencesDto(), false)) }, *routes)
+        mutableMapOf(
+            "GET /api/me" to { json(ProfileDto("ana@example.com", "Ana", PreferencesDto(), false)) },
+            "GET /api/me/about" to { json(AboutUserDto()) },
+            "GET /api/me/proposals" to { "[]" },
+            "GET /api/reports/overview" to { json(FinancialOverviewResponse(null)) },
+            *routes,
+        )
 
     /** `METHOD /api/path` that fail, with their code. */
     val failures = mutableMapOf<String, String>()

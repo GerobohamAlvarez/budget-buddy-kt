@@ -21,6 +21,10 @@ class McpTool(
     val description: String,
     /** Changes data, so it needs a `read_write` token. None of them deletes. */
     val writes: Boolean = false,
+    /** One of the few of an `advice` token. It gives figures already worked out, and hardly any text of others. */
+    val advises: Boolean = false,
+    /** What it changes always waits for the user, even with a `read_write` token. */
+    val alwaysProposes: Boolean = false,
     val parameters: List<McpParameter> = emptyList(),
     val run: suspend McpRequest.() -> JsonObject,
 )

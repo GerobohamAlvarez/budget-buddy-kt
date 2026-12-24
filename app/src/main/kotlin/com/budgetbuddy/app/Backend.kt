@@ -3,6 +3,7 @@ package com.budgetbuddy.app
 import java.time.Clock
 
 import com.budgetbuddy.app.mcp.McpCallLog
+import com.budgetbuddy.app.mcp.McpProposals
 import com.budgetbuddy.app.persistence.JdbcAccessTokenView
 import com.budgetbuddy.app.persistence.JdbcBudgetView
 import com.budgetbuddy.app.persistence.JdbcInvestmentsView
@@ -76,6 +77,7 @@ class Backend(
     val queryBus: QueryBus = InProcessQueryBus()
     val tokens = JwtTokens(config.jwtSecret, clock)
     val mcpCalls = McpCallLog(database, clock)
+    val mcpProposals = McpProposals(database, clock)
 
     /** Generates the due occurrences of the recurrences of every user. */
     val dailyJob = DailyJob("recurrences", clock) { generateDueOccurrences() }

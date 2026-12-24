@@ -217,7 +217,8 @@ object SpanishTexts : Texts {
     override fun over(amount: String): String = "Te pasas en $amount"
 
     override val budgetsNote = "No acumulan lo que sobra. Te avisamos al llegar al 80 % y al 100 %."
-    override val noBudgetsNote = "Pon un límite a lo que gastas al mes en una categoría y te avisamos antes de pasarte."
+    override val noBudgetsNote =
+        "Pon un límite a lo que gastas al mes en una categoría y te avisamos antes de pasarte."
     override val allBudgeted = "Todas tus categorías de gasto tienen ya presupuesto."
     override val removeBudget = "Quitar"
     override val recurringSubtitle = "Recibos y nóminas que se repiten"
@@ -324,7 +325,7 @@ object SpanishTexts : Texts {
     override val passwordChanged = "Contraseña cambiada"
     override val assistants = "Asistentes (MCP)"
     override val assistantsNote =
-        "Con un token, un asistente como Claude o Codex consulta tus datos y, si quieres, registra transacciones. " +
+        "Con un token, un asistente (Claude, Codex o una IA local) consulta tus datos y, si quieres, los cambia. " +
             "Nunca borra."
     override val newToken = "Nuevo token"
     override val tokenName = "Para qué es"
@@ -993,4 +994,150 @@ object SpanishTexts : Texts {
     override val trayDownNote = "Tus datos han dejado de responder. Se están volviendo a abrir."
     override val trayBack = "Tus datos vuelven a funcionar. Si algo no se guardó, repítelo."
     override val trayStillOpen = "Sigue abierta aquí, junto al reloj, para tus asistentes y las copias."
+
+    override val tabAbout = "Sobre ti"
+    override val aboutNote = "Todo es opcional. Sirve para que un asistente te aconseje sin tener que adivinar."
+    override val peopleAtHome = "Personas en casa"
+    override val dependents = "Dependen de ti"
+    override val housing = "Vivienda"
+    override val work = "Trabajo"
+    override val notSaid = "Sin decir"
+    override val debtTotal = "Deudas en total"
+    override val debtMonthly = "Pagas al mes"
+    override val debtInterest = "Interés (%)"
+    override val cushionWanted = "Colchón, en meses"
+    override val aboutFreeNote = "Algo más que deba saber"
+    override val aboutFreeHint = "Por ejemplo: el gimnasio no lo quiero dejar"
+    override val shareAbout = "Compartirlo con mis asistentes"
+    override val shareAboutNote = "Si tu asistente funciona por internet, estos datos le llegan a su empresa."
+    override val yourFigures = "Lo que dicen tus números"
+    override val usualIncome = "Ingresos al mes"
+    override val usualExpense = "Gastos al mes"
+    override val usualSaving = "Ahorro al mes"
+    override val repeatsMonthly = "Se repite cada mes"
+    override val availableNow = "Disponible en cuentas"
+    override val cushionNow = "Te duraría"
+    override val noFigures = "Aún no hay transacciones con las que calcular."
+    override val tabScheduled = "Programadas"
+    override val aiWarning =
+        "Tu proveedor de IA puede ver, guardar o usar los datos que consulte tu asistente. Budget Buddy no " +
+            "controla qué hace con ellos: úsalo con cuidado y bajo tu responsabilidad."
+    override val toReview = "A revisar"
+    override val toReviewNote = "Gastos del último año que quizá te puedas ahorrar. Son sospechas: tú decides."
+    override val nothingToReview = "Nada que revisar"
+    override val nothingToReviewNote =
+        "Aquí salen suscripciones, subidas de precio, comisiones y posibles cobros repetidos."
+    override val scopeAdvice = "Solo consejos"
+    override val scopePropose = "Propone y tú apruebas"
+    override val scopeAdviceNote =
+        "Unas pocas herramientas con las cuentas ya hechas. No puede cambiar nada. Lo mejor " +
+            "para una IA local."
+    override val scopeReadNote = "Consulta todos tus movimientos. No puede cambiar nada."
+    override val scopeProposeNote = "Consulta todo. Lo que quiera cambiar espera aquí a que lo apruebes."
+    override val scopeWriteNote = "Consulta y cambia tus datos sin preguntarte en la app. Nunca borra."
+    override val connectLmStudio =
+        "En LM Studio, abre mcp.json y añade esto. Si ya tienes otros servidores, copia solo " +
+            "la parte de budget-buddy. En ese chat, apaga las herramientas que abren páginas web: " +
+            "un texto malicioso podría usarlas para sacar tus datos."
+    override val proposals = "Propuestas por aprobar"
+    override val proposalsNote = "Nada de esto se ha cambiado todavía."
+    override val approve = "Aprobar"
+    override val discard = "Descartar"
+    override val proposalApproved = "Cambio aprobado"
+    override val proposalDiscarded = "Propuesta descartada"
+    override val errorAbout = "Revisa los números: alguno no puede ser. La nota admite hasta 500 caracteres."
+    override val errorTooManyProposals = "Hay demasiadas propuestas esperando."
+    override val housingNames =
+        mapOf(
+            "rent" to "Alquiler",
+            "mortgage" to "Hipoteca",
+            "owned" to "Pagada",
+            "with_others" to "Con familia u otros",
+        )
+    override val workNames =
+        mapOf(
+            "permanent" to "Fijo",
+            "temporary" to "Temporal",
+            "self_employed" to "Por cuenta propia",
+            "student" to "Estudio",
+            "unemployed" to "En paro",
+            "retired" to "Jubilación",
+        )
+    override val toolNames =
+        mapOf(
+            "record_expense" to "Apuntar un gasto",
+            "record_income" to "Apuntar un ingreso",
+            "categorize_transaction" to "Cambiar de categoría",
+            "categorize_transactions" to "Cambiar varias de categoría",
+            "mark_recurring_paid" to "Confirmar un pago pendiente",
+            "convert_transaction" to "Convertir un movimiento",
+            "create_transfer" to "Apuntar una transferencia",
+            "update_transfer" to "Cambiar una transferencia",
+            "create_category" to "Crear una categoría",
+            "create_rule" to "Crear una regla",
+            "set_opening_balance" to "Cambiar el saldo inicial",
+            "propose_about_user" to "Cambiar «Sobre ti»",
+        )
+    override val argumentNames =
+        mapOf(
+            "amountMinor" to "Importe",
+            "account" to "Cuenta",
+            "fromAccount" to "Desde",
+            "toAccount" to "A",
+            "otherAccount" to "Otra cuenta",
+            "category" to "Categoría",
+            "description" to "Descripción",
+            "date" to "Fecha",
+            "name" to "Nombre",
+            "kind" to "Tipo",
+            "to" to "Convertir en",
+            "text" to "Texto",
+            "applyToExisting" to "Aplicar a las que ya hay",
+            "color" to "Color",
+            "icon" to "Icono",
+            "people" to "Personas en casa",
+            "dependents" to "Dependen de ti",
+            "housing" to "Vivienda",
+            "work" to "Trabajo",
+            "debtMinor" to "Deudas en total",
+            "debtMonthlyMinor" to "Pagas al mes",
+            "cushionMonths" to "Colchón, en meses",
+        )
+    override val valueNames =
+        mapOf(
+            "expense" to "Gasto",
+            "income" to "Ingreso",
+            "transfer" to "Transferencia",
+            "true" to "Sí",
+            "false" to "No",
+        )
+
+    override fun averageOf(
+        from: String,
+        to: String,
+    ): String = "Media de $from a $to"
+
+    override fun monthsLong(months: String): String = "$months meses"
+
+    override fun everyMonth(amount: String): String = "Cada mes $amount"
+
+    override fun priceRose(
+        before: String,
+        now: String,
+    ): String = "Ha subido de $before a $now al mes"
+
+    override fun bankFee(times: Int): String =
+        if (times == 1) "Comisión · 1 vez este año" else "Comisión · $times veces este año"
+
+    override fun maybeTwice(day: String): String = "¿Cobrado dos veces? · $day"
+
+    override fun inAYear(amount: String): String = "$amount al año"
+
+    override fun proposalsWaiting(count: Int): String =
+        if (count == 1) "1 propuesta de tu asistente" else "$count propuestas de tu asistente"
+
+    override fun proposedBy(
+        name: String,
+        day: String,
+    ): String = "$name · $day"
 }

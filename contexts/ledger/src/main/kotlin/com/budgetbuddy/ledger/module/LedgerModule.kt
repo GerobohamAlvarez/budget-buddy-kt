@@ -32,6 +32,7 @@ import com.budgetbuddy.ledger.application.handler.ListCategoriesHandler
 import com.budgetbuddy.ledger.application.handler.ListMovementsHandler
 import com.budgetbuddy.ledger.application.handler.ListRecurrencesHandler
 import com.budgetbuddy.ledger.application.handler.ListRulesHandler
+import com.budgetbuddy.ledger.application.handler.ListSpendingToReviewHandler
 import com.budgetbuddy.ledger.application.handler.MarkTransactionPaidHandler
 import com.budgetbuddy.ledger.application.handler.OccurrenceGenerator
 import com.budgetbuddy.ledger.application.handler.OpenAccountHandler
@@ -169,6 +170,7 @@ class LedgerModule(
             ReviewStatementHandler(view, ruleView),
             CountRuleMatchesHandler(ruleMatches),
             FindTransferHandler(view),
+            ListSpendingToReviewHandler(view, clock),
             // kordon:query-handlers
         )
     override val eventHandlers: List<EventHandler<*>> =

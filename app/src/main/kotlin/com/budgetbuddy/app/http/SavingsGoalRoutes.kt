@@ -74,7 +74,7 @@ fun Route.savingsGoalRoutes(backend: Backend) {
 }
 
 /** The balance of an account belongs to the ledger, so it is joined to its goal here. */
-private suspend fun Backend.savingsGoals(userId: UserId): List<SavingsGoalDto> {
+internal suspend fun Backend.savingsGoals(userId: UserId): List<SavingsGoalDto> {
     val balances = queryBus.ask(ListAccountsQuery(userId)).associate { it.accountId to it.balanceMinor }
     return queryBus.ask(ListSavingsGoalsQuery(userId, balances)).map { progress ->
         val details = progress.goal.details

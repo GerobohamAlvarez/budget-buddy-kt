@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -18,6 +19,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runComposeUiTest
 
+import com.budgetbuddy.api.AboutUserDto
 import com.budgetbuddy.api.AccessTokenDto
 import com.budgetbuddy.api.AccountDto
 import com.budgetbuddy.api.ApiJson
@@ -29,6 +31,8 @@ import com.budgetbuddy.api.CategorySpendingDto
 import com.budgetbuddy.api.CreatedDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.EvolutionMonthDto
+import com.budgetbuddy.api.FinancialOverviewDto
+import com.budgetbuddy.api.FinancialOverviewResponse
 import com.budgetbuddy.api.ForecastDto
 import com.budgetbuddy.api.ForecastResponse
 import com.budgetbuddy.api.ImportRequest
@@ -45,6 +49,8 @@ import com.budgetbuddy.api.PendingDto
 import com.budgetbuddy.api.PeriodAmountsDto
 import com.budgetbuddy.api.PeriodReportDto
 import com.budgetbuddy.api.PeriodSpendingDto
+import com.budgetbuddy.api.ProposalDetailDto
+import com.budgetbuddy.api.ProposalDto
 import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.RecurrenceRequest
 import com.budgetbuddy.api.RuleCategoryRequest
@@ -53,6 +59,8 @@ import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.SavingsGoalDto
 import com.budgetbuddy.api.SavingsGoalRequest
 import com.budgetbuddy.api.SessionDto
+import com.budgetbuddy.api.SpendingReviewDto
+import com.budgetbuddy.api.SpendingToReviewDto
 import com.budgetbuddy.api.StatementPreviewDto
 import com.budgetbuddy.api.StatementRequest
 import com.budgetbuddy.api.StatementRowDto
@@ -718,6 +726,130 @@ class PlanningScreensTest {
             assertEquals(0, server.sent("DELETE /api/me/tokens").size)
             click("dialog-submit")
             waitUntil { server.sent("DELETE /api/me/tokens").size == 1 }
+        }
+
+    @Test
+    fun `a local AI gets the least it needs, and the user is warned`() =
+        onComputer {
+            val server = profileServer("POST /api/me/tokens" to { json(IssuedTokenDto("new", "bb_secret")) })
+            setContent { App(server.platform) }
+            click("tab-assistants")
+            waitForTag("ai-warning")
+            click("new-token")
+            choose("token-assistant", "LM_STUDIO")
+            waitUntil { onAllNodes(hasTestTag("ai-warning")).fetchSemanticsNodes().size == 2 }
+            click("dialog-submit")
+            waitForTag("copy-issued-command")
+            assertEquals(NewTokenRequest("LM Studio", "advice"), server.body("POST /api/me/tokens"))
+            click("copy-issued-command")
+            waitUntil { "\"Authorization\": \"Bearer bb_secret\"" in server.platform.copied.orEmpty() }
+        }
+
+    private val proposal =
+        ProposalDto(
+            "p1",
+            "Claude",
+            "categorize_transactions",
+            "2026-12-23T10:15:00Z",
+            listOf(ProposalDetailDto("category", "Casa"), ProposalDetailDto("amountMinor", "1250")),
+            List(7) { rent.copy(id = "m$it", description = "Movimiento $it") },
+        )
+
+    @Test
+    fun `what an assistant proposes is seen in the dashboard, and approved or discarded`() =
+        onComputer {
+            val server =
+                profileServer(
+                    "GET /api/me/proposals" to { json(listOf(proposal, proposal.copy(id = "p2"))) },
+                    "POST /api/me/proposals/p1/approve" to { "" },
+                    "DELETE /api/me/proposals/p2" to { "" },
+                )
+            server.platform.location = "/dashboard"
+            setContent { App(server.platform) }
+            click("all-proposals")
+            waitForTag("proposal-p1")
+            assertEquals(2, onAllNodes(hasText("Categoría: Casa")).fetchSemanticsNodes().size)
+            assertEquals(2, onAllNodes(hasText("Importe: 12,50 €")).fetchSemanticsNodes().size)
+            val last = hasText("Movimiento 6", substring = true)
+            onNode(last).assertDoesNotExist()
+            onNodeWithTag("all-of-p1").performScrollTo()
+            click("all-of-p1")
+            waitUntil { onAllNodes(last).fetchSemanticsNodes().size == 1 }
+            onNodeWithTag("approve-p1").performScrollTo()
+            click("approve-p1")
+            waitUntil { server.sent("POST /api/me/proposals/p1/approve").size == 1 }
+            waitForText("Cambio aprobado")
+            waitUntil { server.sent("GET /api/me/proposals").size == 3 }
+            onNodeWithTag("discard-p2").performScrollTo()
+            click("discard-p2")
+            waitUntil { server.sent("DELETE /api/me/proposals/p2").size == 1 }
+        }
+
+    private val overview =
+        FinancialOverviewDto(
+            "2026-01",
+            "2026-11",
+            210_000,
+            160_000,
+            90_000,
+            480_000,
+            0,
+            30,
+            MonthAmountsDto("2026-08", 0, 0),
+            emptyList(),
+        )
+
+    @Test
+    fun `the user says something about their life, next to their figures`() =
+        onComputer {
+            val server =
+                profileServer(
+                    "PUT /api/me/about" to { "" },
+                    "GET /api/me/about" to { json(AboutUserDto(people = 2, debtMinor = 1_250)) },
+                    "GET /api/reports/overview" to { json(FinancialOverviewResponse(overview)) },
+                )
+            setContent { App(server.platform) }
+            click("tab-about")
+            waitForTag("usual-saving")
+            text("usual-saving", "+500,00 €")
+            text("cushion", "3,0 meses")
+            onNodeWithTag("about-people").performTextReplacement("tres")
+            click("about-save")
+            waitForText("Revisa los números: alguno no puede ser. La nota admite hasta 500 caracteres.")
+            assertEquals(0, server.sent("PUT /api/me/about").size)
+            onNodeWithTag("about-people").performTextReplacement("3")
+            onNodeWithTag("about-interest").performTextInput("3,25")
+            choose("about-housing", "rent")
+            click("about-shared")
+            click("about-save")
+            waitForTag("about-saved")
+            val expected =
+                AboutUserDto(people = 3, housing = "rent", debtMinor = 1_250, debtInterest = 325, shared = true)
+            assertEquals(expected, server.body("PUT /api/me/about"))
+        }
+
+    @Test
+    fun `the expenses to review say why`() =
+        onComputer {
+            val items =
+                listOf(
+                    SpendingToReviewDto("price_rise", "Netflix", home, 1_499, 1_299, 6, "2026-12-05", 17_988),
+                    SpendingToReviewDto("fee", "Comisión", home, 500, null, 2, "2026-12-01", 1_000),
+                    SpendingToReviewDto("duplicated", "Cena", food, 900, null, 2, "2026-12-23", 900),
+                )
+            val server =
+                server(
+                    "/recurring",
+                    "GET /api/recurrences" to { "[]" },
+                    "GET /api/reports/to-review" to { json(SpendingReviewDto(items, 1_499)) },
+                )
+            setContent { App(server.platform) }
+            click("tab-review")
+            waitForText("Ha subido de 12,99 € a 14,99 € al mes")
+            waitForText("179,88 € al año")
+            waitForText("Comisión · 2 veces este año")
+            click("new-recurrence")
+            waitForTag("dialog-submit")
         }
 
     @Test

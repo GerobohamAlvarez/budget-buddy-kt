@@ -43,6 +43,7 @@ fun ProfileScreen(state: AppState) {
     val tabs =
         listOfNotNull(
             ACCOUNT to texts.tabAccount,
+            ABOUT to texts.tabAbout,
             PASSWORD to texts.password,
             ASSISTANTS to texts.assistants,
             (BACKUPS to texts.backups).takeIf { installation != null },
@@ -56,14 +57,16 @@ fun ProfileScreen(state: AppState) {
             1f to { PreferencesPanel(state, profile, it) },
         )
     }
+    if (all || part == ABOUT) AboutPanels(state)
     if (all || part == PASSWORD) PasswordPanel(state, Modifier.fillMaxWidth())
     if (all || part == ASSISTANTS) AssistantsPanel(state)
     if (installation != null && (all || part == BACKUPS)) BackupsPanel(state, installation)
 }
 
 private const val ACCOUNT = "account"
+private const val ABOUT = "about"
 private const val PASSWORD = "password"
-private const val ASSISTANTS = "assistants"
+internal const val ASSISTANTS = "assistants"
 private const val BACKUPS = "backups"
 
 @Composable

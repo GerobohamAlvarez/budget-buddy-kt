@@ -3,9 +3,11 @@ package com.budgetbuddy.identity.module
 import java.time.Clock
 
 import com.budgetbuddy.identity.application.handler.AccessTokenProjectionHandler
+import com.budgetbuddy.identity.application.handler.ChangeAboutUserHandler
 import com.budgetbuddy.identity.application.handler.ChangePasswordHandler
 import com.budgetbuddy.identity.application.handler.ChangePreferencesHandler
 import com.budgetbuddy.identity.application.handler.FirstTransactionProjectionHandler
+import com.budgetbuddy.identity.application.handler.GetAboutUserHandler
 import com.budgetbuddy.identity.application.handler.GetCredentialsVersionHandler
 import com.budgetbuddy.identity.application.handler.GetProfileHandler
 import com.budgetbuddy.identity.application.handler.IssueAccessTokenHandler
@@ -54,6 +56,7 @@ class IdentityModule(
             IssueAccessTokenHandler(accessTokenRepository, clock),
             RevokeAccessTokenHandler(accessTokenRepository),
             RevokeAllAccessTokensHandler(accessTokenRepository, accessTokens),
+            ChangeAboutUserHandler(userRepository),
             // kordon:command-handlers
         )
     override val queryHandlers: List<QueryHandler<*, *>> =
@@ -64,6 +67,7 @@ class IdentityModule(
             ListAccessTokensHandler(accessTokens),
             VerifyAccessTokenHandler(accessTokens, clock),
             UsersWithAccessTokensHandler(accessTokens),
+            GetAboutUserHandler(users),
             // kordon:query-handlers
         )
     override val eventHandlers: List<EventHandler<*>> =

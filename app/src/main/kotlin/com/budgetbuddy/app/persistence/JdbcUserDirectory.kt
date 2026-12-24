@@ -2,9 +2,11 @@ package com.budgetbuddy.app.persistence
 
 import java.sql.ResultSet
 import java.time.DayOfWeek
+import kotlinx.serialization.json.Json
 
 import com.budgetbuddy.identity.application.port.UserDirectory
 import com.budgetbuddy.identity.application.port.UserRecord
+import com.budgetbuddy.identity.events.AboutUser
 import com.budgetbuddy.identity.events.DateFormat
 import com.budgetbuddy.identity.events.Email
 import com.budgetbuddy.identity.events.Language
@@ -28,13 +30,13 @@ class JdbcUserDirectory(
         database.execute(
             """
             INSERT INTO users (user_id, email, name, password_hash, language, base_currency, date_format,
-                first_day_of_week, theme)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                first_day_of_week, theme, about)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (user_id) DO UPDATE SET
                 email = excluded.email, name = excluded.name, password_hash = excluded.password_hash,
                 language = excluded.language, base_currency = excluded.base_currency,
                 date_format = excluded.date_format, first_day_of_week = excluded.first_day_of_week,
-                theme = excluded.theme
+                theme = excluded.theme, about = excluded.about
             """,
             user.userId.value,
             user.email.value,
@@ -45,6 +47,7 @@ class JdbcUserDirectory(
             user.preferences.dateFormat.name,
             user.preferences.firstDayOfWeek.name,
             user.preferences.theme.name,
+            Json.encodeToString(user.about),
         )
     }
 
@@ -74,6 +77,7 @@ class JdbcUserDirectory(
             ),
             row.getString("password_hash")?.let { PasswordHash(it) },
             row.getBoolean("has_transactions"),
+            row.getString("about")?.let { Json.decodeFromString<AboutUser>(it) } ?: AboutUser(),
         )
 
     private companion object {

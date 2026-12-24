@@ -63,7 +63,7 @@ data class PasswordRequest(
     override fun toString(): String = "PasswordRequest(hidden)"
 }
 
-/** [scope]: `read` or `read_write`. */
+/** [scope]: `advice`, `read`, `propose` or `read_write`. */
 @Serializable
 data class NewTokenRequest(
     val name: String,

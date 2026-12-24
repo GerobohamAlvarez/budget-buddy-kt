@@ -884,6 +884,85 @@ interface Texts {
     val trayDownNote: String
     val trayBack: String
     val trayStillOpen: String
+
+    val tabAbout: String
+    val aboutNote: String
+    val peopleAtHome: String
+    val dependents: String
+    val housing: String
+    val work: String
+    val notSaid: String
+    val debtTotal: String
+    val debtMonthly: String
+    val debtInterest: String
+    val cushionWanted: String
+    val aboutFreeNote: String
+    val aboutFreeHint: String
+    val shareAbout: String
+    val shareAboutNote: String
+    val yourFigures: String
+    val usualIncome: String
+    val usualExpense: String
+    val usualSaving: String
+    val repeatsMonthly: String
+    val availableNow: String
+    val cushionNow: String
+    val noFigures: String
+    val tabScheduled: String
+    val aiWarning: String
+    val toReview: String
+    val toReviewNote: String
+    val nothingToReview: String
+    val nothingToReviewNote: String
+    val scopeAdvice: String
+    val scopePropose: String
+    val scopeAdviceNote: String
+    val scopeReadNote: String
+    val scopeProposeNote: String
+    val scopeWriteNote: String
+    val connectLmStudio: String
+    val proposals: String
+    val proposalsNote: String
+    val approve: String
+    val discard: String
+    val proposalApproved: String
+    val proposalDiscarded: String
+    val errorAbout: String
+    val errorTooManyProposals: String
+
+    /** By the name of each in the API. */
+    val housingNames: Map<String, String>
+    val workNames: Map<String, String>
+    val toolNames: Map<String, String>
+    val argumentNames: Map<String, String>
+    val valueNames: Map<String, String>
+
+    fun averageOf(
+        from: String,
+        to: String,
+    ): String
+
+    fun monthsLong(months: String): String
+
+    fun everyMonth(amount: String): String
+
+    fun priceRose(
+        before: String,
+        now: String,
+    ): String
+
+    fun bankFee(times: Int): String
+
+    fun maybeTwice(day: String): String
+
+    fun inAYear(amount: String): String
+
+    fun proposalsWaiting(count: Int): String
+
+    fun proposedBy(
+        name: String,
+        day: String,
+    ): String
 }
 
 val LocalTexts =

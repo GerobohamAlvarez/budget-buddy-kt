@@ -21,6 +21,8 @@ fun Texts.error(code: String): String =
         ErrorCodes.INVALID_EMAIL -> errorInvalidEmail
         ErrorCodes.WEAK_PASSWORD -> errorWeakPassword
         ErrorCodes.INVALID_NAME -> errorInvalidName
+        ErrorCodes.INVALID_ABOUT -> errorAbout
+        ErrorCodes.TOO_MANY_PROPOSALS -> errorTooManyProposals
         ErrorCodes.BASE_CURRENCY_LOCKED -> errorCurrencyLocked
         ErrorCodes.INVALID_AMOUNT -> errorAmount
         ErrorCodes.INVALID_COLOR -> errorColor

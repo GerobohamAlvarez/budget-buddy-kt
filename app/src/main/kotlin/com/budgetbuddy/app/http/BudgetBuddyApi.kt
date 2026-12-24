@@ -87,6 +87,7 @@ fun Application.budgetBuddyApi(
                 fundRoutes(backend)
                 priceRoutes(backend)
                 accessRoutes(backend)
+                adviceRoutes(backend)
                 accountArchiveRoutes(backend)
                 categoryDeletionRoutes(backend)
                 occurrenceRoutes(backend)

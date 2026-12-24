@@ -18,6 +18,9 @@ sealed interface UserError {
 
     data object InvalidName : UserError
 
+    /** Something the user says about their life is out of range, or the note is too long. */
+    data object InvalidAbout : UserError
+
     /** The base currency cannot change once the user has transactions. */
     data object BaseCurrencyLocked : UserError
 }

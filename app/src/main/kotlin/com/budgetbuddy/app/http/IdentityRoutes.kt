@@ -156,12 +156,14 @@ fun Route.accessRoutes(backend: Backend) {
     }
     delete("/me/tokens") {
         backend.commandBus.dispatch(RevokeAllAccessTokensCommand(call.userId)).getOrElse { throw it.toApiError() }
+        backend.mcpProposals.removeAll(call.userId)
         call.respond(HttpStatusCode.NoContent)
     }
     delete("/me/tokens/{id}") {
         backend.commandBus
             .dispatch(RevokeAccessTokenCommand(AccessTokenId(call.id), call.userId))
             .getOrElse { throw it.toApiError() }
+        backend.mcpProposals.removeOf(call.userId, call.id)
         call.respond(HttpStatusCode.NoContent)
     }
     get("/me/mcp-calls") {
@@ -183,7 +185,7 @@ private fun AccessTokenError.toApiError(): ApiError =
         AccessTokenError.InvalidName -> unprocessable(ErrorCodes.INVALID_NAME, "The name needs 1 to 80 characters")
     }
 
-private fun UserError.toApiError(): ApiError =
+internal fun UserError.toApiError(): ApiError =
     when (this) {
         UserError.NotFound -> {
             notFound("User")
@@ -215,6 +217,10 @@ private fun UserError.toApiError(): ApiError =
 
         UserError.InvalidName -> {
             ApiError(HttpStatusCode.UnprocessableEntity, ErrorCodes.INVALID_NAME, "The name needs 1 to 80 characters")
+        }
+
+        UserError.InvalidAbout -> {
+            unprocessable(ErrorCodes.INVALID_ABOUT, "A number is out of range, or the note has over 500 characters")
         }
 
         UserError.BaseCurrencyLocked -> {

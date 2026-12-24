@@ -27,6 +27,7 @@ import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionFilterDto
 import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.Notice
+import com.budgetbuddy.frontend.Page
 import com.budgetbuddy.frontend.i18n.Formats
 import com.budgetbuddy.frontend.i18n.LocalFormats
 import com.budgetbuddy.frontend.i18n.LocalTexts
@@ -47,6 +48,7 @@ import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.NewButton
 import com.budgetbuddy.frontend.ui.PageHeader
+import com.budgetbuddy.frontend.ui.PageTabs
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.RowAction
@@ -60,6 +62,9 @@ import com.budgetbuddy.frontend.ui.rememberSubmission
 
 /** The most the server gives at once. */
 const val MAX_PENDING = 100
+
+private const val SCHEDULED = "scheduled"
+private const val REVIEW = "review"
 
 private class RecurringData(
     val recurrences: List<RecurrenceDto>,
@@ -83,8 +88,18 @@ fun RecurringScreen(state: AppState) {
         changed = null
         if (saved) version++
     }
-    PageHeader(texts.recurring, texts.recurringSubtitle) {
+    val tabs: @Composable () -> Unit = {
+        PageTabs(state, Page.RECURRING, listOf(SCHEDULED to texts.tabScheduled, REVIEW to texts.toReview))
+    }
+    PageHeader(texts.recurring, texts.recurringSubtitle, tabs) {
         NewButton(texts.newRecurrence, texts.newOne, "new-recurrence") { creating = true }
+    }
+    if (LocalNarrow.current) tabs()
+    if (state.tabs[Page.RECURRING] == REVIEW) {
+        ReviewPanel(state)
+        // To schedule one, it needs what the other tab loads.
+        if (creating) state.tabs[Page.RECURRING] = SCHEDULED
+        return
     }
     Loaded(state, version, load = { state.loadRecurring() }) { data ->
         val scheduled: @Composable (Modifier) -> Unit = {

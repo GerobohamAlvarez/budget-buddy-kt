@@ -38,6 +38,12 @@ data class AccessTokenRevoked(
 enum class AccessScope : ValueObject {
     READ,
     READ_WRITE,
+
+    /** Only the few tools to give advice, that read figures that are already worked out. */
+    ADVICE,
+
+    /** Reads, and what it would change waits until the user approves it. */
+    PROPOSE,
 }
 
 @Serializable

@@ -204,3 +204,17 @@ HikariCP (conexiones), Flyway (migraciones), commons-csv (extractos), java-jwt y
 MCP para Kotlin. La app para
 Windows añade Postgres para Windows, el cliente CIO de Ktor y, solo al compilar, `xz`. Solo las usan `platform`, `app` y
 `desktop`; los contextos siguen con stdlib y coroutines.
+
+## Consejos de una IA
+
+- La app hace las cuentas y la IA las explica: `get_financial_overview` y `get_spending_to_review` dan medias y sospechas
+  ya calculadas, en euros con decimales. Un modelo pequeño se pierde sumando movimientos o con céntimos.
+- Los conceptos del banco los escribe cualquiera, así que pueden traer órdenes para la IA. Todo texto sale limpio y
+  marcado como dato, pero eso solo lo hace más difícil: el límite de verdad es lo que permite el token.
+- `advice` solo ve cinco herramientas y ninguna escribe. Con `propose` lo que cambiaría se prueba, se deshace y espera a
+  que el usuario lo apruebe; la app enseña lo que va a cambiar, nunca con las palabras de la IA.
+- «Sobre ti» no se comparte hasta que el usuario lo marca, y una IA solo puede proponer cambios, aunque su token escriba.
+  Ni la nota ni ese permiso los puede tocar.
+- La IA no guarda notas propias: un engaño se quedaría escrito y volvería en cada conversación.
+- Las propuestas no van en las copias, y al revocar un token se borran las suyas.
+- Al crear un token se avisa de que el proveedor de la IA puede acceder a los datos.

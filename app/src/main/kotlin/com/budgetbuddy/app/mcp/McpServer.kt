@@ -2,7 +2,9 @@ package com.budgetbuddy.app.mcp
 
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -38,15 +40,20 @@ import com.budgetbuddy.app.mcp.tools.createCategory
 import com.budgetbuddy.app.mcp.tools.createRule
 import com.budgetbuddy.app.mcp.tools.createTransfer
 import com.budgetbuddy.app.mcp.tools.getBudgetStatus
+import com.budgetbuddy.app.mcp.tools.getFinancialOverview
 import com.budgetbuddy.app.mcp.tools.getForecast
 import com.budgetbuddy.app.mcp.tools.getHoldings
 import com.budgetbuddy.app.mcp.tools.getMonthlySummary
 import com.budgetbuddy.app.mcp.tools.getSpendingByCategory
+import com.budgetbuddy.app.mcp.tools.getSpendingToReview
 import com.budgetbuddy.app.mcp.tools.listAccounts
 import com.budgetbuddy.app.mcp.tools.listCategories
+import com.budgetbuddy.app.mcp.tools.listGoals
+import com.budgetbuddy.app.mcp.tools.listRecurring
 import com.budgetbuddy.app.mcp.tools.listRules
 import com.budgetbuddy.app.mcp.tools.listTransactions
 import com.budgetbuddy.app.mcp.tools.markRecurringPaid
+import com.budgetbuddy.app.mcp.tools.proposeAboutUser
 import com.budgetbuddy.app.mcp.tools.recordExpense
 import com.budgetbuddy.app.mcp.tools.recordIncome
 import com.budgetbuddy.app.mcp.tools.setOpeningBalance
@@ -79,7 +86,26 @@ val MCP_TOOLS: List<McpTool> =
         listRules,
         createRule,
         setOpeningBalance,
+        getFinancialOverview,
+        getSpendingToReview,
+        listGoals,
+        listRecurring,
+        proposeAboutUser,
     )
+
+/** The tools a token with this scope can use. */
+internal val AccessScope.tools: List<McpTool>
+    get() =
+        when (this) {
+            AccessScope.ADVICE -> MCP_TOOLS.filter { it.advises && !it.writes }
+            AccessScope.READ -> MCP_TOOLS.filter { !it.writes }
+            AccessScope.PROPOSE, AccessScope.READ_WRITE -> MCP_TOOLS
+        }
+
+private fun McpTool.proposes(scope: AccessScope) = writes && (alwaysProposes || scope != AccessScope.READ_WRITE)
+
+private const val PROPOSES =
+    " It changes nothing yet: it leaves a proposal, and the user approves it or not in the app. Say so."
 
 private const val PATH = "/mcp"
 private const val NO_TOKEN = "A personal access token is required"
@@ -117,11 +143,12 @@ private fun mcpServer(
         Server(
             serverInfo = Implementation("budget-buddy", "1.0.0"),
             options = ServerOptions(ServerCapabilities(tools = ServerCapabilities.Tools(listChanged = false))),
+            instructions = INSTRUCTIONS,
         )
-    MCP_TOOLS.filter { !it.writes || access.scope == AccessScope.READ_WRITE }.forEach { tool ->
+    access.scope.tools.forEach { tool ->
         server.addTool(
             name = tool.name,
-            description = tool.description,
+            description = tool.description + if (tool.proposes(access.scope)) PROPOSES else "",
             inputSchema =
                 ToolSchema(
                     properties = JsonObject(tool.parameters.associate { it.name to it.schema() }),
@@ -141,7 +168,13 @@ private suspend fun call(
 ): CallToolResult {
     val (result, errorCode) =
         try {
-            tool.run(McpRequest(backend, access.userId, arguments)) to null
+            val answer =
+                if (tool.proposes(access.scope)) {
+                    propose(backend, access, tool, arguments)
+                } else {
+                    tool.run(McpRequest(backend, access.userId, arguments))
+                }
+            JsonObject(mapOf("dataNotice" to JsonPrimitive(DATA_NOTICE)) + answer.cleaned() as JsonObject) to null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: ApiError) {
@@ -157,6 +190,29 @@ private suspend fun call(
         structuredContent = result,
     )
 }
+
+/** Tries the change and undoes it, so the assistant knows at once if it is wrong, and leaves it for the user. */
+private suspend fun propose(
+    backend: Backend,
+    access: AccessTokenRecord,
+    tool: McpTool,
+    arguments: Map<String, JsonElement>,
+): JsonObject {
+    // The user sees all of them, so one that the tool does not have is not kept.
+    val names = tool.parameters.map { it.name }.toSet()
+    val known = JsonObject(arguments.filter { it.key in names && it.value !is JsonNull })
+    val request = McpRequest(backend, access.userId, known)
+    val answer = backend.mcpProposals.tryOut { tool.run(request) }
+    if (DRY_RUN in names && request.flag(DRY_RUN)) return answer
+    val id = backend.mcpProposals.add(access, tool.name, known)
+    return buildJsonObject {
+        put("proposed", true)
+        put("proposalId", id)
+        put("message", "Nothing has changed yet: the user has to approve it in Budget Buddy, Profile, Assistants.")
+    }
+}
+
+private const val DRY_RUN = "dryRun"
 
 private fun failure(
     code: String,

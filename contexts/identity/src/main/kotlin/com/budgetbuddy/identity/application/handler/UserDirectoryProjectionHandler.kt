@@ -2,6 +2,7 @@ package com.budgetbuddy.identity.application.handler
 
 import com.budgetbuddy.identity.application.port.UserDirectory
 import com.budgetbuddy.identity.application.port.UserRecord
+import com.budgetbuddy.identity.events.AboutUserChanged
 import com.budgetbuddy.identity.events.PasswordSet
 import com.budgetbuddy.identity.events.PreferencesChanged
 import com.budgetbuddy.identity.events.ProfileUpdated
@@ -30,6 +31,7 @@ class UserDirectoryProjectionHandler(
                 is PasswordSet -> user.copy(passwordHash = event.passwordHash)
                 is ProfileUpdated -> user.copy(name = event.name)
                 is PreferencesChanged -> user.copy(preferences = event.preferences)
+                is AboutUserChanged -> user.copy(about = event.about)
             },
         )
     }

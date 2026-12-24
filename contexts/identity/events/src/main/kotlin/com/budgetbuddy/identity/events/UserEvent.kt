@@ -43,3 +43,10 @@ data class PreferencesChanged(
     @Contextual override val userId: UserId,
     val preferences: Preferences,
 ) : UserEvent
+
+@Serializable
+@SerialName("identity.AboutUserChanged.v1")
+data class AboutUserChanged(
+    @Contextual override val userId: UserId,
+    val about: AboutUser,
+) : UserEvent

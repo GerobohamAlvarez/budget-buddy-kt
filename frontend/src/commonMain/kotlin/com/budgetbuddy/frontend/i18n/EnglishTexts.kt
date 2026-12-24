@@ -150,7 +150,8 @@ object EnglishTexts : Texts {
         }
 
     override val errorAccountArchived = "The account is archived. Restore it to use it."
-    override val errorAccountBalance = "To archive it, its balance must be zero. Move the money with a transfer first."
+    override val errorAccountBalance =
+        "To archive it, its balance must be zero. Move the money with a transfer first."
     override val errorAccountInUse = "It has active recurring or pending transactions. Settle them first."
     override val errorCategoryInUse = "This category is in use: choose where its transactions go."
     override val errorReplacement = "Choose another category of the same kind."
@@ -694,7 +695,8 @@ object EnglishTexts : Texts {
     override val newFund = "New fund"
     override val editFund = "Edit fund"
     override val needInvestmentAccount = "You need an investment account"
-    override val needInvestmentAccountNote = "It is where the money you send to your broker waits until you invest it."
+    override val needInvestmentAccountNote =
+        "It is where the money you send to your broker waits until you invest it."
     override val goToAccounts = "Create account"
     override val fundsValue = "Value of your funds"
     override val noValue = "No value"
@@ -994,4 +996,161 @@ object EnglishTexts : Texts {
     override val trayDownNote = "Your data stopped answering. They are being opened again."
     override val trayBack = "Your data work again. If something was not saved, repeat it."
     override val trayStillOpen = "It is still open here, next to the clock, for your assistants and the backups."
+
+    override val tabAbout = "About you"
+    override val aboutNote = "All of it is optional. It lets an assistant give you advice without guessing."
+    override val peopleAtHome = "People at home"
+    override val dependents = "Depend on you"
+    override val housing = "Housing"
+    override val work = "Work"
+    override val notSaid = "Not said"
+    override val debtTotal = "Debts in all"
+    override val debtMonthly = "You pay a month"
+    override val debtInterest = "Interest (%)"
+    override val cushionWanted = "Cushion, in months"
+    override val aboutFreeNote = "Anything else it should know"
+    override val aboutFreeHint = "For example: I do not want to leave the gym"
+    override val shareAbout = "Share it with my assistants"
+    override val shareAboutNote = "If your assistant works over the internet, its company gets these data."
+    override val yourFigures = "What your figures say"
+    override val usualIncome = "Income a month"
+    override val usualExpense = "Expenses a month"
+    override val usualSaving = "Savings a month"
+    override val repeatsMonthly = "Repeats every month"
+    override val availableNow = "Available in accounts"
+    override val cushionNow = "It would last you"
+    override val noFigures = "There are no transactions to work with yet."
+    override val tabScheduled = "Scheduled"
+    override val aiWarning =
+        "Your AI provider may see, keep or use the data that your assistant reads. Budget Buddy does not control " +
+            "what it does with them: use it with care and at your own risk."
+    override val toReview = "To review"
+    override val toReviewNote = "Expenses of the last year that you may not need. They are suspicions: you decide."
+    override val nothingToReview = "Nothing to review"
+    override val nothingToReviewNote = "Subscriptions, price rises, fees and possible repeated charges show up here."
+    override val scopeAdvice = "Only advice"
+    override val scopePropose = "Proposes and you approve"
+    override val scopeAdviceNote =
+        "A few tools with the figures worked out. It cannot change anything. The best for a " +
+            "local AI."
+    override val scopeReadNote = "It sees all your transactions. It cannot change anything."
+    override val scopeProposeNote = "It sees everything. What it wants to change waits here until you approve it."
+    override val scopeWriteNote = "It sees and changes your data without asking you in the app. It never deletes."
+    override val connectLmStudio =
+        "In LM Studio, open mcp.json and add this. If you already have other servers, copy " +
+            "only the budget-buddy part. In that chat, turn off the tools that open web pages: a " +
+            "malicious text could use them to take your data out."
+    override val proposals = "Proposals to approve"
+    override val proposalsNote = "None of this has changed yet."
+    override val approve = "Approve"
+    override val discard = "Discard"
+    override val proposalApproved = "Change approved"
+    override val proposalDiscarded = "Proposal discarded"
+    override val errorAbout = "Check the numbers: one of them cannot be. The note takes up to 500 characters."
+    override val errorTooManyProposals = "There are too many proposals waiting."
+    override val housingNames =
+        mapOf(
+            "rent" to "Rent",
+            "mortgage" to "Mortgage",
+            "owned" to "Paid off",
+            "with_others" to "With family or others",
+        )
+    override val workNames =
+        mapOf(
+            "permanent" to "Permanent",
+            "temporary" to "Temporary",
+            "self_employed" to "Self-employed",
+            "student" to "Student",
+            "unemployed" to "Unemployed",
+            "retired" to "Retired",
+        )
+    override val toolNames =
+        mapOf(
+            "record_expense" to "Record an expense",
+            "record_income" to "Record an income",
+            "categorize_transaction" to "Change the category",
+            "categorize_transactions" to "Change the category of several",
+            "mark_recurring_paid" to "Confirm a pending payment",
+            "convert_transaction" to "Convert a movement",
+            "create_transfer" to "Record a transfer",
+            "update_transfer" to "Change a transfer",
+            "create_category" to "Create a category",
+            "create_rule" to "Create a rule",
+            "set_opening_balance" to "Change the opening balance",
+            "propose_about_user" to "Change \"About you\"",
+        )
+    override val argumentNames =
+        mapOf(
+            "amountMinor" to "Amount",
+            "account" to "Account",
+            "fromAccount" to "From",
+            "toAccount" to "To",
+            "otherAccount" to "Other account",
+            "category" to "Category",
+            "description" to "Description",
+            "date" to "Date",
+            "name" to "Name",
+            "kind" to "Kind",
+            "to" to "Convert to",
+            "text" to "Text",
+            "applyToExisting" to "Apply to the existing ones",
+            "color" to "Colour",
+            "icon" to "Icon",
+            "people" to "People at home",
+            "dependents" to "Depend on you",
+            "housing" to "Housing",
+            "work" to "Work",
+            "debtMinor" to "Debts in all",
+            "debtMonthlyMinor" to "You pay a month",
+            "cushionMonths" to "Cushion, in months",
+        )
+    override val valueNames =
+        mapOf(
+            "expense" to "Expense",
+            "income" to "Income",
+            "transfer" to "Transfer",
+            "true" to "Yes",
+            "false" to "No",
+        )
+
+    override fun averageOf(
+        from: String,
+        to: String,
+    ): String = "Average from $from to $to"
+
+    override fun monthsLong(months: String): String = "$months months"
+
+    override fun everyMonth(amount: String): String = "Every month $amount"
+
+    override fun priceRose(
+        before: String,
+        now: String,
+    ): String = "It went up from $before to $now a month"
+
+    override fun bankFee(times: Int): String =
+        if (times ==
+            1
+        ) {
+            "Fee · once this year"
+        } else {
+            "Fee · $times times this year"
+        }
+
+    override fun maybeTwice(day: String): String = "Charged twice? · $day"
+
+    override fun inAYear(amount: String): String = "$amount a year"
+
+    override fun proposalsWaiting(count: Int): String =
+        if (count ==
+            1
+        ) {
+            "1 proposal of your assistant"
+        } else {
+            "$count proposals of your assistant"
+        }
+
+    override fun proposedBy(
+        name: String,
+        day: String,
+    ): String = "$name · $day"
 }

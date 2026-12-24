@@ -7,6 +7,7 @@ import kotlinx.coroutines.awaitAll
 
 import org.junit.jupiter.api.Test
 
+import com.budgetbuddy.identity.application.command.ChangeAboutUserCommand
 import com.budgetbuddy.identity.application.command.ChangePasswordCommand
 import com.budgetbuddy.identity.application.command.ChangePreferencesCommand
 import com.budgetbuddy.identity.application.command.IdentityCommand
@@ -15,6 +16,7 @@ import com.budgetbuddy.identity.application.command.RegisterUserCommand
 import com.budgetbuddy.identity.application.command.RevokeAccessTokenCommand
 import com.budgetbuddy.identity.application.command.UpdateProfileCommand
 import com.budgetbuddy.identity.application.port.PasswordHasher
+import com.budgetbuddy.identity.application.query.GetAboutUserQuery
 import com.budgetbuddy.identity.application.query.GetCredentialsVersionQuery
 import com.budgetbuddy.identity.application.query.GetProfileQuery
 import com.budgetbuddy.identity.application.query.IdentityQuery
@@ -24,6 +26,7 @@ import com.budgetbuddy.identity.application.query.VerifyAccessTokenQuery
 import com.budgetbuddy.identity.application.query.VerifyCredentialsQuery
 import com.budgetbuddy.identity.domain.aggregate.AccessTokenError
 import com.budgetbuddy.identity.domain.aggregate.UserError
+import com.budgetbuddy.identity.events.AboutUser
 import com.budgetbuddy.identity.events.AccessScope
 import com.budgetbuddy.identity.events.AccessTokenId
 import com.budgetbuddy.identity.events.Language
@@ -109,10 +112,30 @@ class IdentityContextTest :
         }
 
     @Test
+    fun `says something about their life, if it can be true`() =
+        test {
+            assertSuccess(dispatch(register()))
+            val about = AboutUser(people = 2, dependents = 1, debtInterest = 325, note = " A dog ")
+            assertSuccess(dispatch(ChangeAboutUserCommand(ana, about)))
+            assertEquals(about.copy(note = "A dog"), ask(GetAboutUserQuery(ana)))
+            for (wrong in listOf(
+                AboutUser(people = 0),
+                AboutUser(people = 2, dependents = 2),
+                AboutUser(debtMinor = -1),
+                AboutUser(debtInterest = 10_001),
+                AboutUser(cushionMonths = 61),
+                AboutUser(note = "a".repeat(501)),
+            )) {
+                assertFailure(UserError.InvalidAbout, dispatch(ChangeAboutUserCommand(ana, wrong)))
+            }
+        }
+
+    @Test
     fun `an unknown user has no profile`() =
         test {
             assertNull(ask(GetProfileQuery(ana)))
             assertFailure(UserError.NotFound, dispatch(UpdateProfileCommand(ana, "Ana")))
+            assertFailure(UserError.NotFound, dispatch(ChangeAboutUserCommand(ana, AboutUser())))
             assertFailure(UserError.NotFound, dispatch(ChangePreferencesCommand(ana, Preferences())))
         }
 

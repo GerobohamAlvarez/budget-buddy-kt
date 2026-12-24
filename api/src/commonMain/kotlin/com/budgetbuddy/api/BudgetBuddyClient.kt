@@ -465,6 +465,27 @@ class BudgetBuddyClient(
     /** The last calls of assistants, newest first. */
     suspend fun mcpCalls(): List<McpCallDto> = get("/me/mcp-calls").body()
 
+    suspend fun aboutUser(): AboutUserDto = get("/me/about").body()
+
+    suspend fun changeAboutUser(about: AboutUserDto) {
+        send(HttpMethod.Put, "/me/about", about)
+    }
+
+    suspend fun proposals(): List<ProposalDto> = get("/me/proposals").body()
+
+    suspend fun approveProposal(id: String) {
+        post("/me/proposals/$id/approve")
+    }
+
+    suspend fun discardProposal(id: String) {
+        delete("/me/proposals/$id")
+    }
+
+    suspend fun financialOverview(): FinancialOverviewDto? =
+        get("/reports/overview").body<FinancialOverviewResponse>().overview
+
+    suspend fun spendingToReview(): SpendingReviewDto = get("/reports/to-review").body()
+
     private suspend fun post(path: String) = http.post("$baseUrl/api$path").orThrow()
 
     private suspend fun delete(path: String) = http.delete("$baseUrl/api$path").orThrow()

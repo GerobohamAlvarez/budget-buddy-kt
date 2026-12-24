@@ -10,7 +10,6 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 
-import io.ktor.client.plugins.sse.SSE
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -19,66 +18,17 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
-import io.ktor.server.testing.ApplicationTestBuilder
 import io.modelcontextprotocol.kotlin.sdk.client.Client
-import io.modelcontextprotocol.kotlin.sdk.client.StreamableHttpClientTransport
-import io.modelcontextprotocol.kotlin.sdk.types.Implementation
 import io.modelcontextprotocol.kotlin.sdk.types.McpException
 import org.junit.jupiter.api.Test
 
-import com.budgetbuddy.api.BudgetBuddyClient
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.NewAccountRequest
-import com.budgetbuddy.api.NewCategoryRequest
 import com.budgetbuddy.api.NewTokenRequest
 import com.budgetbuddy.api.RecurrenceRequest
-import com.budgetbuddy.app.ApiTest
 
 /** The MCP server through the official client, as Claude uses it. */
-class McpTest : ApiTest() {
-    private suspend fun ApplicationTestBuilder.assistant(
-        user: BudgetBuddyClient,
-        scope: String,
-    ): Client {
-        val token = user.issueAccessToken(NewTokenRequest("Claude", scope)).token
-        val http = createClient { install(SSE) }
-        return Client(Implementation("test", "1")).apply {
-            connect(
-                StreamableHttpClientTransport(http, "http://localhost/mcp", requestBuilder = {
-                    bearerAuth(token)
-                    header(HttpHeaders.Host, "localhost")
-                }),
-            )
-        }
-    }
-
-    private suspend fun Client.ask(
-        tool: String,
-        vararg arguments: Pair<String, Any?>,
-    ): JsonObject {
-        val result = callTool(tool, mapOf(*arguments))
-        assertTrue(result.isError != true, "$tool: ${result.content}")
-        return result.structuredContent!!
-    }
-
-    private suspend fun Client.errorOf(
-        tool: String,
-        vararg arguments: Pair<String, Any?>,
-    ): String {
-        val result = callTool(tool, mapOf(*arguments))
-        assertEquals(true, result.isError)
-        return result.structuredContent!!
-            .getValue("code")
-            .jsonPrimitive.content
-    }
-
-    private suspend fun BudgetBuddyClient.setUp() {
-        openAccount(NewAccountRequest("Bank", "bank", 10_000))
-        createCategory(NewCategoryRequest("Food", "expense", "#1F5AA6"))
-        createCategory(NewCategoryRequest("Home", "expense", "#1F5AA6"))
-        createCategory(NewCategoryRequest("Pay", "income", "#1F5AA6"))
-    }
-
+class McpTest : AssistantTest() {
     @Test
     fun `every tool works for the user of the token`() =
         api {
@@ -267,12 +217,6 @@ class McpTest : ApiTest() {
         tool: String,
         vararg arguments: Pair<String, Any?>,
     ): String = ask(tool, *arguments).getValue("id").jsonPrimitive.content
-
-    private suspend fun Client.count(
-        tool: String,
-        list: String,
-        vararg arguments: Pair<String, Any?>,
-    ): Int = ask(tool, *arguments).getValue(list).jsonArray.size
 
     @Test
     fun `organizes accounts, transfers, categories and rules`() =

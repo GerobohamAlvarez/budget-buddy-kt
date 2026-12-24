@@ -4,6 +4,7 @@ import java.time.Clock
 
 import com.budgetbuddy.reporting.application.handler.CompareMonthsHandler
 import com.budgetbuddy.reporting.application.handler.GetEvolutionHandler
+import com.budgetbuddy.reporting.application.handler.GetMoneyHabitsHandler
 import com.budgetbuddy.reporting.application.handler.GetMonthlySummaryHandler
 import com.budgetbuddy.reporting.application.handler.GetPeriodReportHandler
 import com.budgetbuddy.reporting.application.handler.GetSpendingByCategoryHandler
@@ -39,6 +40,7 @@ class ReportingModule(
             GetYearEndForecastHandler(view, clock),
             CompareMonthsHandler(view),
             GetPeriodReportHandler(view, clock),
+            GetMoneyHabitsHandler(view, clock),
             // kordon:query-handlers
         )
     override val eventHandlers: List<EventHandler<*>> =

@@ -11,6 +11,9 @@ enum class Assistant(
     CLAUDE_CODE("Claude Code", "Claude"),
     CLAUDE_DESKTOP("Claude Desktop", "Claude"),
     CODEX("Codex", "Codex"),
+
+    /** Runs the model in the computer of the user. */
+    LM_STUDIO("LM Studio", "LM Studio"),
     ;
 
     /** What the user copies to connect it to [url] with [token]. */
@@ -31,6 +34,19 @@ enum class Assistant(
                       "command": "npx",
                       "args": ["-y", "mcp-remote@$MCP_REMOTE", "$url", "--header", "Authorization:${'$'}{AUTH}"],
                       "env": { "AUTH": "Bearer $token" }
+                    }
+                  }
+                }
+                """.trimIndent()
+            }
+
+            LM_STUDIO -> {
+                """
+                {
+                  "mcpServers": {
+                    "budget-buddy": {
+                      "url": "$url",
+                      "headers": { "Authorization": "Bearer $token" }
                     }
                   }
                 }

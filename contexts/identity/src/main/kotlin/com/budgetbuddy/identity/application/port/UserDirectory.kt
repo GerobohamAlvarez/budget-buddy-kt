@@ -1,5 +1,6 @@
 package com.budgetbuddy.identity.application.port
 
+import com.budgetbuddy.identity.events.AboutUser
 import com.budgetbuddy.identity.events.Email
 import com.budgetbuddy.identity.events.PasswordHash
 import com.budgetbuddy.identity.events.Preferences
@@ -13,6 +14,7 @@ data class UserRecord(
     val preferences: Preferences,
     val passwordHash: PasswordHash? = null,
     val hasTransactions: Boolean = false,
+    val about: AboutUser = AboutUser(),
 )
 
 /** Read model of users, by id and by email. */
