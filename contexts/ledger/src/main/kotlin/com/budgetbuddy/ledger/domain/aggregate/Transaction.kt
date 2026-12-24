@@ -4,6 +4,7 @@ import com.budgetbuddy.ledger.domain.policy.Amounts
 import com.budgetbuddy.ledger.domain.policy.Descriptions
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.RecurrenceId
+import com.budgetbuddy.ledger.events.StatementLine
 import com.budgetbuddy.ledger.events.TransactionDeleted
 import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionEvent
@@ -40,10 +41,13 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
             origin: TransactionOrigin = TransactionOrigin.MANUAL,
             recurrenceId: RecurrenceId? = null,
             splitFrom: TransactionId? = null,
+            statementLine: StatementLine? = null,
         ): Outcome<TransactionError, Transaction> =
             valid(details).map { validDetails ->
                 val transaction = Transaction()
-                transaction.record(TransactionRecorded(id, userId, validDetails, origin, recurrenceId, splitFrom))
+                transaction.record(
+                    TransactionRecorded(id, userId, validDetails, origin, recurrenceId, splitFrom, statementLine),
+                )
                 transaction
             }
 

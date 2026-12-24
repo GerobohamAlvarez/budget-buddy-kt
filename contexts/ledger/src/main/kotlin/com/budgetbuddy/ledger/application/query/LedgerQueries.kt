@@ -68,10 +68,17 @@ data class StatementRow(
     val description: String,
 )
 
-/** [isDuplicated] if the account already has a movement of that day and amount. [rule] is the one that fits, if any. */
+/**
+ * @property isDuplicated the account already has it.
+ * @property rule the one that fits, if any.
+ * @property occurrence which one it is, from 1, of the equal rows of the statement.
+ * @property similarOn day of a movement of the same amount, a few days away, that may be this one.
+ */
 data class ReviewedRow(
     val isDuplicated: Boolean,
     val rule: RuleRecord?,
+    val occurrence: Int = 1,
+    val similarOn: LocalDate? = null,
 )
 
 /** Reviews a statement before importing it; one result for each row, in order. Null if the account is not of the user. */

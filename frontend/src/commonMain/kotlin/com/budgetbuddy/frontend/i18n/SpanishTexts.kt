@@ -166,6 +166,7 @@ object SpanishTexts : Texts {
     override val errorUnreadableFile =
         "No se puede leer el archivo. Tiene que ser un CSV con cabecera o con fecha, descripción e importe."
     override val errorTooManyRows = "El archivo tiene demasiadas filas: impórtalo en partes de hasta 5.000."
+    override val errorAlreadyImported = "Alguna de estas filas ya se ha importado. Elige otra vez el archivo."
     override val dashboardSubtitle = "Resumen de tus finanzas del mes"
     override val balance = "Balance"
 
@@ -272,6 +273,24 @@ object SpanishTexts : Texts {
     override val unreadableRow = "Ilegible"
     override val byYou = "Elegida por ti"
     override val noCategory = "Sin categoría"
+    override val goesTo = "Va a"
+    override val maybeRepeated = "¿Repetida?"
+    override val leaveOut = "No importarlas"
+    override val notAnExpense = "No cuenta como gasto"
+    override val notAnIncome = "No cuenta como ingreso"
+
+    override fun similarOn(date: String): String = "Hay otra igual el $date"
+
+    override fun maybeRepeatedNote(count: Int): String =
+        if (count == 1) {
+            "Una fila puede ser un movimiento que ya tienes, con otra fecha."
+        } else {
+            "$count filas pueden ser movimientos que ya tienes, con otra fecha."
+        }
+
+    override fun transferTo(account: String): String = "A $account"
+
+    override fun transferFrom(account: String): String = "Desde $account"
 
     override fun importCounts(
         total: Int,

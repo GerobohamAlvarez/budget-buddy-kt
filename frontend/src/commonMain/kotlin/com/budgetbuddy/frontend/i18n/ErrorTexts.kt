@@ -38,6 +38,7 @@ fun Texts.error(code: String): String =
         ErrorCodes.WRONG_PASSWORD -> errorWrongPassword
         ErrorCodes.UNREADABLE_FILE -> errorUnreadableFile
         ErrorCodes.TOO_MANY_ROWS -> errorTooManyRows
+        ErrorCodes.ALREADY_IMPORTED -> errorAlreadyImported
         ErrorCodes.CONFLICT -> errorConflict
         ErrorCodes.NOT_FOUND -> errorNotFound
         ErrorCodes.INVALID_REQUEST -> errorInvalidRequest

@@ -76,9 +76,17 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
 
 ## Importar y exportar
 
-- Una fila solo se importa con categoría: la pone una regla o el usuario. Elegirla en una fila la pone también en las
-  que tienen la misma descripción sin números.
-- Duplicado: mismo día e importe con signo en la misma cuenta, contando repeticiones.
+- Una fila solo se importa con categoría o con otra cuenta: la pone una regla o el usuario. Elegirla en una
+  fila la pone también en las que tienen la misma descripción sin números.
+- Cada movimiento importado guarda la línea del extracto (cuenta, fecha, importe y descripción). Es un duplicado si esa
+  línea ya se importó, aunque el movimiento se haya editado, dividido o borrado, contando repeticiones.
+- Lo que no viene de un extracto (a mano, recurrente o importado antes de guardar la línea) se compara por día e importe
+  con signo. Si solo coincide el importe y hay hasta 3 días de diferencia, se avisa de una posible repetida: sigue
+  marcada, porque quitar un movimiento real es peor que avisar de más, y se pueden quitar todas de una vez.
+- Al guardar se vuelve a comprobar. Si alguna línea se importó mientras tanto, no se guarda ninguna. Una duplicada que
+  el usuario marca a propósito sí se importa.
+- Una fila puede ser una transferencia a otra cuenta, o desde ella si el importe es positivo. Al importar luego el
+  extracto de la otra cuenta, ese movimiento ya cuenta como suyo. Las reglas solo ponen categorías, no transferencias.
 - Gana la regla con el texto más largo. Las reglas nuevas se guardan después de importar, para que un fallo al
   crearlas no invite a importar otra vez.
 - El CSV se lee como UTF-8 y, si no es válido, como Windows-1252. La cabecera es la línea anterior a los primeros

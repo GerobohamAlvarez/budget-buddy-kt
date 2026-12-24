@@ -5,13 +5,16 @@ import com.budgetbuddy.api.ImportRowDto
 import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.StatementRowDto
 
-/** A row of the statement with what the user decided about it. */
+/** A row of the statement with what the user decided about it: a category, or the other account of a transfer. */
 data class DraftRow(
     val row: StatementRowDto,
     val included: Boolean,
     val categoryId: String?,
     val chosenByUser: Boolean = false,
+    val transferAccountId: String? = null,
 ) {
+    val settled: Boolean get() = categoryId != null || transferAccountId != null
+    val maybeRepeated: Boolean get() = row.similarOn != null
     val readable: Boolean get() = row.date != null && row.amountMinor != null
     val kind: String get() = if ((row.amountMinor ?: 0) < 0) EXPENSE else INCOME
 }
@@ -20,8 +23,11 @@ data class DraftRow(
 class ImportDraft(
     val rows: List<DraftRow>,
 ) {
-    /** Checked, but without a category. */
-    val missing: Int get() = rows.count { it.included && it.categoryId == null }
+    /** Checked, but without a category or an account. */
+    val missing: Int get() = rows.count { it.included && !it.settled }
+
+    /** Checked, though there is another like them a few days away. */
+    val maybeRepeated: Int get() = rows.count { it.included && it.maybeRepeated }
     val duplicated: Int get() = rows.count { it.row.duplicated }
     val selected: Int get() = rows.count { it.included }
 
@@ -30,23 +36,37 @@ class ImportDraft(
         included: Boolean,
     ) = ImportDraft(rows.mapIndexed { i, row -> if (i == index) row.copy(included = included) else row })
 
+    fun leaveOutMaybeRepeated() = ImportDraft(rows.map { if (it.maybeRepeated) it.copy(included = false) else it })
+
     /** Puts [categoryId] in the row and in those like it that have none yet. */
     fun categorize(
         index: Int,
         categoryId: String?,
+    ): ImportDraft =
+        settle(index, categoryId != null) {
+            it.copy(categoryId = categoryId, transferAccountId = null, chosenByUser = categoryId != null)
+        }
+
+    /** Makes the row, and those like it that have nothing yet, a transfer with [accountId]. */
+    fun transfer(
+        index: Int,
+        accountId: String,
+    ): ImportDraft =
+        settle(index, true) { it.copy(categoryId = null, transferAccountId = accountId, chosenByUser = true) }
+
+    private fun settle(
+        index: Int,
+        alsoAlike: Boolean,
+        change: (DraftRow) -> DraftRow,
     ): ImportDraft {
         val chosen = rows[index]
         val text = ruleTextOf(chosen.row.description)
         return ImportDraft(
             rows.mapIndexed { i, row ->
                 val alike =
-                    row.categoryId == null && row.kind == chosen.kind && text.isNotEmpty() &&
+                    !row.settled && row.kind == chosen.kind && text.isNotEmpty() &&
                         ruleTextOf(row.row.description).equals(text, ignoreCase = true)
-                if (i == index || (categoryId != null && alike)) {
-                    row.copy(categoryId = categoryId, chosenByUser = categoryId != null)
-                } else {
-                    row
-                }
+                if (i == index || (alsoAlike && alike)) change(row) else row
             },
         )
     }
@@ -54,9 +74,18 @@ class ImportDraft(
     fun toRequest(accountId: String): ImportRequest =
         ImportRequest(
             accountId,
-            rows.filter { it.included && it.readable }.mapNotNull { draft ->
+            rows.filter { it.included && it.readable && it.settled }.map { draft ->
                 val row = draft.row
-                draft.categoryId?.let { ImportRowDto(row.date.orEmpty(), row.description, row.amountMinor ?: 0, it) }
+                ImportRowDto(
+                    row.date.orEmpty(),
+                    row.description,
+                    row.amountMinor ?: 0,
+                    draft.categoryId,
+                    draft.transferAccountId,
+                    row.occurrence,
+                    // It is not checked unless the user wants it again.
+                    repeated = row.duplicated,
+                )
             },
         )
 

@@ -16,7 +16,7 @@ import com.budgetbuddy.sharedkernel.domain.UserId
 import com.budgetbuddy.sharedkernel.domain.map
 
 /** The problem with the accounts of a transfer, or null: both must be of the user and not archived. */
-private suspend fun AccountRepository.problemWith(
+internal suspend fun AccountRepository.problemWith(
     userId: UserId,
     details: TransferDetails,
 ): TransferError? {

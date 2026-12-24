@@ -5,7 +5,10 @@ import java.time.LocalDate
 import com.budgetbuddy.ledger.domain.aggregate.TransactionError
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.CategoryId
+import com.budgetbuddy.ledger.events.StatementLine
 import com.budgetbuddy.ledger.events.TransactionId
+import com.budgetbuddy.ledger.events.TransferId
+import com.budgetbuddy.sharedkernel.domain.Currency
 import com.budgetbuddy.sharedkernel.domain.Money
 import com.budgetbuddy.sharedkernel.domain.UserId
 
@@ -78,8 +81,35 @@ data class ReassignTransactionsCommand(
     val categoryId: CategoryId,
 ) : LedgerCommand<TransactionError>
 
-/** Records them all, or none if one is not valid. */
+/** What a line of a statement becomes. */
+sealed interface ImportTarget {
+    /** An expense or an income; the category must be of the kind that the sign of the amount says. */
+    data class Categorized(
+        val transactionId: TransactionId,
+        val categoryId: CategoryId,
+    ) : ImportTarget
+
+    /** Money that goes to [otherAccountId], or comes from it if the amount is positive. */
+    data class Transferred(
+        val transferId: TransferId,
+        val otherAccountId: AccountId,
+    ) : ImportTarget
+}
+
+/**
+ * @property occurrence which one it is, from 1, of the equal lines of its statement.
+ * @property repeated the user knows that the line was already imported, and wants it again.
+ */
+data class ImportedLine(
+    val line: StatementLine,
+    val target: ImportTarget,
+    val occurrence: Int = 1,
+    val repeated: Boolean = false,
+)
+
+/** Records every line, or none if one is not valid or was already imported. */
 data class ImportTransactionsCommand(
     val userId: UserId,
-    val transactions: Map<TransactionId, TransactionData>,
+    val currency: Currency,
+    val lines: List<ImportedLine>,
 ) : LedgerCommand<TransactionError>

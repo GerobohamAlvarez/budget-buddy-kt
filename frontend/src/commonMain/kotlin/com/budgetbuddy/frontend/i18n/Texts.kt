@@ -177,6 +177,7 @@ interface Texts {
     val errorWrongPassword: String
     val errorUnreadableFile: String
     val errorTooManyRows: String
+    val errorAlreadyImported: String
     val dashboardSubtitle: String
     val balance: String
 
@@ -283,6 +284,19 @@ interface Texts {
     val unreadableRow: String
     val byYou: String
     val noCategory: String
+    val goesTo: String
+    val maybeRepeated: String
+    val leaveOut: String
+    val notAnExpense: String
+    val notAnIncome: String
+
+    fun similarOn(date: String): String
+
+    fun maybeRepeatedNote(count: Int): String
+
+    fun transferTo(account: String): String
+
+    fun transferFrom(account: String): String
 
     fun importCounts(
         total: Int,

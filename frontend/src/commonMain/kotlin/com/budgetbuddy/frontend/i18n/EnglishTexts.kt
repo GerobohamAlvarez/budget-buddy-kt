@@ -166,6 +166,7 @@ object EnglishTexts : Texts {
     override val errorUnreadableFile =
         "The file cannot be read. It must be a CSV with a date, a description and an amount."
     override val errorTooManyRows = "The file has too many rows: import it in parts of up to 5,000."
+    override val errorAlreadyImported = "Some of these rows are already imported. Choose the file again."
     override val dashboardSubtitle = "Your finances this month"
     override val balance = "Balance"
 
@@ -274,6 +275,24 @@ object EnglishTexts : Texts {
     override val unreadableRow = "Unreadable"
     override val byYou = "Chosen by you"
     override val noCategory = "No category"
+    override val goesTo = "Goes to"
+    override val maybeRepeated = "Repeated?"
+    override val leaveOut = "Leave them out"
+    override val notAnExpense = "Not an expense"
+    override val notAnIncome = "Not an income"
+
+    override fun similarOn(date: String): String = "There is one like it on $date"
+
+    override fun maybeRepeatedNote(count: Int): String =
+        if (count == 1) {
+            "One row may be a transaction you already have, with another date."
+        } else {
+            "$count rows may be transactions you already have, with another date."
+        }
+
+    override fun transferTo(account: String): String = "To $account"
+
+    override fun transferFrom(account: String): String = "From $account"
 
     override fun importCounts(
         total: Int,

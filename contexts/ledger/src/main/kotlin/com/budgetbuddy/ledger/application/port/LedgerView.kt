@@ -9,6 +9,7 @@ import com.budgetbuddy.ledger.events.AccountType
 import com.budgetbuddy.ledger.events.CategoryEvent
 import com.budgetbuddy.ledger.events.CategoryIcon
 import com.budgetbuddy.ledger.events.CategoryId
+import com.budgetbuddy.ledger.events.StatementLine
 import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
@@ -148,9 +149,16 @@ interface LedgerView {
         categoryId: CategoryId,
     ): List<TransactionId>
 
+    /** The lines of the statements of the account that were imported, even if their movements were deleted. */
+    suspend fun statementLines(
+        accountId: AccountId,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<StatementLine>
+
     /**
-     * What the account has between two dates, both included; pending ones too. The parts of a purchase count as one,
-     * as in the statement of the bank.
+     * What the account has between two dates, both included, that did not come from a line of its statements; pending
+     * ones too. The parts of a purchase count as one, as in the statement of the bank.
      */
     suspend fun keysOf(
         accountId: AccountId,

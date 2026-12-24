@@ -352,6 +352,38 @@ class PlanningApiTest : ApiTest() {
             assertEquals(2, ana.transactions(TransactionFilterDto(origin = "imported")).total)
             val again = ana.previewStatement(StatementRequest(home.bank, file))
             assertEquals(listOf(true, true, false), again.rows.map { it.duplicated })
+            assertError(conflict, ErrorCodes.ALREADY_IMPORTED) {
+                ana.importTransactions(ImportRequest(home.bank, rows(home.salary)))
+            }
+        }
+
+    @Test
+    fun `a row sent to another account is not an expense, and is known after it is deleted`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            val broker = ana.openAccount(NewAccountRequest("Broker", "investment", 0))
+            home.spend(3_500, "Gym")
+            val typed = ana.transactions().items.single()
+            val nextDay = LocalDate.parse(typed.date).plusDays(1).toString()
+            val csv = "date;description;amount\n$nextDay;To broker;-300,00\n$nextDay;Gym;-35,00\n"
+            val request = StatementRequest(home.bank, Base64.getEncoder().encodeToString(csv.toByteArray()))
+            val (sent, gym) = ana.previewStatement(request).rows
+            assertEquals(listOf(null, typed.date), listOf(sent.similarOn, gym.similarOn))
+            val row = ImportRowDto(sent.date!!, sent.description, sent.amountMinor!!, transferAccountId = broker)
+            assertError(HttpStatusCode.BadRequest, ErrorCodes.INVALID_REQUEST) {
+                ana.importTransactions(ImportRequest(home.bank, listOf(row.copy(categoryId = home.food))))
+            }
+            assertError(invalid, ErrorCodes.SAME_ACCOUNT) {
+                ana.importTransactions(ImportRequest(home.bank, listOf(row.copy(transferAccountId = home.bank))))
+            }
+            ana.importTransactions(ImportRequest(home.bank, listOf(row)))
+            assertEquals(30_000L, home.balances()[broker])
+            assertEquals(3_500, ana.transactions().expenseMinor)
+            val transfer = ana.transactions(TransactionFilterDto(origin = "imported")).items.single()
+            assertEquals("transfer" to broker, transfer.kind to transfer.toAccountId)
+            ana.deleteTransfer(transfer.id)
+            assertEquals(listOf(true, false), ana.previewStatement(request).rows.map { it.duplicated })
         }
 
     @Test

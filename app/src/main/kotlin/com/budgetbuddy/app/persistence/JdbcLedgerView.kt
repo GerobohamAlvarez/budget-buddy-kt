@@ -28,6 +28,7 @@ import com.budgetbuddy.ledger.events.CategoryIcon
 import com.budgetbuddy.ledger.events.CategoryIconChanged
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
+import com.budgetbuddy.ledger.events.StatementLine
 import com.budgetbuddy.ledger.events.TransactionDeleted
 import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionEvent
@@ -124,6 +125,7 @@ class JdbcLedgerView(
         when (event) {
             is TransactionRecorded -> {
                 save(event, event.details)
+                event.statementLine?.let { save(it, event.transactionId.value, isTransfer = false) }
                 saveSource(event.transactionId, event.origin, event.splitFrom)
             }
 
@@ -186,6 +188,7 @@ class JdbcLedgerView(
         when (event) {
             is TransferRecorded -> {
                 save(event, event.details)
+                event.statementLine?.let { save(it, event.transferId.value, isTransfer = true) }
             }
 
             is TransferUpdated -> {
@@ -224,6 +227,23 @@ class JdbcLedgerView(
         )
     }
 
+    private suspend fun save(
+        line: StatementLine,
+        movementId: String,
+        isTransfer: Boolean,
+    ) {
+        database.execute(
+            "INSERT INTO statement_lines (movement_id, is_transfer, account_id, date, signed_minor, description) " +
+                "VALUES (?, ?, ?, ?, ?, ?)",
+            movementId,
+            isTransfer,
+            line.accountId.value,
+            line.date,
+            line.signedMinor,
+            line.description,
+        )
+    }
+
     override suspend fun clearAccounts() {
         database.execute("TRUNCATE accounts")
     }
@@ -234,10 +254,12 @@ class JdbcLedgerView(
 
     override suspend fun clearTransactions() {
         database.execute("TRUNCATE transactions")
+        database.execute("DELETE FROM statement_lines WHERE NOT is_transfer")
     }
 
     override suspend fun clearTransfers() {
         database.execute("TRUNCATE transfers")
+        database.execute("DELETE FROM statement_lines WHERE is_transfer")
     }
 
     override suspend fun accounts(userId: UserId): List<AccountView> =
@@ -290,14 +312,31 @@ class JdbcLedgerView(
             categoryId.value,
         ) { TransactionId(it.getString(1)) }
 
+    override suspend fun statementLines(
+        accountId: AccountId,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<StatementLine> =
+        database.query(
+            "SELECT date, signed_minor, description FROM statement_lines WHERE account_id = ? AND date BETWEEN ? AND ?",
+            accountId.value,
+            from,
+            to,
+        ) { StatementLine(accountId, it.getObject(1, LocalDate::class.java), it.getLong(2), it.getString(3)) }
+
     override suspend fun keysOf(
         accountId: AccountId,
         from: LocalDate,
         to: LocalDate,
     ): List<MovementKey> =
         database.query(
-            "SELECT date, sum(signed_minor)::BIGINT FROM account_moves WHERE account_id = ? AND date BETWEEN ? AND ? " +
-                "GROUP BY move_id, date",
+            """
+            SELECT m.date, sum(m.signed_minor)::BIGINT FROM account_moves m
+            WHERE m.account_id = ? AND m.date BETWEEN ? AND ? AND NOT EXISTS (
+                SELECT 1 FROM statement_lines l WHERE l.movement_id = m.move_id AND l.account_id = m.account_id
+            )
+            GROUP BY m.move_id, m.date
+            """,
             accountId.value,
             from,
             to,

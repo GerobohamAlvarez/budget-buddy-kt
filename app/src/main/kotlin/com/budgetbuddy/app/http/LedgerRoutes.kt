@@ -427,6 +427,14 @@ internal fun TransactionError.toApiError(): ApiError =
             unprocessable(ErrorCodes.CATEGORY_NOT_FOUND, "Category not found")
         }
 
+        TransactionError.AlreadyImported -> {
+            conflict("Some rows were already imported", ErrorCodes.ALREADY_IMPORTED)
+        }
+
+        TransactionError.SameAccount -> {
+            unprocessable(ErrorCodes.SAME_ACCOUNT, "Choose two different accounts")
+        }
+
         TransactionError.InvalidSplit -> {
             unprocessable(ErrorCodes.INVALID_SPLIT, "A purchase is divided in 2 to $MAX_PARTS parts")
         }

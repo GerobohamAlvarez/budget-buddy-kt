@@ -31,6 +31,8 @@ data class TransactionRecorded(
     @Contextual val recurrenceId: RecurrenceId? = null,
     /** The first part, if this is another part of a purchase divided between categories. */
     @Contextual val splitFrom: TransactionId? = null,
+    /** Where it was imported from; null if it was not, or before this was kept. */
+    val statementLine: StatementLine? = null,
 ) : TransactionEvent
 
 @Serializable

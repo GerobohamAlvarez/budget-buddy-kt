@@ -22,6 +22,12 @@ sealed interface TransactionError {
     /** A purchase is divided in two parts or more. */
     data object InvalidSplit : TransactionError
 
+    /** Some line of the statement was imported meanwhile. */
+    data object AlreadyImported : TransactionError
+
+    /** A line of a statement cannot be a transfer from an account to itself. */
+    data object SameAccount : TransactionError
+
     data object InvalidAmount : TransactionError
 
     /** Longer than 200 characters. */

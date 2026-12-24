@@ -6,7 +6,6 @@ import java.time.LocalDate
 import com.budgetbuddy.ledger.application.port.AccountView
 import com.budgetbuddy.ledger.application.port.CategoryView
 import com.budgetbuddy.ledger.application.port.LedgerView
-import com.budgetbuddy.ledger.application.port.MovementKey
 import com.budgetbuddy.ledger.application.port.MovementPage
 import com.budgetbuddy.ledger.application.port.MovementView
 import com.budgetbuddy.ledger.application.port.RecurrenceRecord
@@ -21,11 +20,8 @@ import com.budgetbuddy.ledger.application.query.ListCategoriesQuery
 import com.budgetbuddy.ledger.application.query.ListMovementsQuery
 import com.budgetbuddy.ledger.application.query.ListRecurrencesQuery
 import com.budgetbuddy.ledger.application.query.ListRulesQuery
-import com.budgetbuddy.ledger.application.query.ReviewStatementQuery
-import com.budgetbuddy.ledger.application.query.ReviewedRow
 import com.budgetbuddy.ledger.application.query.UsersWithDueOccurrencesQuery
 import com.budgetbuddy.ledger.events.CategoryId
-import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.sharedkernel.application.QueryHandler
 import com.budgetbuddy.sharedkernel.domain.UserId
 
@@ -106,35 +102,4 @@ class ListRulesHandler(
     override val queryType = ListRulesQuery::class
 
     override suspend fun handle(query: ListRulesQuery) = view.of(query.userId)
-}
-
-/**
- * A movement of the account only makes one row a duplicate: two equal coffees on a day are two movements.
- * The category must suit the sign of the amount.
- */
-class ReviewStatementHandler(
-    private val view: LedgerView,
-    private val rules: RuleView,
-) : QueryHandler<ReviewStatementQuery, List<ReviewedRow>?> {
-    override val queryType = ReviewStatementQuery::class
-
-    override suspend fun handle(query: ReviewStatementQuery): List<ReviewedRow>? {
-        if (view.accounts(query.userId).none { it.accountId == query.accountId }) return null
-        if (query.rows.isEmpty()) return emptyList()
-        val dates = query.rows.map { it.date }
-        val stored =
-            view
-                .keysOf(query.accountId, dates.min(), dates.max())
-                .groupingBy { it }
-                .eachCount()
-                .toMutableMap()
-        val book = RuleBook(rules.of(query.userId), view.categories(query.userId))
-        return query.rows.map { row ->
-            val key = MovementKey(row.date, row.signedMinor)
-            val left = stored[key] ?: 0
-            if (left > 0) stored[key] = left - 1
-            val kind = if (row.signedMinor < 0) TransactionKind.EXPENSE else TransactionKind.INCOME
-            ReviewedRow(isDuplicated = left > 0, rule = book.ruleFor(kind, row.description))
-        }
-    }
 }

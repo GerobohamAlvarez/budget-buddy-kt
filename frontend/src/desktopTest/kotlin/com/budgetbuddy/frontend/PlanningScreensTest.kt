@@ -481,6 +481,49 @@ class PlanningScreensTest {
         }
 
     @Test
+    fun `a row can go to another account, and those that may be repeated are left out`() =
+        onComputer {
+            val rows =
+                listOf(
+                    StatementRowDto("2026-12-02", "Al cajón", -30_000),
+                    StatementRowDto("2026-12-24", "Gimnasio", -3_500, categoryId = "food", similarOn = "2026-12-23"),
+                    StatementRowDto("2026-12-05", "Café", -150, true, categoryId = "food", occurrence = 2),
+                )
+            val preview = StatementPreviewDto(listOf("Fecha", "Concepto", "Importe"), 0, 1, 2, "dd/MM/yyyy", rows)
+            val server =
+                server(
+                    "/import",
+                    "POST /api/imports/preview" to { json(preview) },
+                    "POST /api/imports" to { "" },
+                )
+            server.platform.file = PickedFile("banco.csv", "YQ==")
+            setContent { App(server.platform) }
+            click("choose-file")
+            waitForText("Hay otra igual el 23/12/2026")
+            onNodeWithTag("category-0").performScrollTo()
+            choose("category-0", "transfer-cash")
+            waitForText("No cuenta como gasto")
+            onNodeWithTag("include-2").performScrollTo()
+            click("include-2")
+            onNodeWithTag("leave-out-repeated").performScrollTo()
+            click("leave-out-repeated")
+            onNodeWithTag("import").performScrollTo()
+            click("import")
+            waitForTag("import-done")
+            assertEquals(
+                ImportRequest(
+                    "bank",
+                    listOf(
+                        ImportRowDto("2026-12-02", "Al cajón", -30_000, transferAccountId = "cash"),
+                        ImportRowDto("2026-12-05", "Café", -150, "food", occurrence = 2, repeated = true),
+                    ),
+                ),
+                server.body("POST /api/imports"),
+            )
+            assertEquals(emptyList(), server.sent("POST /api/rules"))
+        }
+
+    @Test
     fun `rules are added and deleted`() =
         onComputer {
             val server = server("/import", "GET /api/rules" to { """[{"id":"r","text":"uber","categoryId":"food"}]""" })

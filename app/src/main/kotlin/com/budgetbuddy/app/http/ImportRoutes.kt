@@ -1,7 +1,6 @@
 package com.budgetbuddy.app.http
 
 import java.util.Base64
-import kotlin.math.absoluteValue
 
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -19,6 +18,7 @@ import io.ktor.server.routing.post
 import com.budgetbuddy.api.CreatedDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.ImportRequest
+import com.budgetbuddy.api.ImportRowDto
 import com.budgetbuddy.api.RuleDto
 import com.budgetbuddy.api.RuleMatchesDto
 import com.budgetbuddy.api.RuleRequest
@@ -33,11 +33,11 @@ import com.budgetbuddy.app.csv.StatementColumns
 import com.budgetbuddy.ledger.application.command.ApplyRuleCommand
 import com.budgetbuddy.ledger.application.command.CreateRuleCommand
 import com.budgetbuddy.ledger.application.command.DeleteRuleCommand
+import com.budgetbuddy.ledger.application.command.ImportTarget
 import com.budgetbuddy.ledger.application.command.ImportTransactionsCommand
-import com.budgetbuddy.ledger.application.command.TransactionData
+import com.budgetbuddy.ledger.application.command.ImportedLine
 import com.budgetbuddy.ledger.application.query.CountRuleMatchesQuery
 import com.budgetbuddy.ledger.application.query.ExportMovementsQuery
-import com.budgetbuddy.ledger.application.query.ListCategoriesQuery
 import com.budgetbuddy.ledger.application.query.ListRulesQuery
 import com.budgetbuddy.ledger.application.query.ReviewStatementQuery
 import com.budgetbuddy.ledger.application.query.StatementRow
@@ -46,9 +46,9 @@ import com.budgetbuddy.ledger.domain.aggregate.TransactionError
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.CategorizationRuleId
 import com.budgetbuddy.ledger.events.CategoryId
+import com.budgetbuddy.ledger.events.StatementLine
 import com.budgetbuddy.ledger.events.TransactionId
-import com.budgetbuddy.ledger.events.TransactionKind
-import com.budgetbuddy.sharedkernel.domain.Money
+import com.budgetbuddy.ledger.events.TransferId
 import com.budgetbuddy.sharedkernel.domain.getOrElse
 
 fun Route.ruleRoutes(backend: Backend) {
@@ -94,26 +94,27 @@ fun Route.importRoutes(backend: Backend) {
         val request = call.receive<ImportRequest>()
         checkSize(request.rows.size)
         if (request.accountId.isBlank()) throw TransactionError.AccountNotFound.toApiError()
-        val kinds = backend.queryBus.ask(ListCategoriesQuery(call.userId)).associate { it.categoryId.value to it.kind }
-        val currency = call.baseCurrency(backend)
-        val transactions =
-            request.rows.associate { row ->
-                val kind = if (row.amountMinor < 0) TransactionKind.EXPENSE else TransactionKind.INCOME
-                if (kinds[row.categoryId] != kind) throw TransactionError.CategoryNotFound.toApiError()
-                TransactionId() to
-                    TransactionData(
-                        AccountId(request.accountId),
-                        CategoryId(row.categoryId),
-                        Money(row.amountMinor.absoluteValue, currency),
-                        parseDate(row.date),
-                        row.description,
-                    )
-            }
+        val lines = request.rows.map { it.toLine(AccountId(request.accountId)) }
         backend.commandBus
-            .dispatch(ImportTransactionsCommand(call.userId, transactions))
+            .dispatch(ImportTransactionsCommand(call.userId, call.baseCurrency(backend), lines))
             .getOrElse { throw it.toApiError() }
         call.respond(HttpStatusCode.NoContent)
     }
+}
+
+private fun ImportRowDto.toLine(accountId: AccountId): ImportedLine {
+    val category = categoryId?.takeIf { it.isNotBlank() }
+    val account = transferAccountId?.takeIf { it.isNotBlank() }
+    val target =
+        when {
+            category != null && account != null -> throw invalidRequest("A row has a category or an account, not both")
+            account != null -> ImportTarget.Transferred(TransferId(), AccountId(account))
+            category != null -> ImportTarget.Categorized(TransactionId(), CategoryId(category))
+            else -> throw TransactionError.CategoryNotFound.toApiError()
+        }
+    if (occurrence < 1) throw invalidRequest("The occurrence starts at 1")
+    val line = StatementLine(accountId, parseDate(date), amountMinor, description.trim())
+    return ImportedLine(line, target, occurrence, repeated)
 }
 
 fun Route.exportRoutes(backend: Backend) {
@@ -189,6 +190,8 @@ private suspend fun ApplicationCall.rows(
             duplicated = review.isDuplicated,
             ruleText = review.rule?.text,
             categoryId = review.rule?.categoryId?.value,
+            occurrence = review.occurrence,
+            similarOn = review.similarOn?.toString(),
         )
     }
 }

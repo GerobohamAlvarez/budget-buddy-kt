@@ -23,6 +23,8 @@ data class TransferRecorded(
     @Contextual override val transferId: TransferId,
     @Contextual override val userId: UserId,
     val details: TransferDetails,
+    /** Where it was imported from, if it was. */
+    val statementLine: StatementLine? = null,
 ) : TransferEvent
 
 @Serializable

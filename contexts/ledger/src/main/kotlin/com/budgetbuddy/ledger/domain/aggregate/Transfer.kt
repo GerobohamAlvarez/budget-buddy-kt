@@ -2,6 +2,7 @@ package com.budgetbuddy.ledger.domain.aggregate
 
 import com.budgetbuddy.ledger.domain.policy.Amounts
 import com.budgetbuddy.ledger.domain.policy.Descriptions
+import com.budgetbuddy.ledger.events.StatementLine
 import com.budgetbuddy.ledger.events.TransferDeleted
 import com.budgetbuddy.ledger.events.TransferDetails
 import com.budgetbuddy.ledger.events.TransferEvent
@@ -30,10 +31,11 @@ class Transfer private constructor() : AggregateRoot<TransferId, TransferEvent>(
             id: TransferId,
             userId: UserId,
             details: TransferDetails,
+            statementLine: StatementLine? = null,
         ): Outcome<TransferError, Transfer> =
             valid(details).map { validDetails ->
                 val transfer = Transfer()
-                transfer.record(TransferRecorded(id, userId, validDetails))
+                transfer.record(TransferRecorded(id, userId, validDetails, statementLine))
                 transfer
             }
 

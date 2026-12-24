@@ -21,7 +21,9 @@ import com.budgetbuddy.ledger.application.command.DeleteRuleCommand
 import com.budgetbuddy.ledger.application.command.DeleteTransactionCommand
 import com.budgetbuddy.ledger.application.command.DeleteTransferCommand
 import com.budgetbuddy.ledger.application.command.GenerateDueOccurrencesCommand
+import com.budgetbuddy.ledger.application.command.ImportTarget
 import com.budgetbuddy.ledger.application.command.ImportTransactionsCommand
+import com.budgetbuddy.ledger.application.command.ImportedLine
 import com.budgetbuddy.ledger.application.command.LedgerCommand
 import com.budgetbuddy.ledger.application.command.MarkTransactionPaidCommand
 import com.budgetbuddy.ledger.application.command.OpenAccountCommand
@@ -69,6 +71,7 @@ import com.budgetbuddy.ledger.events.Frequency
 import com.budgetbuddy.ledger.events.RecurrenceCreated
 import com.budgetbuddy.ledger.events.RecurrenceDetails
 import com.budgetbuddy.ledger.events.RecurrenceId
+import com.budgetbuddy.ledger.events.StatementLine
 import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.ledger.events.TransactionOrigin
@@ -382,13 +385,120 @@ class LedgerContextTest :
     fun `imports every transaction or none`() =
         test {
             setUp()
-            val good = TransactionId("1") to data(food, 100)
-            val bad = TransactionId("2") to data(food, 0)
-            assertFailure(TransactionError.InvalidAmount, dispatch(ImportTransactionsCommand(ana, mapOf(good, bad))))
+            val good = spent("1", -100)
+            assertFailure(TransactionError.InvalidAmount, import(good, spent("2", 0, category = salary)))
+            assertFailure(TransactionError.CategoryNotFound, import(good, spent("2", 100)))
             assertEquals(0, ask(ListMovementsQuery(ana)).total)
-            assertSuccess(dispatch(ImportTransactionsCommand(ana, mapOf(good))))
+            assertSuccess(import())
+            assertSuccess(import(good))
             assertEquals(TransactionOrigin.IMPORTED, ask(ListMovementsQuery(ana)).items.single().origin)
-            assertFailure(TransactionError.AlreadyExists, dispatch(ImportTransactionsCommand(ana, mapOf(good))))
+            assertFailure(TransactionError.AlreadyExists, import(good))
+        }
+
+    private fun line(
+        minor: Long,
+        date: LocalDate = today,
+        account: AccountId = bank,
+    ) = StatementLine(account, date, minor, "Coffee")
+
+    private fun spent(
+        id: String,
+        minor: Long,
+        occurrence: Int = 1,
+        category: CategoryId = food,
+    ) = ImportedLine(line(minor), ImportTarget.Categorized(TransactionId(id), category), occurrence)
+
+    private suspend fun import(vararg lines: ImportedLine) =
+        dispatch(ImportTransactionsCommand(ana, Currency.EUR, lines.toList()))
+
+    private suspend fun review(vararg lines: StatementLine) =
+        ask(
+            ReviewStatementQuery(
+                ana,
+                lines.first().accountId,
+                lines.map { StatementRow(it.date, it.signedMinor, it.description) },
+            ),
+        )!!
+
+    @Test
+    fun `an imported line is known whatever happens to its movement`() =
+        test {
+            setUp()
+            val coffee = line(-150)
+            assertSuccess(import(spent("a", -150), spent("b", -150, occurrence = 2)))
+            assertSuccess(dispatch(DeleteTransactionCommand(TransactionId("a"), ana)))
+            val later = data(food, 999, today.plusDays(1))
+            assertSuccess(dispatch(UpdateTransactionCommand(TransactionId("b"), ana, later)))
+            val reviewed = review(coffee, coffee, coffee)
+            assertEquals(listOf(true, true, false), reviewed.map { it.isDuplicated })
+            assertEquals(listOf(1, 2, 3), reviewed.map { it.occurrence })
+            // What came from a statement is not taken for another line of it, even if now they look alike.
+            assertEquals(listOf(false), review(line(-999, today.plusDays(1))).map { it.isDuplicated })
+
+            assertFailure(TransactionError.AlreadyImported, import(spent("c", -150, occurrence = 2)))
+            assertEquals(1, ask(ListMovementsQuery(ana)).total)
+            assertSuccess(import(spent("c", -150, occurrence = 3)))
+            assertSuccess(import(spent("d", -150).copy(repeated = true)))
+            assertEquals(3, ask(ListMovementsQuery(ana)).total)
+        }
+
+    @Test
+    fun `a divided purchase is still the line it came from`() =
+        test {
+            setUp()
+            assertSuccess(import(spent("a", -900)))
+            val parts = mapOf(TransactionId("b") to data(food, 300))
+            assertSuccess(dispatch(SplitTransactionCommand(TransactionId("a"), ana, data(food, 600), parts)))
+            assertEquals(listOf(true, false), review(line(-900), line(-900)).map { it.isDuplicated })
+        }
+
+    @Test
+    fun `a movement of a few days away may be the same`() =
+        test {
+            setUp()
+            val typed = today.minusDays(3)
+            assertSuccess(dispatch(RecordTransactionCommand(TransactionId("typed"), ana, data(food, 150, typed))))
+            assertEquals(
+                listOf(typed, null, null),
+                review(line(-150), line(-150), line(-151)).map { it.similarOn },
+            )
+            assertEquals(listOf(null), review(line(-150, today.plusDays(1))).map { it.similarOn })
+            // The row of that very day takes it, though it comes later.
+            val both = review(line(-150), line(-150, typed))
+            assertEquals(listOf(false to null, true to null), both.map { it.isDuplicated to it.similarOn })
+        }
+
+    @Test
+    fun `a line can be a transfer in both directions`() =
+        test {
+            setUp()
+            val broker = AccountId("broker")
+            assertSuccess(dispatch(openAccount(broker)))
+            assertSuccess(dispatch(openAccount(AccountId("eva"), eva)))
+
+            fun moved(
+                id: String,
+                minor: Long,
+                other: AccountId = broker,
+            ) = ImportedLine(line(minor), ImportTarget.Transferred(TransferId(id), other))
+            assertFailure(TransactionError.AccountNotFound, import(moved("x", -100, AccountId("eva"))))
+            assertFailure(TransactionError.SameAccount, import(moved("x", -100, bank)))
+            assertFailure(TransactionError.InvalidAmount, import(moved("x", 0)))
+            assertSuccess(import(moved("out", -3_000), moved("back", 500)))
+            assertFailure(TransactionError.AlreadyExists, import(moved("out", -3_000)))
+            assertEquals(
+                mapOf(bank to 7_500L, broker to 12_500L),
+                ask(ListAccountsQuery(ana)).associate { it.accountId to it.balanceMinor },
+            )
+            val page = ask(ListMovementsQuery(ana))
+            assertEquals(listOf(0L, 0L), listOf(page.incomeMinor, page.expenseMinor))
+            assertEquals(setOf(TransactionOrigin.IMPORTED), page.items.map { it.origin }.toSet())
+            assertEquals(listOf(true, true), review(line(-3_000), line(500)).map { it.isDuplicated })
+            // The other account has them too, though they came from the statement of the first one.
+            assertEquals(
+                listOf(true, false),
+                review(line(3_000, account = broker), line(3_000, account = broker)).map { it.isDuplicated },
+            )
         }
 
     @Test

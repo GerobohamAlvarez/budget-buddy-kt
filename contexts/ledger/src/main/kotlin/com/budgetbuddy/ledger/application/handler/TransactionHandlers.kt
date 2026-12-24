@@ -1,7 +1,6 @@
 package com.budgetbuddy.ledger.application.handler
 
 import com.budgetbuddy.ledger.application.command.DeleteTransactionCommand
-import com.budgetbuddy.ledger.application.command.ImportTransactionsCommand
 import com.budgetbuddy.ledger.application.command.MarkTransactionPaidCommand
 import com.budgetbuddy.ledger.application.command.ReassignTransactionsCommand
 import com.budgetbuddy.ledger.application.command.RecordSplitCommand
@@ -20,7 +19,6 @@ import com.budgetbuddy.ledger.domain.repository.TransactionRepository
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionId
-import com.budgetbuddy.ledger.events.TransactionOrigin
 import com.budgetbuddy.sharedkernel.application.CommandHandler
 import com.budgetbuddy.sharedkernel.domain.Outcome
 import com.budgetbuddy.sharedkernel.domain.UserId
@@ -249,30 +247,6 @@ class ReassignTransactionsHandler(
                 transaction
             }
         moved.forEach { transactions.save(it) }
-        return Outcome.Success(Unit)
-    }
-}
-
-class ImportTransactionsHandler(
-    private val transactions: TransactionRepository,
-    private val details: TransactionDetailsFactory,
-) : CommandHandler<ImportTransactionsCommand, TransactionError> {
-    override val commandType = ImportTransactionsCommand::class
-
-    override suspend fun handle(command: ImportTransactionsCommand): Outcome<TransactionError, Unit> {
-        val imported =
-            command.transactions.map { (id, data) ->
-                if (transactions.load(id) != null) return Outcome.Failure(TransactionError.AlreadyExists)
-                val transaction =
-                    details
-                        .create(command.userId, data)
-                        .flatMap { Transaction.record(id, command.userId, it, TransactionOrigin.IMPORTED) }
-                when (transaction) {
-                    is Outcome.Success -> transaction.value
-                    is Outcome.Failure -> return transaction
-                }
-            }
-        imported.forEach { transactions.save(it) }
         return Outcome.Success(Unit)
     }
 }

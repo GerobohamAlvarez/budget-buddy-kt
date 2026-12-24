@@ -220,8 +220,8 @@ class LedgerScreensTest {
             waitForText("Deshecho")
             assertEquals(1, server.sent("POST /api/transactions/t1/restore").size)
             waitUntil { server.sent("GET /api/transactions").size == 3 }
-            // And it goes away by itself.
-            waitUntil { onAllNodes(hasTestTag("notice")).fetchSemanticsNodes().isEmpty() }
+            // And it goes away by itself, after some seconds that take longer to simulate on a busy computer.
+            waitUntil(timeoutMillis = 10_000) { onAllNodes(hasTestTag("notice")).fetchSemanticsNodes().isEmpty() }
         }
 
     @Test

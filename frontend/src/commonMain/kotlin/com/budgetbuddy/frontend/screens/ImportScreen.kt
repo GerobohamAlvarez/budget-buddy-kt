@@ -70,6 +70,9 @@ import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val ROWS_PER_PAGE = 50
+
+/** Before the id of an account, to tell it from a category in the same list. */
+private const val TRANSFER_WITH = "transfer-"
 private val DATE_FORMATS = listOf("dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd")
 
 private class ImportOptions(
@@ -233,7 +236,8 @@ private fun Statement(
     preview?.let { current ->
         ColumnsPanel(current, ::map)
         if (draft.rows.isNotEmpty()) {
-            ReviewPanel(draft, options.categories, submission.running, { draft = it }, ::import)
+            val others = options.accounts.filter { it.id != accountId }
+            ReviewPanel(draft, options.categories, others, submission.running, { draft = it }, ::import)
         }
     }
 }
@@ -330,6 +334,7 @@ private fun ColumnsPanel(
 private fun ReviewPanel(
     draft: ImportDraft,
     categories: List<CategoryDto>,
+    accounts: List<AccountDto>,
     running: Boolean,
     onChange: (ImportDraft) -> Unit,
     onImport: (createRules: Boolean) -> Unit,
@@ -346,9 +351,9 @@ private fun ReviewPanel(
     Panel(Modifier.fillMaxWidth(), texts.stepReview) {
         Muted(texts.importCounts(draft.rows.size, draft.duplicated, draft.missing), Modifier.testTag("import-counts"))
         if (narrow) {
-            ReviewList(draft, shown, categories, onChange)
+            ReviewList(draft, shown, categories, accounts, onChange)
         } else {
-            ReviewTable(draft, shown, categories, onChange)
+            ReviewTable(draft, shown, categories, accounts, onChange)
         }
         if (pages > 1) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -361,6 +366,18 @@ private fun ReviewPanel(
             1f to {
                 Column(it) {
                     CheckRow(texts.createRules, createRules, { on -> createRules = on }, "create-rules")
+                    if (draft.maybeRepeated > 0) {
+                        Muted(
+                            texts.maybeRepeatedNote(draft.maybeRepeated),
+                            Modifier.testTag("maybe-repeated"),
+                            color = LocalPalette.current.warning,
+                        )
+                        LinkButton(
+                            texts.leaveOut,
+                            { onChange(draft.leaveOutMaybeRepeated()) },
+                            "leave-out-repeated",
+                        )
+                    }
                     if (draft.missing > 0) {
                         Muted(
                             texts.categorizeFirst(draft.missing),
@@ -390,14 +407,15 @@ private fun ReviewList(
     draft: ImportDraft,
     shown: List<Int>,
     categories: List<CategoryDto>,
+    accounts: List<AccountDto>,
     onChange: (ImportDraft) -> Unit,
 ) {
     val texts = LocalTexts.current
-    val (missing, rest) = shown.partition { draft.rows[it].run { included && categoryId == null } }
+    val (missing, rest) = shown.partition { draft.rows[it].run { included && !settled } }
     if (missing.isNotEmpty()) CellText(texts.missingTitle(missing.size), weight = FontWeight.Bold, size = 17.sp)
-    missing.forEach { key(it) { ReviewRow(draft, it, categories, onChange) } }
+    missing.forEach { key(it) { ReviewRow(draft, it, categories, accounts, onChange) } }
     if (missing.isNotEmpty() && rest.isNotEmpty()) CellText(texts.theRest, weight = FontWeight.Bold, size = 17.sp)
-    rest.forEach { key(it) { ReviewRow(draft, it, categories, onChange) } }
+    rest.forEach { key(it) { ReviewRow(draft, it, categories, accounts, onChange) } }
 }
 
 @Composable
@@ -405,6 +423,7 @@ private fun ReviewRow(
     draft: ImportDraft,
     index: Int,
     categories: List<CategoryDto>,
+    accounts: List<AccountDto>,
     onChange: (ImportDraft) -> Unit,
 ) {
     val item = draft.rows[index]
@@ -424,8 +443,8 @@ private fun ReviewRow(
             }
             Muted(item.row.date?.let(LocalFormats.current::date) ?: "—", size = 13.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CategoryChoice(draft, index, categories, onChange)
-                if (item.categoryId != null || !item.readable) RowState(item)
+                TargetChoice(draft, index, categories, accounts, onChange, Modifier.weight(1f, fill = false))
+                if (item.settled || !item.readable || item.maybeRepeated) RowState(item)
             }
         }
     }
@@ -436,6 +455,7 @@ private fun ReviewTable(
     draft: ImportDraft,
     shown: List<Int>,
     categories: List<CategoryDto>,
+    accounts: List<AccountDto>,
     onChange: (ImportDraft) -> Unit,
 ) {
     val texts = LocalTexts.current
@@ -445,9 +465,9 @@ private fun ReviewTable(
         listOf(
             TableColumn("", 0.5f),
             TableColumn(texts.date, 1.2f),
-            TableColumn(texts.description, 2.3f),
-            TableColumn(texts.category, 2.2f),
-            TableColumn(texts.status, 1.5f),
+            TableColumn(texts.description, 2f),
+            TableColumn(texts.goesTo, 2.7f),
+            TableColumn(texts.status, 1.6f),
             TableColumn(texts.amount, 1.5f, alignEnd = true),
         )
     DataTable(columns, shown, { "row-$it" }) { index, column ->
@@ -457,7 +477,7 @@ private fun ReviewTable(
             0 -> IncludeCheck(draft, index, onChange)
             1 -> CellText(item.row.date?.let(formats::date) ?: "—", color = palette.textMuted, lines = 1)
             2 -> CellText(item.row.description, color = color, weight = FontWeight.SemiBold)
-            3 -> CategoryChoice(draft, index, categories, onChange)
+            3 -> TargetChoice(draft, index, categories, accounts, onChange)
             4 -> RowState(item)
             else -> DraftAmount(item)
         }
@@ -475,11 +495,13 @@ private fun IncludeCheck(
 }
 
 @Composable
-private fun CategoryChoice(
+private fun TargetChoice(
     draft: ImportDraft,
     index: Int,
     categories: List<CategoryDto>,
+    accounts: List<AccountDto>,
     onChange: (ImportDraft) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val texts = LocalTexts.current
     val item = draft.rows[index]
@@ -487,10 +509,18 @@ private fun CategoryChoice(
     SelectField(
         "${texts.category} ${item.row.description}",
         listOf<Pair<String?, String>>(null to texts.chooseCategory) +
-            categories.filter { it.kind == item.kind }.map { it.id to it.name },
-        item.categoryId,
-        { onChange(draft.categorize(index, it)) },
+            categories.filter { it.kind == item.kind }.map { it.id to it.name } +
+            accounts.map {
+                "$TRANSFER_WITH${it.id}" to
+                    if (item.kind == EXPENSE) texts.transferTo(it.name) else texts.transferFrom(it.name)
+            },
+        item.categoryId ?: item.transferAccountId?.let { "$TRANSFER_WITH$it" },
+        { chosen ->
+            val account = chosen?.takeIf { it.startsWith(TRANSFER_WITH) }?.removePrefix(TRANSFER_WITH)
+            onChange(if (account == null) draft.categorize(index, chosen) else draft.transfer(index, account))
+        },
         "category-$index",
+        modifier,
         look = SelectLook.CELL,
         leading = { CategoryDisc(categories.firstOrNull { it.id == item.categoryId }, 32.dp) },
     )
@@ -514,11 +544,40 @@ private fun DraftAmount(item: DraftRow) {
 @Composable
 private fun RowState(item: DraftRow) {
     val texts = LocalTexts.current
+    val similarOn = item.row.similarOn
     when {
-        !item.readable -> Badge(texts.unreadableRow, Tone.BAD)
-        item.row.duplicated -> Badge(texts.duplicated)
-        item.categoryId == null -> Badge(texts.noCategory, Tone.WARNING)
-        item.chosenByUser -> Badge(texts.byYou, Tone.GOOD)
-        else -> Badge(texts.ruled, Tone.GOOD)
+        !item.readable -> {
+            Badge(texts.unreadableRow, Tone.BAD)
+        }
+
+        item.row.duplicated -> {
+            Badge(texts.duplicated)
+        }
+
+        similarOn != null -> {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Badge(texts.maybeRepeated, Tone.WARNING)
+                Muted(texts.similarOn(LocalFormats.current.date(similarOn)), size = 13.sp)
+            }
+        }
+
+        item.transferAccountId != null -> {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Badge(texts.transfer, Tone.INFO)
+                Muted(if (item.kind == EXPENSE) texts.notAnExpense else texts.notAnIncome, size = 13.sp)
+            }
+        }
+
+        item.categoryId == null -> {
+            Badge(texts.noCategory, Tone.WARNING)
+        }
+
+        item.chosenByUser -> {
+            Badge(texts.byYou, Tone.GOOD)
+        }
+
+        else -> {
+            Badge(texts.ruled, Tone.GOOD)
+        }
     }
 }

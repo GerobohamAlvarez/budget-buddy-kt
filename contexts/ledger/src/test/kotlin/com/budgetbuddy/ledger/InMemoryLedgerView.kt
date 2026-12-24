@@ -37,6 +37,7 @@ import com.budgetbuddy.ledger.events.CategoryIconChanged
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
 import com.budgetbuddy.ledger.events.RecurrenceId
+import com.budgetbuddy.ledger.events.StatementLine
 import com.budgetbuddy.ledger.events.TransactionDeleted
 import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionEvent
@@ -67,6 +68,9 @@ class InMemoryLedgerView : LedgerView {
     /** The first part of each other part of a purchase. */
     private val parts = mutableMapOf<TransactionId, TransactionId>()
     private val transfers = mutableMapOf<TransferId, Pair<UserId, TransferDetails>>()
+
+    /** The lines of the statements, by the movement they became. */
+    private val lines = mutableMapOf<String, StatementLine>()
 
     override suspend fun apply(event: AccountEvent) {
         when (event) {
@@ -135,6 +139,7 @@ class InMemoryLedgerView : LedgerView {
                 transactions[event.transactionId] = event.userId to event.details
                 origins[event.transactionId] = event.origin
                 event.splitFrom?.let { parts[event.transactionId] = it }
+                event.statementLine?.let { lines[event.transactionId.value] = it }
             }
 
             is TransactionUpdated -> {
@@ -163,10 +168,22 @@ class InMemoryLedgerView : LedgerView {
 
     override suspend fun apply(event: TransferEvent) {
         when (event) {
-            is TransferRecorded -> transfers[event.transferId] = event.userId to event.details
-            is TransferUpdated -> transfers[event.transferId] = event.userId to event.details
-            is TransferRestored -> transfers[event.transferId] = event.userId to event.details
-            is TransferDeleted -> transfers -= event.transferId
+            is TransferRecorded -> {
+                transfers[event.transferId] = event.userId to event.details
+                event.statementLine?.let { lines[event.transferId.value] = it }
+            }
+
+            is TransferUpdated -> {
+                transfers[event.transferId] = event.userId to event.details
+            }
+
+            is TransferRestored -> {
+                transfers[event.transferId] = event.userId to event.details
+            }
+
+            is TransferDeleted -> {
+                transfers -= event.transferId
+            }
         }
     }
 
@@ -182,6 +199,7 @@ class InMemoryLedgerView : LedgerView {
         accountId: AccountId,
         paidOnly: Boolean,
         details: List<TransactionDetails> = transactions.values.map { it.second },
+        counts: (TransferId) -> Boolean = { true },
     ): List<MovementKey> =
         details
             .filter { it.accountId == accountId && (!paidOnly || it.status == TransactionStatus.PAID) }
@@ -197,7 +215,7 @@ class InMemoryLedgerView : LedgerView {
                     },
                 )
             } +
-            transfers.values.map { it.second }.flatMap { transfer ->
+            transfers.filterKeys(counts).values.map { it.second }.flatMap { transfer ->
                 listOfNotNull(
                     MovementKey(transfer.date, -transfer.amount.amountMinor).takeIf {
                         transfer.fromAccountId ==
@@ -240,15 +258,26 @@ class InMemoryLedgerView : LedgerView {
             }.keys
             .toList()
 
+    override suspend fun statementLines(
+        accountId: AccountId,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<StatementLine> = lines.values.filter { it.accountId == accountId && it.date in from..to }
+
     override suspend fun keysOf(
         accountId: AccountId,
         from: LocalDate,
         to: LocalDate,
     ): List<MovementKey> {
-        val loose = transactions.filterKeys { it !in parts && it !in parts.values }.values.map { it.second }
+        fun unlisted(id: String) = lines[id]?.accountId != accountId
+        val loose =
+            transactions
+                .filterKeys { it !in parts && it !in parts.values && unlisted(it.value) }
+                .values
+                .map { it.second }
         val purchases =
             transactions.entries
-                .filter { (id, _) -> id in parts || id in parts.values }
+                .filter { (id, _) -> (id in parts || id in parts.values) && unlisted((parts[id] ?: id).value) }
                 .groupBy({ (id, value) -> (parts[id] ?: id) to value.second.date }, { it.value.second })
                 .values
                 .map { all ->
@@ -256,7 +285,11 @@ class InMemoryLedgerView : LedgerView {
                         amount = all.first().amount.copy(amountMinor = all.sumOf { it.amount.amountMinor }),
                     )
                 }
-        return moves(accountId, paidOnly = false, loose + purchases).filter { it.date in from..to }
+        return moves(
+            accountId,
+            paidOnly = false,
+            loose + purchases,
+        ) { unlisted(it.value) }.filter { it.date in from..to }
     }
 
     override suspend fun movements(
@@ -321,6 +354,7 @@ class InMemoryLedgerView : LedgerView {
         details.amount.amountMinor,
         details.date,
         details.description,
+        origin = if (id.value in lines) TransactionOrigin.IMPORTED else TransactionOrigin.MANUAL,
     )
 
     private fun MovementFilter.accepts(movement: MovementView) =

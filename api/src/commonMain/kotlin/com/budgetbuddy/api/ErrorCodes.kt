@@ -39,4 +39,5 @@ object ErrorCodes {
     const val WRONG_PASSWORD = "wrong_password"
     const val UNREADABLE_FILE = "unreadable_file"
     const val TOO_MANY_ROWS = "too_many_rows"
+    const val ALREADY_IMPORTED = "already_imported"
 }
