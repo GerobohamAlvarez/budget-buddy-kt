@@ -93,6 +93,25 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
   datos. El navegador recuerda las columnas de cada cuenta.
 - El CSV exportado lleva BOM y un apóstrofo delante de lo que una hoja de cálculo tomaría por fórmula.
 
+## Inversiones
+
+- Un fondo es un solo aggregate con sus órdenes y sus valores: así se comprueba de una vez que ninguna venta se queda sin
+  participaciones, y cada carga de valores es un solo evento con los que son nuevos o cambian.
+- El mismo día, las compras van antes que las ventas. Una venta reparte sus céntimos entre las compras de las que sale,
+  y la última parte se lleva lo que queda, así nunca falta ni sobra uno.
+- Una orden guarda la cuenta que la pagó: cambiar la cuenta del fondo solo afecta a las siguientes. No se registran,
+  corrigen ni borran órdenes de una cuenta archivada, porque su saldo ya es cero.
+- Participaciones y valores admiten hasta 12 decimales y viajan en la API como texto (`"13.0548"`).
+- La moneda base tiene que ser el euro para crear un fondo.
+- En Transacciones una orden es un movimiento propio (`buy`, `sell`), con el nombre del fondo, que no suma en gastos ni
+  ingresos. En el CSV exportado sale con ese tipo.
+- Al cerrar un mes sin ningún valor conocido, un fondo cuenta por su coste: si no, comprarlo parecería perder el dinero.
+  En su pantalla sale como «sin valor».
+- El patrimonio y la previsión los une la API, como el saldo de los objetivos: `investments` da cada mes el valor, el
+  coste y lo ganado al vender, y `reporting` los suma. Así el cálculo FIFO está en un solo sitio.
+- En un valor, un separador que sale una sola vez es el decimal, también en `16,123`. En un CSV con columna ISIN, manda
+  el de cada fila; si no lo trae, vale el fondo elegido. Se admiten hasta 10.000 filas.
+
 ## Acceso y MCP
 
 - La sesión lleva una huella de la contraseña: al cambiarla, las demás sesiones terminan.

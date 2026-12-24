@@ -33,6 +33,7 @@ import com.budgetbuddy.app.http.ApiError
 import com.budgetbuddy.app.mcp.tools.categorizeTransaction
 import com.budgetbuddy.app.mcp.tools.getBudgetStatus
 import com.budgetbuddy.app.mcp.tools.getForecast
+import com.budgetbuddy.app.mcp.tools.getHoldings
 import com.budgetbuddy.app.mcp.tools.getMonthlySummary
 import com.budgetbuddy.app.mcp.tools.getSpendingByCategory
 import com.budgetbuddy.app.mcp.tools.listAccounts
@@ -53,6 +54,7 @@ val MCP_TOOLS: List<McpTool> =
         getSpendingByCategory,
         getBudgetStatus,
         getForecast,
+        getHoldings,
         listAccounts,
         listCategories,
         listTransactions,

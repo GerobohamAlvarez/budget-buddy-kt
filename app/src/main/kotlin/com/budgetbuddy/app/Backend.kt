@@ -5,6 +5,7 @@ import java.time.Clock
 import com.budgetbuddy.app.mcp.McpCallLog
 import com.budgetbuddy.app.persistence.JdbcAccessTokenView
 import com.budgetbuddy.app.persistence.JdbcBudgetView
+import com.budgetbuddy.app.persistence.JdbcInvestmentsView
 import com.budgetbuddy.app.persistence.JdbcLedgerView
 import com.budgetbuddy.app.persistence.JdbcRecurrenceView
 import com.budgetbuddy.app.persistence.JdbcReportView
@@ -14,6 +15,7 @@ import com.budgetbuddy.app.persistence.JdbcUserDirectory
 import com.budgetbuddy.app.persistence.eventSerializer
 import com.budgetbuddy.budgeting.module.BudgetingModule
 import com.budgetbuddy.identity.module.IdentityModule
+import com.budgetbuddy.investments.module.InvestmentsModule
 import com.budgetbuddy.ledger.application.command.GenerateDueOccurrencesCommand
 import com.budgetbuddy.ledger.application.query.UsersWithDueOccurrencesQuery
 import com.budgetbuddy.ledger.module.LedgerModule
@@ -64,6 +66,7 @@ class Backend(
             ),
             BudgetingModule(eventStore, clock, JdbcBudgetView(database), JdbcSavingsGoalView(database)),
             ReportingModule(clock, JdbcReportView(database)),
+            InvestmentsModule(eventStore, clock, JdbcInvestmentsView(database)),
             // kordon:modules
         )
 

@@ -53,7 +53,7 @@ object MovementCsv {
     }
 
     private fun amount(movement: MovementView): String {
-        val sign = if (movement.kind == MovementKind.EXPENSE) "-" else ""
+        val sign = if (movement.kind == MovementKind.EXPENSE || movement.kind == MovementKind.BUY) "-" else ""
         return sign + BigDecimal.valueOf(movement.amountMinor, 2).toPlainString()
     }
 

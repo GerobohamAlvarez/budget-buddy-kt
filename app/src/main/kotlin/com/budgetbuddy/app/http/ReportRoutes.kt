@@ -18,6 +18,7 @@ import com.budgetbuddy.api.MonthComparisonDto
 import com.budgetbuddy.api.MonthlySummaryDto
 import com.budgetbuddy.api.PendingDto
 import com.budgetbuddy.app.Backend
+import com.budgetbuddy.investments.application.query.GetPortfolioHistoryQuery
 import com.budgetbuddy.ledger.application.port.CategoryView
 import com.budgetbuddy.ledger.application.query.ListCategoriesQuery
 import com.budgetbuddy.reporting.application.port.MonthTotals
@@ -27,6 +28,7 @@ import com.budgetbuddy.reporting.application.query.GetEvolutionQuery
 import com.budgetbuddy.reporting.application.query.GetMonthlySummaryQuery
 import com.budgetbuddy.reporting.application.query.GetSpendingByCategoryQuery
 import com.budgetbuddy.reporting.application.query.GetYearEndForecastQuery
+import com.budgetbuddy.reporting.application.query.InvestedMonth
 import com.budgetbuddy.reporting.application.query.MonthComparison
 import com.budgetbuddy.sharedkernel.domain.UserId
 
@@ -35,7 +37,7 @@ fun Route.reportRoutes(backend: Backend) {
         call.respond(backend.monthlySummary(call.userId, call.monthOrCurrent(backend)))
     }
     get("/reports/evolution") {
-        val points = backend.queryBus.ask(GetEvolutionQuery(call.userId, call.monthOrCurrent(backend)))
+        val points = backend.evolution(call.userId, call.monthOrCurrent(backend))
         call.respond(
             points.map {
                 EvolutionMonthDto(
@@ -44,6 +46,8 @@ fun Route.reportRoutes(backend: Backend) {
                     it.totals.expenseMinor,
                     it.savedMinor,
                     it.netWorthMinor,
+                    it.invested?.valueMinor,
+                    it.invested?.costMinor,
                 )
             },
         )
@@ -54,8 +58,31 @@ fun Route.reportRoutes(backend: Backend) {
         call.respond(comparison?.toDto(backend.queryBus.ask(ListCategoriesQuery(call.userId))) ?: MonthComparisonDto())
     }
     get("/reports/forecast") {
-        call.respond(ForecastResponse(backend.queryBus.ask(GetYearEndForecastQuery(call.userId))?.toDto()))
+        call.respond(backend.forecast(call.userId))
     }
+}
+
+private suspend fun Backend.evolution(
+    userId: UserId,
+    until: YearMonth,
+) = queryBus.ask(GetEvolutionQuery(userId, until, investedMonths(userId, until)))
+
+internal suspend fun Backend.forecast(userId: UserId) =
+    ForecastResponse(
+        queryBus.ask(GetYearEndForecastQuery(userId, investedMonths(userId, YearMonth.now(clock))))?.toDto(),
+    )
+
+/** The year that ends in [until], from the first order on; empty without orders. */
+private suspend fun Backend.investedMonths(
+    userId: UserId,
+    until: YearMonth,
+): List<InvestedMonth> {
+    // One month more than those that are asked for, so the forecast also has its 12 closed ones.
+    val from = until.minusMonths(12)
+    val months = queryBus.ask(GetPortfolioHistoryQuery(userId, from, until))
+    return months
+        .dropWhile { it.valueMinor == 0L && it.costMinor == 0L && it.realizedMinor == 0L }
+        .map { InvestedMonth(it.month, it.valueMinor, it.costMinor, it.realizedMinor) }
 }
 
 internal suspend fun Backend.monthlySummary(

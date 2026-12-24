@@ -1,5 +1,6 @@
 package com.budgetbuddy.app.http
 
+import java.math.BigDecimal
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.YearMonth
@@ -27,6 +28,14 @@ fun parseMonth(text: String): YearMonth =
     } catch (_: DateTimeException) {
         throw invalidRequest("Months are yyyy-MM")
     }
+
+/** A number with a decimal point, like `13.0548`. */
+fun parseDecimal(
+    field: String,
+    text: String,
+): BigDecimal =
+    text.takeIf { Regex("""\d{1,15}(\.\d{1,20})?""").matches(it) }?.let(::BigDecimal)
+        ?: throw invalidRequest("$field must be a number like 13.0548")
 
 /** The query parameter, or null if it is missing or empty. */
 fun ApplicationCall.query(name: String): String? = request.queryParameters[name]?.takeIf { it.isNotEmpty() }

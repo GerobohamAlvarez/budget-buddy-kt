@@ -1,5 +1,6 @@
 package com.budgetbuddy.ledger
 
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.test.assertEquals
@@ -10,6 +11,17 @@ import com.budgetbuddy.identity.events.Email
 import com.budgetbuddy.identity.events.Language
 import com.budgetbuddy.identity.events.Preferences
 import com.budgetbuddy.identity.events.UserRegistered
+import com.budgetbuddy.investments.events.FundCreated
+import com.budgetbuddy.investments.events.FundDetails
+import com.budgetbuddy.investments.events.FundEvent
+import com.budgetbuddy.investments.events.FundId
+import com.budgetbuddy.investments.events.OrderCorrected
+import com.budgetbuddy.investments.events.OrderDeleted
+import com.budgetbuddy.investments.events.OrderDetails
+import com.budgetbuddy.investments.events.OrderId
+import com.budgetbuddy.investments.events.OrderRecorded
+import com.budgetbuddy.investments.events.OrderSide
+import com.budgetbuddy.investments.events.Units
 import com.budgetbuddy.ledger.application.command.ApplyRuleCommand
 import com.budgetbuddy.ledger.application.command.ArchiveAccountCommand
 import com.budgetbuddy.ledger.application.command.ChangeCategoryColorCommand
@@ -46,6 +58,7 @@ import com.budgetbuddy.ledger.application.command.UpdateRecurrenceCommand
 import com.budgetbuddy.ledger.application.command.UpdateTransactionCommand
 import com.budgetbuddy.ledger.application.command.UpdateTransferCommand
 import com.budgetbuddy.ledger.application.port.MovementFilter
+import com.budgetbuddy.ledger.application.port.MovementKind
 import com.budgetbuddy.ledger.application.query.CountRuleMatchesQuery
 import com.budgetbuddy.ledger.application.query.CountTransactionsQuery
 import com.budgetbuddy.ledger.application.query.LedgerQuery
@@ -623,6 +636,32 @@ class LedgerContextTest :
             assertSuccess(dispatch(ApplyRuleCommand(rule, ana)))
             assertEquals(mapOf(home to 2, food to 1, salary to 1), ask(CountTransactionsQuery(ana)))
             assertEquals(0, ask(CountRuleMatchesQuery(ana, rule)))
+        }
+
+    @Test
+    fun `the orders of a fund move the money of their account, and do not count as expenses`() =
+        test {
+            setUp()
+            val before = balance()
+            val fund = FundId("world")
+
+            fun order(
+                side: OrderSide,
+                minor: Long,
+            ) = OrderDetails(side, today, Money(minor, Currency.EUR), Units(BigDecimal("1.5")))
+
+            suspend fun publish(vararg events: FundEvent) = infra.eventBus.publish(events.toList())
+            publish(FundCreated(fund, ana, FundDetails("World", "IE000ZYRH0Q7", bank)))
+            val bought = OrderRecorded(fund, ana, OrderId("buy"), bank, order(OrderSide.BUY, 300))
+            publish(bought, bought, OrderRecorded(fund, ana, OrderId("sell"), bank, order(OrderSide.SELL, 100)))
+            assertEquals(before - 200, balance())
+            val page = ask(ListMovementsQuery(ana, MovementFilter()))
+            assertEquals(listOf(MovementKind.SELL, MovementKind.BUY), page.items.map { it.kind })
+            assertEquals(listOf(0L, 0L, 0L), listOf(page.incomeMinor, page.expenseMinor, page.days.single().netMinor))
+            publish(OrderCorrected(fund, ana, OrderId("buy"), bank, order(OrderSide.BUY, 500)))
+            assertEquals(before - 400, balance())
+            publish(OrderDeleted(fund, ana, OrderId("buy")), OrderDeleted(fund, ana, OrderId("sell")))
+            assertEquals(before, balance())
         }
 
     @Test

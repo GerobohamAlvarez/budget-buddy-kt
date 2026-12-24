@@ -30,6 +30,7 @@ import com.budgetbuddy.ledger.application.handler.ListRulesHandler
 import com.budgetbuddy.ledger.application.handler.MarkTransactionPaidHandler
 import com.budgetbuddy.ledger.application.handler.OccurrenceGenerator
 import com.budgetbuddy.ledger.application.handler.OpenAccountHandler
+import com.budgetbuddy.ledger.application.handler.OrderProjectionHandler
 import com.budgetbuddy.ledger.application.handler.PurchaseSplitter
 import com.budgetbuddy.ledger.application.handler.ReassignTransactionsHandler
 import com.budgetbuddy.ledger.application.handler.RecordSplitHandler
@@ -166,6 +167,7 @@ class LedgerModule(
             CategoryProjectionHandler(view),
             TransactionProjectionHandler(view),
             TransferProjectionHandler(view),
+            OrderProjectionHandler(view),
             RecurrenceProjectionHandler(recurrenceView),
             RuleProjectionHandler(ruleView),
             DefaultCategoriesHandler(categoryRepository),

@@ -33,7 +33,10 @@ data class MonthlySummaryDto(
     val spending: List<CategorySpendingDto>,
 )
 
-/** [savedMinor] adds up from the first month of the report; [netWorthMinor] is the balance of every account. */
+/**
+ * [savedMinor] adds up from the first month of the report; [netWorthMinor] is the balance of every account and the
+ * value of the funds, that is also in [fundsMinor]; what they cost is [fundsCostMinor]. Null without funds.
+ */
 @Serializable
 data class EvolutionMonthDto(
     val month: String,
@@ -41,6 +44,8 @@ data class EvolutionMonthDto(
     val expenseMinor: Long,
     val savedMinor: Long,
     val netWorthMinor: Long,
+    val fundsMinor: Long? = null,
+    val fundsCostMinor: Long? = null,
 )
 
 @Serializable

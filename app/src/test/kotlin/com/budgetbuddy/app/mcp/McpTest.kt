@@ -153,6 +153,13 @@ class McpTest : ApiTest() {
                     .jsonArray.size > 1,
             )
             assertTrue("forecast" in claude.ask("get_forecast"))
+            assertEquals(
+                0,
+                claude
+                    .ask("get_holdings")
+                    .getValue("funds")
+                    .jsonArray.size,
+            )
             val food = ana.categories().single { it.name == "Food" }.id
             val today =
                 java.time.LocalDate

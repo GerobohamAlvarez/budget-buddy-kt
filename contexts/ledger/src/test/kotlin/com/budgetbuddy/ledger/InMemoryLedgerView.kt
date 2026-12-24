@@ -3,6 +3,17 @@ package com.budgetbuddy.ledger
 import java.time.LocalDate
 import java.time.YearMonth
 
+import com.budgetbuddy.investments.events.FundChanged
+import com.budgetbuddy.investments.events.FundCreated
+import com.budgetbuddy.investments.events.FundEvent
+import com.budgetbuddy.investments.events.FundId
+import com.budgetbuddy.investments.events.OrderCorrected
+import com.budgetbuddy.investments.events.OrderDeleted
+import com.budgetbuddy.investments.events.OrderId
+import com.budgetbuddy.investments.events.OrderRecorded
+import com.budgetbuddy.investments.events.OrderSide
+import com.budgetbuddy.investments.events.PriceDeleted
+import com.budgetbuddy.investments.events.PricesLoaded
 import com.budgetbuddy.ledger.application.port.AccountRef
 import com.budgetbuddy.ledger.application.port.AccountView
 import com.budgetbuddy.ledger.application.port.CategoryView
@@ -68,6 +79,9 @@ class InMemoryLedgerView : LedgerView {
     /** The first part of each other part of a purchase. */
     private val parts = mutableMapOf<TransactionId, TransactionId>()
     private val transfers = mutableMapOf<TransferId, Pair<UserId, TransferDetails>>()
+
+    private val orders = linkedMapOf<OrderId, Pair<UserId, OrderRecorded>>()
+    private val fundNames = mutableMapOf<FundId, String>()
 
     /** The lines of the statements, by the movement they became. */
     private val lines = mutableMapOf<String, StatementLine>()
@@ -158,6 +172,35 @@ class InMemoryLedgerView : LedgerView {
         }
     }
 
+    override suspend fun apply(event: FundEvent) {
+        when (event) {
+            is FundCreated -> {
+                fundNames[event.fundId] = event.details.name
+            }
+
+            is FundChanged -> {
+                fundNames[event.fundId] = event.details.name
+            }
+
+            is OrderRecorded -> {
+                orders[event.orderId] = event.userId to event
+            }
+
+            is OrderCorrected -> {
+                val recorded = OrderRecorded(event.fundId, event.userId, event.orderId, event.accountId, event.details)
+                orders[event.orderId] = event.userId to recorded
+            }
+
+            is OrderDeleted -> {
+                orders -= event.orderId
+            }
+
+            is PricesLoaded, is PriceDeleted -> {}
+        }
+    }
+
+    override suspend fun clearOrders() = orders.clear()
+
     override suspend fun clearAccounts() = accounts.clear()
 
     override suspend fun clearCategories() = categories.clear()
@@ -226,6 +269,10 @@ class InMemoryLedgerView : LedgerView {
                         transfer.amount.amountMinor,
                     ).takeIf { transfer.toAccountId == accountId },
                 )
+            } +
+            orders.values.map { it.second }.filter { it.accountId == accountId }.map { order ->
+                val minor = order.details.amount.amountMinor
+                MovementKey(order.details.date, if (order.details.side == OrderSide.SELL) minor else -minor)
             }
 
     override suspend fun categories(
@@ -300,7 +347,8 @@ class InMemoryLedgerView : LedgerView {
     ): MovementPage {
         val all =
             transactions.entries.filter { it.value.first == userId }.map { (id, value) -> view(id, value.second) } +
-                transfers.entries.filter { it.value.first == userId }.map { (id, value) -> view(id, value.second) }
+                transfers.entries.filter { it.value.first == userId }.map { (id, value) -> view(id, value.second) } +
+                orders.values.of(userId).map(::view)
         val found = all.reversed().filter { filter.accepts(it) }.sortedByDescending { it.date }
         val paid = found.filter { it.status == TransactionStatus.PAID }
         val shown = found.drop(offset).take(limit)
@@ -310,7 +358,7 @@ class InMemoryLedgerView : LedgerView {
                     when (it.kind) {
                         MovementKind.INCOME -> it.amountMinor
                         MovementKind.EXPENSE -> -it.amountMinor
-                        MovementKind.TRANSFER -> 0
+                        else -> 0
                     }
                 }
             }
@@ -356,6 +404,18 @@ class InMemoryLedgerView : LedgerView {
         details.description,
         origin = if (id.value in lines) TransactionOrigin.IMPORTED else TransactionOrigin.MANUAL,
     )
+
+    private fun view(order: OrderRecorded) =
+        MovementView(
+            order.orderId.value,
+            MovementKind.valueOf(order.details.side.name),
+            account(order.accountId),
+            null,
+            null,
+            order.details.amount.amountMinor,
+            order.details.date,
+            fundNames.getValue(order.fundId),
+        )
 
     private fun MovementFilter.accepts(movement: MovementView) =
         (month == null || month == YearMonth.from(movement.date)) &&

@@ -3,6 +3,18 @@ package com.budgetbuddy.app.persistence
 import java.sql.ResultSet
 import java.time.LocalDate
 
+import com.budgetbuddy.investments.events.FundChanged
+import com.budgetbuddy.investments.events.FundCreated
+import com.budgetbuddy.investments.events.FundEvent
+import com.budgetbuddy.investments.events.FundId
+import com.budgetbuddy.investments.events.OrderCorrected
+import com.budgetbuddy.investments.events.OrderDeleted
+import com.budgetbuddy.investments.events.OrderDetails
+import com.budgetbuddy.investments.events.OrderId
+import com.budgetbuddy.investments.events.OrderRecorded
+import com.budgetbuddy.investments.events.OrderSide
+import com.budgetbuddy.investments.events.PriceDeleted
+import com.budgetbuddy.investments.events.PricesLoaded
 import com.budgetbuddy.ledger.application.port.AccountRef
 import com.budgetbuddy.ledger.application.port.AccountView
 import com.budgetbuddy.ledger.application.port.CategoryView
@@ -244,6 +256,71 @@ class JdbcLedgerView(
         )
     }
 
+    override suspend fun apply(event: FundEvent) {
+        when (event) {
+            is FundCreated -> {
+                saveName(event.fundId, event.details.name)
+            }
+
+            is FundChanged -> {
+                saveName(event.fundId, event.details.name)
+            }
+
+            is OrderRecorded -> {
+                save(event, event.orderId, event.accountId, event.details)
+            }
+
+            is OrderCorrected -> {
+                save(event, event.orderId, event.accountId, event.details)
+            }
+
+            is OrderDeleted -> {
+                database.execute("DELETE FROM account_orders WHERE order_id = ?", event.orderId.value)
+            }
+
+            is PricesLoaded, is PriceDeleted -> {}
+        }
+    }
+
+    private suspend fun saveName(
+        id: FundId,
+        name: String,
+    ) {
+        database.execute(
+            "INSERT INTO account_order_funds (fund_id, name) VALUES (?, ?) " +
+                "ON CONFLICT (fund_id) DO UPDATE SET name = excluded.name",
+            id.value,
+            name,
+        )
+    }
+
+    private suspend fun save(
+        event: FundEvent,
+        id: OrderId,
+        accountId: AccountId,
+        details: OrderDetails,
+    ) {
+        database.execute(
+            """
+            INSERT INTO account_orders (order_id, user_id, account_id, fund_id, kind, amount_minor, date)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (order_id) DO UPDATE SET
+                kind = excluded.kind, amount_minor = excluded.amount_minor, date = excluded.date
+            """,
+            id.value,
+            event.userId.value,
+            accountId.value,
+            event.fundId.value,
+            details.side.name,
+            details.amount.amountMinor,
+            details.date,
+        )
+    }
+
+    override suspend fun clearOrders() {
+        database.execute("TRUNCATE account_orders, account_order_funds")
+    }
+
     override suspend fun clearAccounts() {
         database.execute("TRUNCATE accounts")
     }
@@ -393,7 +470,7 @@ class JdbcLedgerView(
         return database.query(
             """
             SELECT m.date, coalesce(sum(CASE m.kind WHEN 'INCOME' THEN m.amount_minor ELSE -m.amount_minor END)
-                FILTER (WHERE m.kind <> 'TRANSFER' AND m.status = 'PAID'), 0)
+                FILTER (WHERE m.kind IN ('INCOME', 'EXPENSE') AND m.status = 'PAID'), 0)
             FROM movements m WHERE ${shown.sql} GROUP BY m.date ORDER BY m.date DESC
             """,
             *shown.parameters,
@@ -406,7 +483,7 @@ class JdbcLedgerView(
     ): MovementView? =
         database
             .query(
-                "$SELECT_MOVEMENT WHERE m.user_id = ? AND m.id = ? AND m.kind <> 'TRANSFER'",
+                "$SELECT_MOVEMENT WHERE m.user_id = ? AND m.id = ? AND m.kind IN ('INCOME', 'EXPENSE')",
                 userId.value,
                 id.value,
                 read = ::movement,
@@ -424,7 +501,7 @@ class JdbcLedgerView(
             } else {
                 null
             },
-            if (isTransfer) null else category(row),
+            if (row.getString("category_id") == null) null else category(row),
             row.getLong("amount_minor"),
             row.getObject("date", LocalDate::class.java),
             row.getString("description"),

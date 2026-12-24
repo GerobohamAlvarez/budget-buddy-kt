@@ -40,4 +40,13 @@ object ErrorCodes {
     const val UNREADABLE_FILE = "unreadable_file"
     const val TOO_MANY_ROWS = "too_many_rows"
     const val ALREADY_IMPORTED = "already_imported"
+
+    const val INVALID_ISIN = "invalid_isin"
+    const val ISIN_TAKEN = "isin_taken"
+    const val NOT_IN_EUROS = "not_in_euros"
+    const val INVALID_UNITS = "invalid_units"
+    const val INVALID_PRICE = "invalid_price"
+    const val FUTURE_DATE = "future_date"
+    const val NOT_ENOUGH_UNITS = "not_enough_units"
+    const val ORDER_REPEATED = "order_repeated"
 }

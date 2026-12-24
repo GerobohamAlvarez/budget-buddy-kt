@@ -3,6 +3,7 @@ package com.budgetbuddy.ledger.application.port
 import java.time.LocalDate
 import java.time.YearMonth
 
+import com.budgetbuddy.investments.events.FundEvent
 import com.budgetbuddy.ledger.events.AccountEvent
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.AccountType
@@ -44,9 +45,13 @@ enum class MovementKind {
     EXPENSE,
     INCOME,
     TRANSFER,
+
+    /** An order of a fund, that takes money out of the account or brings it back: neither an expense nor an income. */
+    BUY,
+    SELL,
 }
 
-/** A transaction or a transfer: transfers have [transferTo] and no category. */
+/** A transaction, a transfer, that has [transferTo], or an order of a fund; only the first has a category. */
 data class MovementView(
     val id: String,
     val kind: MovementKind,
@@ -73,7 +78,7 @@ data class MovementFilter(
     val status: TransactionStatus? = null,
 )
 
-/** What the paid transactions of a day add up to, negative if more was spent. Transfers do not count. */
+/** What the paid transactions of a day add up to, negative if more was spent. Only expenses and incomes count. */
 data class DayTotal(
     val date: LocalDate,
     val netMinor: Long,
@@ -110,6 +115,8 @@ interface LedgerView {
 
     suspend fun apply(event: TransferEvent)
 
+    suspend fun apply(event: FundEvent)
+
     suspend fun clearAccounts()
 
     suspend fun clearCategories()
@@ -117,6 +124,8 @@ interface LedgerView {
     suspend fun clearTransactions()
 
     suspend fun clearTransfers()
+
+    suspend fun clearOrders()
 
     /** By name, the archived ones last. */
     suspend fun accounts(userId: UserId): List<AccountView>

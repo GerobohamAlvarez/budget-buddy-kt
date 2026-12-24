@@ -1,17 +1,9 @@
 package com.budgetbuddy.app.csv
 
-import java.io.IOException
-import java.io.StringReader
-import java.io.UncheckedIOException
-import java.nio.ByteBuffer
-import java.nio.charset.CharacterCodingException
-import java.nio.charset.Charset
-import java.nio.charset.CodingErrorAction
-import java.text.Normalizer
 import java.time.DateTimeException
 import java.time.LocalDate
 
-import org.apache.commons.csv.CSVFormat
+import com.budgetbuddy.app.csv.CsvTable.Companion.mostly
 
 /** Order of the parts of the dates of a statement; the separator may be any. */
 enum class DateOrder(
@@ -29,33 +21,29 @@ data class StatementColumns(
     val amount: Int? = null,
 )
 
-/** Rows of a bank statement: [header] and then [rows] with the same number of cells. */
+/** The table of a bank statement. */
 class BankStatement private constructor(
-    val header: List<String>,
-    val rows: List<List<String>>,
+    private val table: CsvTable,
 ) {
+    val header get() = table.header
+    val rows get() = table.rows
+
     /** Completes [chosen] with the names of the header and, if they say nothing, with what the cells hold. */
     fun columns(chosen: StatementColumns): StatementColumns {
-        val taken = listOfNotNull(chosen.date, chosen.description, chosen.amount).toMutableSet()
-
-        fun find(
-            names: List<String>,
-            fits: (List<String>) -> Boolean,
-        ): Int? {
-            val free = header.indices.filter { it !in taken }
-            val byName = names.firstNotNullOfOrNull { name -> free.firstOrNull { header[it].plain().contains(name) } }
-            return (byName ?: free.firstOrNull { column -> fits(rows.map { it[column] }.filter { it.isNotEmpty() }) })
-                ?.also { taken += it }
-        }
-
-        fun mostly(read: (String) -> Any?): (List<String>) -> Boolean =
-            { cells -> cells.isNotEmpty() && cells.count { read(it) != null } * 2 > cells.size }
+        val taken = listOfNotNull(chosen.date, chosen.description, chosen.amount)
         val date =
             chosen.date
-                ?: find(DATE_NAMES, mostly { cell -> DateOrder.entries.firstNotNullOfOrNull { readDate(cell, it) } })
-        val amount = chosen.amount ?: find(AMOUNT_NAMES, mostly(::readAmount))
+                ?: table.find(
+                    DATE_NAMES,
+                    taken,
+                    mostly { cell -> DateOrder.entries.firstNotNullOfOrNull { readDate(cell, it) } },
+                )
+        val amount = chosen.amount ?: table.find(AMOUNT_NAMES, taken + listOfNotNull(date), mostly(::readAmount))
         val description =
-            chosen.description ?: find(DESCRIPTION_NAMES) { cells -> cells.any { it.any(Char::isLetter) } }
+            chosen.description
+                ?: table.find(DESCRIPTION_NAMES, taken + listOfNotNull(date, amount)) { cells ->
+                    cells.any { it.any(Char::isLetter) }
+                }
         return StatementColumns(date, description, amount)
     }
 
@@ -68,62 +56,9 @@ class BankStatement private constructor(
         private val AMOUNT_NAMES = listOf("importe", "amount", "cantidad", "cuantia")
         private val DESCRIPTION_NAMES =
             listOf("concepto", "descripcion", "description", "movimiento", "detalle", "payee")
-        private val DELIMITERS = listOf(';', ',', '\t')
 
         /** Reads the bytes of a CSV, or null if it has no table with two columns or more. */
-        fun read(bytes: ByteArray): BankStatement? {
-            val text = decode(bytes).removePrefix("\uFEFF")
-            return DELIMITERS.mapNotNull { table(text, it) }.maxByOrNull {
-                it.header.size *
-                    it.rows.size.coerceAtMost(10)
-            }
-        }
-
-        /** UTF-8 if it is valid, and if not the encoding most Spanish banks use. */
-        private fun decode(bytes: ByteArray): String =
-            try {
-                Charsets.UTF_8
-                    .newDecoder()
-                    .onMalformedInput(CodingErrorAction.REPORT)
-                    .decode(ByteBuffer.wrap(bytes))
-                    .toString()
-            } catch (_: CharacterCodingException) {
-                String(bytes, Charset.forName("windows-1252"))
-            }
-
-        /** The lines with the most usual number of cells: banks write a title or a summary around the table. */
-        private fun table(
-            text: String,
-            delimiter: Char,
-        ): BankStatement? {
-            val format =
-                CSVFormat.DEFAULT
-                    .builder()
-                    .setDelimiter(delimiter)
-                    .setIgnoreEmptyLines(true)
-                    .setTrim(true)
-                    .get()
-            val lines =
-                try {
-                    format.parse(StringReader(text)).use { parser -> parser.map { it.toList() } }
-                } catch (_: IOException) {
-                    return null
-                } catch (_: UncheckedIOException) {
-                    return null
-                }
-            val width =
-                lines
-                    .filter { it.size > 1 }
-                    .groupingBy { it.size }
-                    .eachCount()
-                    .maxByOrNull { it.value }
-                    ?.key ?: return null
-            val table = lines.filter { line -> line.size == width && line.any { it.isNotEmpty() } }
-            // A title can have as many cells as the table, so the header is the line just before the first data.
-            val firstData = table.indexOfFirst(::hasDateAndAmount).takeIf { it >= 0 } ?: 1
-            val header = table.getOrNull(firstData - 1) ?: List(width) { "" }
-            return BankStatement(header, table.drop(firstData))
-        }
+        fun read(bytes: ByteArray): BankStatement? = CsvTable.read(bytes, ::hasDateAndAmount)?.let(::BankStatement)
 
         private fun hasDateAndAmount(cells: List<String>): Boolean {
             val dates = cells.filter { cell -> DateOrder.entries.any { readDate(cell, it) != null } }
@@ -176,8 +111,5 @@ class BankStatement private constructor(
             val cents = whole.ifEmpty { "0" }.toLong() * 100 + if (hasDecimals) decimals.padEnd(2, '0').toLong() else 0
             return if (before == "-" || after == "-") -cents else cents
         }
-
-        private fun String.plain(): String =
-            Normalizer.normalize(lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
     }
 }

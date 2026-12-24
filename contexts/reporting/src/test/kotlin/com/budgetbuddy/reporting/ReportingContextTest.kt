@@ -28,6 +28,7 @@ import com.budgetbuddy.reporting.application.query.GetEvolutionQuery
 import com.budgetbuddy.reporting.application.query.GetMonthlySummaryQuery
 import com.budgetbuddy.reporting.application.query.GetSpendingByCategoryQuery
 import com.budgetbuddy.reporting.application.query.GetYearEndForecastQuery
+import com.budgetbuddy.reporting.application.query.InvestedMonth
 import com.budgetbuddy.reporting.application.query.ReportingQuery
 import com.budgetbuddy.reporting.domain.YearEndForecast
 import com.budgetbuddy.reporting.module.ReportingModule
@@ -141,6 +142,26 @@ class ReportingContextTest :
             assertEquals(month.minusMonths(11), points.first().totals.month)
             assertEquals(listOf(0L, 300L, 200L), points.takeLast(3).map { it.savedMinor })
             assertEquals(listOf(1_500L, 1_800L, 1_700L), points.takeLast(3).map { it.netWorthMinor })
+        }
+
+    @Test
+    fun `the funds are part of the net worth, and buying them changes nothing`() =
+        test {
+            publish(opened(1_000, month.minusMonths(6)))
+            val before = month.minusMonths(1)
+            val invested =
+                listOf(
+                    InvestedMonth(month.minusMonths(2), 400, 400, 0),
+                    InvestedMonth(before, 450, 400, 0),
+                    InvestedMonth(month, 250, 200, 30),
+                )
+            val points = ask(GetEvolutionQuery(ana, month.plusMonths(1), invested))
+            assertEquals(listOf(1_000L, 1_000L, 1_050L, 1_080L, 1_080L), points.takeLast(5).map { it.netWorthMinor })
+            assertEquals(listOf(null, 400L, 450L, 250L, 250L), points.takeLast(5).map { it.invested?.valueMinor })
+            assertEquals(0, points.last().savedMinor)
+            val forecast = assertNotNull(ask(GetYearEndForecastQuery(ana, invested)))
+            assertEquals(1_030, forecast.todayMinor)
+            assertEquals(setOf(1_000L), forecast.history.map { it.balanceMinor }.toSet())
         }
 
     @Test

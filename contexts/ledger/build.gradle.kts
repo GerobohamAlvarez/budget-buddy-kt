@@ -15,6 +15,7 @@ dependencies {
     implementation(project(":contexts:ledger:events"))
     implementation(libs.kotlinx.coroutines.core)
     implementation(project(":contexts:identity:events"))
+    implementation(project(":contexts:investments:events"))
     // kordon:dependencies
 
     testImplementation(testFixtures(project(":shared-kernel")))

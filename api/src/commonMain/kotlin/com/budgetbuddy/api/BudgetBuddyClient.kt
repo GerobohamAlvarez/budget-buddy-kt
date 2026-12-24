@@ -318,6 +318,63 @@ class BudgetBuddyClient(
         delete("/goals/$id")
     }
 
+    suspend fun portfolio(): PortfolioDto = get("/funds").body()
+
+    suspend fun createFund(request: FundRequest): String =
+        send(HttpMethod.Post, "/funds", request).body<CreatedDto>().id
+
+    suspend fun changeFund(
+        id: String,
+        request: FundRequest,
+    ) {
+        send(HttpMethod.Put, "/funds/$id", request)
+    }
+
+    suspend fun recordOrder(
+        fundId: String,
+        request: OrderRequest,
+    ): String = send(HttpMethod.Post, "/funds/$fundId/orders", request).body<CreatedDto>().id
+
+    suspend fun correctOrder(
+        fundId: String,
+        id: String,
+        request: OrderRequest,
+    ) {
+        send(HttpMethod.Put, "/funds/$fundId/orders/$id", request)
+    }
+
+    suspend fun deleteOrder(
+        fundId: String,
+        id: String,
+    ) {
+        delete("/funds/$fundId/orders/$id")
+    }
+
+    /** The newest first. */
+    suspend fun prices(fundId: String): List<PriceDto> = get("/funds/$fundId/prices").body()
+
+    /** Adds the price of a day, or changes it. */
+    suspend fun savePrice(
+        fundId: String,
+        price: PriceDto,
+    ) {
+        send(HttpMethod.Post, "/funds/$fundId/prices", price)
+    }
+
+    suspend fun deletePrice(
+        fundId: String,
+        date: String,
+    ) {
+        delete("/funds/$fundId/prices/$date")
+    }
+
+    suspend fun previewPrices(request: PricesFileRequest): PricesPreviewDto =
+        send(HttpMethod.Post, "/prices/preview", request).body()
+
+    suspend fun loadPrices(request: LoadPricesRequest) {
+        send(HttpMethod.Post, "/prices", request)
+    }
+
     suspend fun monthlySummary(month: String? = null): MonthlySummaryDto =
         get("/reports/summary", "month" to month).body()
 

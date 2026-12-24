@@ -49,25 +49,42 @@ data class CategoryComparison(
     val averageMinor: Long get() = earlierMinor.sum() / earlierMinor.size
 }
 
-/** The 12 months that end in [until]. */
+/**
+ * What the funds of a user were at the end of a month: their value, what the units they still had cost, and what
+ * every sale until then gained. Funds belong to another context, so whoever asks for a report brings them.
+ */
+data class InvestedMonth(
+    val month: YearMonth,
+    val valueMinor: Long,
+    val costMinor: Long,
+    val realizedMinor: Long,
+)
+
+/** The 12 months that end in [until]. Without funds, [invested] is empty. */
 data class GetEvolutionQuery(
     val userId: UserId,
     val until: YearMonth,
+    val invested: List<InvestedMonth> = emptyList(),
 ) : ReportingQuery<List<MonthPoint>>
 
-/** [savedMinor] adds up what was saved since the first month of the report. */
+/**
+ * [savedMinor] adds up what was saved since the first month of the report. [netWorthMinor] is the balance of the
+ * accounts and the value of the funds, that [invested] has apart; null without funds.
+ */
 data class MonthPoint(
     val totals: MonthTotals,
     val savedMinor: Long,
     val netWorthMinor: Long,
+    val invested: InvestedMonth? = null,
 )
 
-/** Null with less than three closed months of history. */
+/** Null with less than three closed months of history. The funds count as what they cost, so investing is not spending. */
 data class GetYearEndForecastQuery(
     val userId: UserId,
+    val invested: List<InvestedMonth> = emptyList(),
 ) : ReportingQuery<Forecast?>
 
-/** Balance of all the accounts at the end of a month. */
+/** Balance of all the accounts, and what the funds cost, at the end of a month. */
 data class MonthBalance(
     val month: YearMonth,
     val balanceMinor: Long,

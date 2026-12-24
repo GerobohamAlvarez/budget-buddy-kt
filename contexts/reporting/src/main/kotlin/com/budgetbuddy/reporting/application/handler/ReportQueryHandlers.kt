@@ -13,6 +13,7 @@ import com.budgetbuddy.reporting.application.query.GetEvolutionQuery
 import com.budgetbuddy.reporting.application.query.GetMonthlySummaryQuery
 import com.budgetbuddy.reporting.application.query.GetSpendingByCategoryQuery
 import com.budgetbuddy.reporting.application.query.GetYearEndForecastQuery
+import com.budgetbuddy.reporting.application.query.InvestedMonth
 import com.budgetbuddy.reporting.application.query.MonthBalance
 import com.budgetbuddy.reporting.application.query.MonthComparison
 import com.budgetbuddy.reporting.application.query.MonthPoint
@@ -90,7 +91,11 @@ class GetEvolutionHandler(
         return lastMonths(query.until).map { month ->
             val totals = byMonth.at(month)
             saved += totals.netMinor
-            MonthPoint(totals, saved, opening + stored.netUntil(month))
+            val invested = query.invested.at(month)
+            // The orders took what the funds cost out of the accounts, and the sales brought back what they gained.
+            val moved = invested?.run { realizedMinor - costMinor } ?: 0
+            val accounts = opening + stored.netUntil(month) + moved
+            MonthPoint(totals, saved, accounts + (invested?.valueMinor ?: 0), invested)
         }
     }
 }
@@ -107,12 +112,16 @@ class GetYearEndForecastHandler(
         val stored = view.months(query.userId)
         val openings = view.openings(query.userId)
         val first = listOfNotNull(openings.firstMonth, stored.firstOrNull()?.month).minOrNull() ?: return null
+
+        // The balance of the accounts plus the cost of the funds: buying changes nothing, and a sale adds its gain.
+        fun balance(month: YearMonth) =
+            openings.totalMinor + stored.netUntil(month) + (query.invested.at(month)?.realizedMinor ?: 0)
         val history =
             lastMonths(current.minusMonths(1))
                 .filter { it >= first }
-                .map { MonthBalance(it, openings.totalMinor + stored.netUntil(it)) }
+                .map { MonthBalance(it, balance(it)) }
         if (history.size < YearEndForecast.MIN_MONTHS) return null
-        val today = openings.totalMinor + stored.netUntil(current)
+        val today = balance(current)
         val saving = YearEndForecast.monthlySaving(history.map { it.balanceMinor })
         return Forecast(
             history,
@@ -129,6 +138,9 @@ private const val MONTHS = 12L
 private fun lastMonths(until: YearMonth): List<YearMonth> = (MONTHS - 1 downTo 0).map { until.minusMonths(it) }
 
 private fun Map<YearMonth, MonthTotals>.at(month: YearMonth) = this[month] ?: MonthTotals(month, 0, 0)
+
+/** Those of [month] or, if it has not come yet, the last ones. */
+private fun List<InvestedMonth>.at(month: YearMonth) = lastOrNull { it.month <= month }
 
 private val MonthTotals.netMinor get() = incomeMinor - expenseMinor
 

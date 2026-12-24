@@ -27,10 +27,12 @@ import com.budgetbuddy.api.CreatedDto
 import com.budgetbuddy.api.ErrorDto
 import com.budgetbuddy.api.EvolutionMonthDto
 import com.budgetbuddy.api.ForecastResponse
+import com.budgetbuddy.api.FundRequest
 import com.budgetbuddy.api.HealthDto
 import com.budgetbuddy.api.IconRequest
 import com.budgetbuddy.api.ImportRequest
 import com.budgetbuddy.api.IssuedTokenDto
+import com.budgetbuddy.api.LoadPricesRequest
 import com.budgetbuddy.api.LoginRequest
 import com.budgetbuddy.api.McpCallDto
 import com.budgetbuddy.api.MonthComparisonDto
@@ -39,8 +41,13 @@ import com.budgetbuddy.api.NameRequest
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
 import com.budgetbuddy.api.NewTokenRequest
+import com.budgetbuddy.api.OrderRequest
 import com.budgetbuddy.api.PasswordRequest
+import com.budgetbuddy.api.PortfolioDto
 import com.budgetbuddy.api.PreferencesDto
+import com.budgetbuddy.api.PriceDto
+import com.budgetbuddy.api.PricesFileRequest
+import com.budgetbuddy.api.PricesPreviewDto
 import com.budgetbuddy.api.ProfileDto
 import com.budgetbuddy.api.ReassignRequest
 import com.budgetbuddy.api.RecurrenceDto
@@ -223,6 +230,29 @@ private val endpoints =
             Endpoint(Post, "/goals", "Creates a savings goal", schema<SavingsGoalRequest>(), schema<CreatedDto>()),
             Endpoint(Put, "/goals/{id}", "Changes a savings goal", schema<SavingsGoalRequest>()),
             Endpoint(Delete, "/goals/{id}", "Deletes a savings goal"),
+            Endpoint(Get, "/funds", "Funds with their orders and their value", response = schema<PortfolioDto>()),
+            Endpoint(Post, "/funds", "Creates a fund", schema<FundRequest>(), schema<CreatedDto>()),
+            Endpoint(Put, "/funds/{id}", "Changes a fund", schema<FundRequest>()),
+            Endpoint(
+                Post,
+                "/funds/{id}/orders",
+                "Records a settled order",
+                schema<OrderRequest>(),
+                schema<CreatedDto>(),
+            ),
+            Endpoint(Put, "/funds/{id}/orders/{orderId}", "Corrects an order", schema<OrderRequest>()),
+            Endpoint(Delete, "/funds/{id}/orders/{orderId}", "Deletes an order"),
+            Endpoint(Get, "/funds/{id}/prices", "Prices of a fund", response = listOfSchema<PriceDto>()),
+            Endpoint(Post, "/funds/{id}/prices", "Adds or changes the price of a day", schema<PriceDto>()),
+            Endpoint(Delete, "/funds/{id}/prices/{date}", "Deletes the price of a day"),
+            Endpoint(
+                Post,
+                "/prices/preview",
+                "Reads a file with prices without loading it",
+                schema<PricesFileRequest>(),
+                schema<PricesPreviewDto>(),
+            ),
+            Endpoint(Post, "/prices", "Loads prices of one or more funds", schema<LoadPricesRequest>()),
             Endpoint(
                 Get,
                 "/reports/summary",
@@ -303,7 +333,8 @@ private fun Endpoint.toJson(schemas: MutableMap<String, JsonElement>): JsonObjec
             putJsonArray("security") { add(buildJsonObject { putJsonArray("session") {} }) }
         }
         val parameters =
-            query.map { parameter(it, "query") } + if ("{id}" in path) listOf(parameter("id", "path")) else emptyList()
+            query.map { parameter(it, "query") } +
+                Regex("""\{(\w+)}""").findAll(path).map { parameter(it.groupValues[1], "path") }
         if (parameters.isNotEmpty()) put("parameters", JsonArray(parameters))
         request?.let {
             putJsonObject("requestBody") {
