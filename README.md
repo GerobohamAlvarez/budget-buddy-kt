@@ -1,7 +1,7 @@
 # Budget Buddy
 
 A personal finance app that runs on your own computer: accounts, categories, income, expenses and transfers,
-recurring bills, monthly budgets, bank statement import and a forecast for the end of the year. In Spanish and
+recurring bills, monthly budgets, savings goals, bank statement import and a forecast for the end of the year. In Spanish and
 English, light and dark, on a computer or in a window the size of a phone. An assistant such as Claude can use it through MCP.
 
 ![Dashboard](docs/img/09-dashboard.png)
@@ -66,8 +66,8 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
 | --- | --- |
 | `identity` | Users, sessions, preferences and personal tokens |
 | `ledger` | Accounts, categories, transactions, transfers, recurring ones, rules and import |
-| `budgeting` | Monthly budgets and their progress |
-| `reporting` | Read only: summary, evolution and forecast |
+| `budgeting` | Monthly budgets, savings goals and their progress |
+| `reporting` | Read only: summary, evolution, comparison with the average and forecast |
 
 `frontend` is Compose Multiplatform for the browser, and `api` has the types and the client it shares with the server.
 Decisions are in [docs/DECISIONS.md](docs/DECISIONS.md) and the plan in [docs/PLAN.md](docs/PLAN.md).

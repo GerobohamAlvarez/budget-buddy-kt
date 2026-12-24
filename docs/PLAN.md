@@ -206,6 +206,11 @@ Prioridad: **P1** imprescindible para usarla a diario, **P2** muy útil, **P3** 
 | T3 | Listado por mes, ordenado por fecha, con filtros por cuenta, categoría, tipo y texto, paginado | P1 |
 | T4 | Transferencia entre cuentas propias (no cuenta como gasto ni ingreso) | P2 |
 | T5 | Historial de cambios de una transacción (de los eventos) | P3 |
+| T6 | Deshacer después de confirmar, saltar o borrar | P2 |
+| T7 | Cambiar la categoría de varias a la vez | P2 |
+| T8 | Duplicar una transacción | P3 |
+| T9 | Dividir una compra entre varias categorías | P2 |
+| T10 | Buscar por texto en todos los meses | P2 |
 
 ### Recurrentes (`ledger`)
 
@@ -223,6 +228,7 @@ Prioridad: **P1** imprescindible para usarla a diario, **P2** muy útil, **P3** 
 | B1 | Límite mensual por categoría (se repite cada mes hasta cambiarlo) | P2 |
 | B2 | Progreso del mes por presupuesto (gastado / límite), actualizado con los eventos de `ledger` | P2 |
 | B3 | Aviso al pasar el 80 % y el 100 % (en el dashboard) | P3 |
+| B4 | Objetivos de ahorro con fecha: cuánto apartar cada mes; lo ahorrado a mano o el saldo de una cuenta | P2 |
 
 
 ### Dashboard e informes (`reporting`)
@@ -236,13 +242,14 @@ Prioridad: **P1** imprescindible para usarla a diario, **P2** muy útil, **P3** 
 | D5 | Ahorro acumulado y patrimonio neto (suma de los saldos de las cuentas) | P2 |
 | D6 | Estados vacíos claros cuando no hay datos | P1 |
 | D7 | Previsión a final de año: saldo previsto de las cuentas el 31/12 con una regresión lineal, y gráfico del histórico con la proyección | P1 |
+| D8 | Gasto de cada categoría frente a su media y a los meses anteriores | P2 |
 
 ### Importar y exportar (`ledger`)
 
 | Id | Funcionalidad | Prio |
 | --- | --- | --- |
 | X1 | Importar CSV del banco: asignar columnas, vista previa, detección de duplicados | P2 |
-| X2 | Reglas de categorización ("contiene MERCADONA" → Comida) aplicadas al importar | P2 |
+| X2 | Reglas de categorización ("contiene MERCADONA" → Comida) aplicadas al importar; una nueva puede aplicarse a lo ya guardado | P2 |
 | X3 | Exportar transacciones a CSV | P3 |
 
 ### Asistente por MCP (`app`)

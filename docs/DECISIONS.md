@@ -94,6 +94,22 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
 - El registro de llamadas guarda herramienta, token (su nombre), fecha y código de error, nunca los argumentos.
 - El documento OpenAPI se genera de los DTO y de una lista de endpoints; un test falla si falta o sobra una ruta.
 
+## Mejoras de uso
+
+- Deshacer guarda eventos nuevos (`TransactionRestored`, `TransferRestored`): el historial no se toca. Deshacer el
+  borrado de un objetivo lo crea otra vez, porque nada más depende de él.
+- En una transacción nueva la categoría empieza vacía: la propone una regla o la elige el usuario.
+- La sesión dura 1 hora y se renueva mientras se usa, con un máximo de 30 días desde que se entró.
+- Dividir una compra crea una transacción por parte, todas del mismo tipo. Las partes guardan cuál es la primera
+  (`splitFrom`), y al importar cuentan como un solo movimiento del banco. La primera parte se queda con lo que falta
+  hasta el total, así siempre suman. En la lista cada parte se ve y se edita por separado.
+- La media de cada categoría sale de los 6 meses anteriores como máximo, y hacen falta 2. Un mes sin gasto cuenta como
+  cero; los meses anteriores a la primera transacción no cuentan.
+- Un objetivo de ahorro está en `budgeting`. Lo ahorrado se apunta a mano o es el saldo de una cuenta; ese saldo lo une
+  la API, porque es de `ledger`. Dos objetivos con la misma cuenta cuentan el mismo dinero.
+- Lo que hay que apartar al mes es lo que falta entre los meses que quedan, redondeado hacia arriba. El mes de la fecha
+  no se cuenta, salvo que sea el actual.
+
 ## Dependencias añadidas
 
 HikariCP (conexiones), Flyway (migraciones), commons-csv (extractos), java-jwt y bcrypt (acceso) y el SDK oficial de

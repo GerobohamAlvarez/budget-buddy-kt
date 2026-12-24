@@ -21,5 +21,7 @@ Estado para retomar el trabajo. Se actualiza al cerrar cada tarea.
 - [x] Etapa 9b — MCP (queda la prueba con un Claude Code con sesión: ver `BLOCKED.md`)
 - [x] Etapa 10 — T10.1, T10.5, T10.6 y T10.7
 - [x] Diseño nuevo: icono por categoría, total por día, tema claro y oscuro, y versión móvil
+- [x] Mejoras de uso: deshacer, avisos, sesión que se renueva, cambios en bloque, reglas sobre lo antiguo, duplicar,
+  buscar en todos los meses, dividir una compra, comparar con la media y objetivos de ahorro
 
 Después del MVP: T10.4 (historial de cambios de una transacción) e inversiones (`INVERSIONES.md`).
