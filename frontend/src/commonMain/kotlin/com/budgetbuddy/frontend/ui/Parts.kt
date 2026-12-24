@@ -355,16 +355,17 @@ fun ColorPicker(
     }
 }
 
-/** Choice of the icon of a category, shown in its [color]. */
+/** Choice of one of the [icons], shown in its [color]. */
 @Composable
 fun IconPicker(
     label: String,
     names: Map<String, String>,
     selected: String,
     color: Color,
+    icons: Map<String, Glyph> = Glyph.ofCategories,
     onSelect: (String) -> Unit,
 ) = PickerRow(label) {
-    Glyph.ofCategories.forEach { (icon, glyph) ->
+    icons.forEach { (icon, glyph) ->
         val current = icon == selected
         Box(
             Modifier
@@ -498,15 +499,19 @@ fun ProgressBar(
     tone: Tone,
     description: String,
 ) {
+    ShareBar(percentage / 100f, tone.color(), Modifier.semantics { contentDescription = description })
+}
+
+/** Bar with its part [share] of [color], from 0 to 1. */
+@Composable
+fun ShareBar(
+    share: Float,
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
     val shape = RoundedCornerShape(3.dp)
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(6.dp)
-            .background(LocalPalette.current.track, shape)
-            .semantics { contentDescription = description },
-    ) {
-        Box(Modifier.fillMaxWidth(percentage.coerceIn(0, 100) / 100f).height(6.dp).background(tone.color(), shape))
+    Box(modifier.fillMaxWidth().height(6.dp).background(LocalPalette.current.track, shape)) {
+        Box(Modifier.fillMaxWidth(share.coerceIn(0f, 1f)).height(6.dp).background(color, shape))
     }
 }
 

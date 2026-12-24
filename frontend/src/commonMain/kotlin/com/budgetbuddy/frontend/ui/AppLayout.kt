@@ -175,16 +175,21 @@ private fun Sidebar(state: AppState) {
     val texts = LocalTexts.current
     Column(
         Modifier
-            .width(232.dp)
+            .width(248.dp)
             .fillMaxHeight()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 28.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 28.dp, bottom = 20.dp)
             .semantics { contentDescription = texts.navigation },
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Box(Modifier.padding(start = 14.dp, bottom = 24.dp)) { Brand() }
-        Page.entries.filter { it != Page.PROFILE && it != Page.MORE }.forEach { NavItem(state, it) }
-        Spacer(Modifier.height(16.dp))
+        Box(Modifier.padding(start = 10.dp, bottom = 24.dp)) { Brand(size = 32.dp, fontSize = 23.sp) }
+        // Only the pages scroll in a low window: the profile and the way out are always at hand.
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Page.entries.filter { it != Page.PROFILE && it != Page.MORE }.forEach { NavItem(state, it) }
+        }
+        Spacer(Modifier.height(8.dp))
         NavItem(state, Page.PROFILE)
         NavText(texts.logout, Glyph.LOG_OUT, selected = false, tag = "logout", onClick = state::signOut)
     }

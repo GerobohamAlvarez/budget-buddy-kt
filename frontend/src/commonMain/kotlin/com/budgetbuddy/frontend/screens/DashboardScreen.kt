@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -35,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -88,6 +91,7 @@ import com.budgetbuddy.frontend.ui.Pills
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.RowAmount
 import com.budgetbuddy.frontend.ui.SecondaryButton
+import com.budgetbuddy.frontend.ui.ShareBar
 import com.budgetbuddy.frontend.ui.SideBySide
 import com.budgetbuddy.frontend.ui.Tone
 import com.budgetbuddy.frontend.ui.color
@@ -561,7 +565,7 @@ private fun slicesOf(spending: List<CategorySpendingDto>): List<Slice> {
     val rest = spending.drop(shown.size).sumOf { it.amountMinor }
     return shown.map {
         Slice(it.category.name, it.amountMinor, categoryColor(it.category.color, palette), it.category)
-    } + listOfNotNull(Slice(LocalTexts.current.others, rest, palette.track, null).takeIf { rest > 0 })
+    } + listOfNotNull(Slice(LocalTexts.current.others, rest, palette.textMuted, null).takeIf { rest > 0 })
 }
 
 @Composable
@@ -578,13 +582,13 @@ private fun SpendingPanel(
         }
         val slices = slicesOf(spending)
         val total = spending.sumOf { it.amountMinor }
-        val ring: @Composable () -> Unit = {
-            Box(contentAlignment = Alignment.Center) {
+        val ring: @Composable (Modifier) -> Unit = {
+            Box(it, contentAlignment = Alignment.Center) {
                 Donut(
                     slices.map { DonutSlice(it.color, it.amountMinor) },
                     "${texts.spendingByCategory}: " +
                         slices.joinToString { "${it.name} ${formats.money(it.amountMinor)}" },
-                    Modifier.size(if (LocalNarrow.current) 164.dp else 136.dp),
+                    Modifier.widthIn(max = if (LocalNarrow.current) 180.dp else 220.dp).fillMaxWidth().aspectRatio(1f),
                 )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CellText(formats.roughMoney(total), weight = FontWeight.Bold, size = 18.sp, lines = 1)
@@ -596,16 +600,16 @@ private fun SpendingPanel(
             Column(it) { slices.forEach { slice -> SliceRow(slice, total) } }
         }
         if (LocalNarrow.current) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ring() }
+            ring(Modifier.fillMaxWidth())
             legend(Modifier)
         } else {
             Row(
                 Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp),
+                horizontalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                ring()
-                legend(Modifier.weight(1f))
+                ring(Modifier.weight(0.34f))
+                legend(Modifier.weight(0.66f))
             }
         }
     }
@@ -616,18 +620,26 @@ private fun SliceRow(
     slice: Slice,
     total: Long,
 ) {
-    ListRow(
-        slice.name,
-        "",
-        Modifier.testTag("spending-${slice.name}"),
-        icon = { if (slice.category == null) Disc(Glyph.DOTS, size = 40.dp) else CategoryDisc(slice.category, 40.dp) },
-        below = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Box(Modifier.size(10.dp).background(slice.color, CircleShape))
-                Muted(LocalTexts.current.percent((slice.amountMinor * 100.0 / total).roundToInt()))
+    val share = slice.amountMinor.toFloat() / total
+    val percentage = LocalTexts.current.percent((share * 100).roundToInt())
+    Row(
+        Modifier.testTag("spending-${slice.name}").semantics(mergeDescendants = true) {}.padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        if (slice.category == null) Disc(Glyph.DOTS, size = 40.dp) else CategoryDisc(slice.category, 40.dp)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CellText(slice.name, Modifier.weight(1f), weight = FontWeight.SemiBold, lines = 1, size = 16.sp)
+                RowAmount(LocalFormats.current.money(slice.amountMinor))
             }
-        },
-    ) { RowAmount(LocalFormats.current.money(slice.amountMinor)) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ShareBar(share, slice.color, Modifier.weight(1f))
+                // As wide in every row, so the bars can be compared.
+                Box(Modifier.width(38.dp), contentAlignment = Alignment.CenterEnd) { Muted(percentage, size = 13.sp) }
+            }
+        }
+    }
 }
 
 @Composable

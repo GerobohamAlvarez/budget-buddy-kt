@@ -84,7 +84,7 @@ class AppTest {
         onComputer {
             val platform = FakePlatform("bb.token" to "t")
             setContent { App(platform) }
-            onNodeWithTag("logout").performScrollTo().performClick()
+            onNodeWithTag("logout").assertIsDisplayed().performClick()
             onNodeWithText("Inicia sesión").assertExists()
             assertNull(platform.storage["bb.token"])
         }
