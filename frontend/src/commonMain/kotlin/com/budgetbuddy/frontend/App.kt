@@ -16,6 +16,7 @@ import com.budgetbuddy.frontend.screens.AuthScreen
 import com.budgetbuddy.frontend.screens.BudgetsScreen
 import com.budgetbuddy.frontend.screens.CategoriesScreen
 import com.budgetbuddy.frontend.screens.DashboardScreen
+import com.budgetbuddy.frontend.screens.GoalsScreen
 import com.budgetbuddy.frontend.screens.ImportScreen
 import com.budgetbuddy.frontend.screens.MoreScreen
 import com.budgetbuddy.frontend.screens.ProfileScreen
@@ -61,6 +62,7 @@ private fun CurrentPage(state: AppState) {
         Page.DASHBOARD -> DashboardScreen(state)
         Page.RECURRING -> RecurringScreen(state)
         Page.BUDGETS -> BudgetsScreen(state)
+        Page.GOALS -> GoalsScreen(state)
         Page.IMPORT -> ImportScreen(state)
         Page.MORE -> MoreScreen(state)
     }

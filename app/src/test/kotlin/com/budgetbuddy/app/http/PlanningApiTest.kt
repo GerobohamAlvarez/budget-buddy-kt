@@ -24,6 +24,7 @@ import com.budgetbuddy.api.PasswordRequest
 import com.budgetbuddy.api.RecurrenceRequest
 import com.budgetbuddy.api.RegisterRequest
 import com.budgetbuddy.api.RuleRequest
+import com.budgetbuddy.api.SavingsGoalRequest
 import com.budgetbuddy.api.StatementRequest
 import com.budgetbuddy.api.TransactionFilterDto
 import com.budgetbuddy.api.TransactionRequest
@@ -97,6 +98,10 @@ class PlanningApiTest : ApiTest() {
                 "GET /budgets",
                 "PUT /budgets/x",
                 "DELETE /budgets/x",
+                "GET /goals",
+                "POST /goals",
+                "PUT /goals/x",
+                "DELETE /goals/x",
                 "GET /reports/summary",
                 "GET /reports/evolution",
                 "GET /reports/comparison",
@@ -249,6 +254,38 @@ class PlanningApiTest : ApiTest() {
             assertError(missing, ErrorCodes.NOT_FOUND) { signedIn("eva2").removeBudget(home.food) }
             ana.removeBudget(home.food)
             assertEquals(emptyList(), ana.budgets())
+        }
+
+    @Test
+    fun `a savings goal says what to save each month, by hand or with an account`() =
+        api {
+            val home = signedIn("ana").home()
+            val ana = home.user
+            val eva = signedIn("eva")
+            val request = SavingsGoalRequest("Trip", 90_000, today.plusMonths(4).toString(), 10_000)
+            val id = ana.createSavingsGoal(request)
+            val goal = ana.savingsGoals().single()
+            assertEquals(
+                listOf(10_000L, 20_000L, 11L),
+                goal.run { listOf(savedMinor, monthlyMinor, percentage.toLong()) },
+            )
+            assertEquals("in_progress", goal.status)
+            ana.changeSavingsGoal(id, request.copy(accountId = home.bank))
+            ana.recordTransfer(home.transfer(4_000))
+            assertEquals(6_000 to home.bank, ana.savingsGoals().single().run { savedMinor.toInt() to accountId })
+            ana.changeSavingsGoal(id, request.copy(targetMinor = 5_000, accountId = home.bank))
+            assertEquals("reached", ana.savingsGoals().single().status)
+            assertEquals(emptyList(), eva.savingsGoals())
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.changeSavingsGoal(id, request) }
+            assertError(missing, ErrorCodes.NOT_FOUND) { eva.deleteSavingsGoal(id) }
+            assertError(invalid, ErrorCodes.ACCOUNT_NOT_FOUND) {
+                eva.createSavingsGoal(request.copy(accountId = home.bank))
+            }
+            assertError(invalid, ErrorCodes.INVALID_NAME) { ana.createSavingsGoal(request.copy(name = " ")) }
+            assertError(invalid, ErrorCodes.INVALID_AMOUNT) { ana.createSavingsGoal(request.copy(targetMinor = 0)) }
+            assertError(invalid, ErrorCodes.PAST_DATE) { ana.createSavingsGoal(request.copy(dueOn = "2020-01-01")) }
+            ana.deleteSavingsGoal(id)
+            assertEquals(emptyList(), ana.savingsGoals())
         }
 
     @Test

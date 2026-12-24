@@ -5,6 +5,8 @@ import kotlinx.serialization.modules.contextual
 
 import com.budgetbuddy.budgeting.events.BudgetEvent
 import com.budgetbuddy.budgeting.events.BudgetId
+import com.budgetbuddy.budgeting.events.SavingsGoalEvent
+import com.budgetbuddy.budgeting.events.SavingsGoalId
 import com.budgetbuddy.identity.events.AccessTokenEvent
 import com.budgetbuddy.identity.events.AccessTokenId
 import com.budgetbuddy.identity.events.UserEvent
@@ -37,6 +39,7 @@ fun eventSerializer(): EventSerializer =
             EventFamily(RecurrenceEvent::class, RecurrenceEvent.serializer()),
             EventFamily(CategorizationRuleEvent::class, CategorizationRuleEvent.serializer()),
             EventFamily(BudgetEvent::class, BudgetEvent.serializer()),
+            EventFamily(SavingsGoalEvent::class, SavingsGoalEvent.serializer()),
         ),
         SerializersModule {
             contextual(idSerializer(::AccessTokenId))
@@ -47,5 +50,6 @@ fun eventSerializer(): EventSerializer =
             contextual(idSerializer(::RecurrenceId))
             contextual(idSerializer(::CategorizationRuleId))
             contextual(idSerializer(::BudgetId))
+            contextual(idSerializer(::SavingsGoalId))
         },
     )

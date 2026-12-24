@@ -512,6 +512,35 @@ interface Texts {
 
     fun averageOf(amount: String): String
 
+    val goals: String
+    val goalsSubtitle: String
+    val newGoal: String
+    val newGoalShort: String
+    val editGoal: String
+    val noGoals: String
+    val noGoalsNote: String
+    val goalName: String
+    val goalTarget: String
+    val goalDue: String
+    val goalSource: String
+    val goalByHand: String
+    val goalSaved: String
+    val goalAccountNote: String
+
+    fun goalMonthly(amount: String): String
+
+    val goalReached: String
+
+    fun goalOverdue(amount: String): String
+
+    fun goalUntil(month: String): String
+
+    val goalNeedMonthly: String
+
+    fun goalCount(count: Int): String
+
+    val goalDeleted: String
+    val errorPastDate: String
     val dayNames: List<String>
     val monthNames: List<String>
 

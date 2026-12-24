@@ -46,6 +46,7 @@ class PhoneTest {
         "GET /api/categories" to { json(listOf(food, salary)) },
         "GET /api/budgets" to { json(listOf(BudgetDto(food, 50_000, 43_687, 87, "warning"))) },
         "GET /api/recurrences" to { "[]" },
+        "GET /api/goals" to { "[]" },
         "GET /api/transactions" to { json(TransactionPageDto(listOf(pending), 1, 0, 0)) },
         *more,
     )

@@ -200,6 +200,7 @@ val Page.glyph: Glyph
             Page.CATEGORIES -> Glyph.TAG
             Page.RECURRING -> Glyph.REPEAT
             Page.BUDGETS -> Glyph.PIE
+            Page.GOALS -> Glyph.FLAG
             Page.IMPORT -> Glyph.FILE
             Page.PROFILE -> Glyph.USER
             Page.MORE -> Glyph.MENU

@@ -302,6 +302,22 @@ class BudgetBuddyClient(
         delete("/budgets/$categoryId")
     }
 
+    suspend fun savingsGoals(): List<SavingsGoalDto> = get("/goals").body()
+
+    suspend fun createSavingsGoal(request: SavingsGoalRequest): String =
+        send(HttpMethod.Post, "/goals", request).body<CreatedDto>().id
+
+    suspend fun changeSavingsGoal(
+        id: String,
+        request: SavingsGoalRequest,
+    ) {
+        send(HttpMethod.Put, "/goals/$id", request)
+    }
+
+    suspend fun deleteSavingsGoal(id: String) {
+        delete("/goals/$id")
+    }
+
     suspend fun monthlySummary(month: String? = null): MonthlySummaryDto =
         get("/reports/summary", "month" to month).body()
 

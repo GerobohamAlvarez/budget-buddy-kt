@@ -73,3 +73,30 @@ data class BudgetDto(
     val percentage: Int,
     val level: String,
 )
+
+/** With an [accountId], what is saved is the balance of that account, and [savedMinor] does not count. */
+@Serializable
+data class SavingsGoalRequest(
+    val name: String,
+    val targetMinor: Long,
+    val dueOn: String,
+    val savedMinor: Long = 0,
+    val accountId: String? = null,
+)
+
+/**
+ * [savedMinor] is what there is now. [monthlyMinor] is what to save each month to be on time; zero if it is reached
+ * or its day has passed. [status]: `in_progress`, `reached` or `overdue`.
+ */
+@Serializable
+data class SavingsGoalDto(
+    val id: String,
+    val name: String,
+    val targetMinor: Long,
+    val dueOn: String,
+    val savedMinor: Long,
+    val percentage: Int,
+    val monthlyMinor: Long,
+    val status: String,
+    val accountId: String? = null,
+)

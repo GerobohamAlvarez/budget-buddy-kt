@@ -554,6 +554,35 @@ object SpanishTexts : Texts {
 
     override fun averageOf(amount: String): String = "Media: $amount"
 
+    override val goals = "Objetivos"
+    override val goalsSubtitle = "Lo que quieres ahorrar, para cuándo y cuánto apartar cada mes."
+    override val newGoal = "Nuevo objetivo"
+    override val newGoalShort = "Nuevo"
+    override val editGoal = "Editar objetivo"
+    override val noGoals = "Aún no tienes objetivos"
+    override val noGoalsNote = "Pon una cantidad y una fecha, y te decimos cuánto ahorrar cada mes."
+    override val goalName = "¿Para qué ahorras?"
+    override val goalTarget = "Cuánto quieres reunir"
+    override val goalDue = "Para cuándo"
+    override val goalSource = "Lo ahorrado"
+    override val goalByHand = "Lo apunto yo"
+    override val goalSaved = "Ya tienes ahorrado"
+    override val goalAccountNote = "Se cuenta todo el saldo de esa cuenta."
+
+    override fun goalMonthly(amount: String): String = "Aparta $amount al mes"
+
+    override val goalReached = "Conseguido"
+
+    override fun goalOverdue(amount: String): String = "La fecha ya pasó y faltan $amount"
+
+    override fun goalUntil(month: String): String = "Para $month"
+
+    override val goalNeedMonthly = "Para ahorrar cada mes"
+
+    override fun goalCount(count: Int): String = if (count == 1) "1 objetivo" else "$count objetivos"
+
+    override val goalDeleted = "Objetivo borrado"
+    override val errorPastDate = "Esa fecha ya ha pasado."
     override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
     override fun inSentence(monthName: String): String = monthName.lowercase()

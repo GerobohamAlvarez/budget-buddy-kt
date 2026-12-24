@@ -9,6 +9,7 @@ import com.budgetbuddy.app.persistence.JdbcLedgerView
 import com.budgetbuddy.app.persistence.JdbcRecurrenceView
 import com.budgetbuddy.app.persistence.JdbcReportView
 import com.budgetbuddy.app.persistence.JdbcRuleView
+import com.budgetbuddy.app.persistence.JdbcSavingsGoalView
 import com.budgetbuddy.app.persistence.JdbcUserDirectory
 import com.budgetbuddy.app.persistence.eventSerializer
 import com.budgetbuddy.budgeting.module.BudgetingModule
@@ -61,7 +62,7 @@ class Backend(
                 JdbcRecurrenceView(database),
                 JdbcRuleView(database),
             ),
-            BudgetingModule(eventStore, clock, JdbcBudgetView(database)),
+            BudgetingModule(eventStore, clock, JdbcBudgetView(database), JdbcSavingsGoalView(database)),
             ReportingModule(clock, JdbcReportView(database)),
             // kordon:modules
         )

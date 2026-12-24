@@ -7,15 +7,22 @@ import kotlin.test.assertEquals
 import org.junit.jupiter.api.Test
 
 import com.budgetbuddy.budgeting.application.command.BudgetingCommand
+import com.budgetbuddy.budgeting.application.command.ChangeSavingsGoalCommand
+import com.budgetbuddy.budgeting.application.command.CreateSavingsGoalCommand
+import com.budgetbuddy.budgeting.application.command.DeleteSavingsGoalCommand
 import com.budgetbuddy.budgeting.application.command.RemoveBudgetCommand
 import com.budgetbuddy.budgeting.application.command.SetBudgetCommand
 import com.budgetbuddy.budgeting.application.port.BudgetLevel
 import com.budgetbuddy.budgeting.application.port.BudgetProgress
 import com.budgetbuddy.budgeting.application.query.BudgetingQuery
 import com.budgetbuddy.budgeting.application.query.GetBudgetProgressQuery
+import com.budgetbuddy.budgeting.application.query.ListSavingsGoalsQuery
 import com.budgetbuddy.budgeting.domain.aggregate.BudgetError
+import com.budgetbuddy.budgeting.domain.aggregate.SavingsGoalError
 import com.budgetbuddy.budgeting.events.BudgetId
 import com.budgetbuddy.budgeting.events.BudgetRemoved
+import com.budgetbuddy.budgeting.events.SavingsGoalDetails
+import com.budgetbuddy.budgeting.events.SavingsGoalId
 import com.budgetbuddy.budgeting.module.BudgetingModule
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.CategoryCreated
@@ -40,7 +47,9 @@ class BudgetingContextTest :
     ContextTest<BudgetingModule>(
         commands = BudgetingCommand::class,
         queries = BudgetingQuery::class,
-        module = { infra -> BudgetingModule(infra.eventStore, infra.clock, InMemoryBudgetView()) },
+        module = { infra ->
+            BudgetingModule(infra.eventStore, infra.clock, InMemoryBudgetView(), InMemorySavingsGoalView())
+        },
     ) {
     private val ana = UserId("ana")
     private val eva = UserId("eva")
@@ -123,5 +132,25 @@ class BudgetingContextTest :
             publish(CategoryDeleted(food, ana))
             assertEquals(emptyList(), ask(GetBudgetProgressQuery(ana, month)))
             assertPublished(BudgetRemoved(BudgetId("food"), ana, food, today.withDayOfMonth(1)))
+        }
+
+    @Test
+    fun `each user has their savings goals, the nearest first`() =
+        test {
+            val trip = SavingsGoalDetails("Trip", euros(900), today.plusMonths(6), euros(0))
+            val car = trip.copy(name = "Car", dueOn = today.plusMonths(2))
+            val ids = listOf("trip", "car").map { SavingsGoalId(it) }
+            val create = CreateSavingsGoalCommand(ids[0], ana, trip)
+            assertSuccess(dispatch(create))
+            assertFailure(SavingsGoalError.AlreadyExists, dispatch(create))
+            assertSuccess(dispatch(CreateSavingsGoalCommand(ids[1], ana, car)))
+            assertEquals(listOf(car, trip), ask(ListSavingsGoalsQuery(ana)).map { it.details })
+            assertEquals(emptyList(), ask(ListSavingsGoalsQuery(eva)))
+            val linked = trip.copy(accountId = AccountId("bank"))
+            assertFailure(SavingsGoalError.NotFound, dispatch(ChangeSavingsGoalCommand(ids[0], eva, linked)))
+            assertSuccess(dispatch(ChangeSavingsGoalCommand(ids[0], ana, linked)))
+            assertFailure(SavingsGoalError.NotFound, dispatch(DeleteSavingsGoalCommand(ids[1], eva)))
+            assertSuccess(dispatch(DeleteSavingsGoalCommand(ids[1], ana)))
+            assertEquals(listOf(linked), ask(ListSavingsGoalsQuery(ana)).map { it.details })
         }
 }

@@ -35,6 +35,7 @@ enum class Page(
     CATEGORIES("/categories", Texts::categories),
     RECURRING("/recurring", Texts::recurring),
     BUDGETS("/budgets", Texts::budgets),
+    GOALS("/goals", Texts::goals),
     IMPORT("/import", Texts::import),
     PROFILE("/profile", Texts::profile),
     MORE("/more", Texts::more),

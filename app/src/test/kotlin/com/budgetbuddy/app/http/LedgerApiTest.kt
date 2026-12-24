@@ -316,7 +316,8 @@ class LedgerApiTest : ApiTest() {
             val before = everything()
             database.execute(
                 "TRUNCATE accounts, categories, transactions, transfers, recurrences, categorization_rules, " +
-                    "budget_limits, budget_categories, budget_spending, report_totals, report_openings, " +
+                    "savings_goals, budget_limits, budget_categories, " +
+                    "budget_spending, report_totals, report_openings, " +
                     "access_tokens, users, users_with_transactions, projections",
             )
             Backend(backend.config, database, Clock.systemUTC()).start()

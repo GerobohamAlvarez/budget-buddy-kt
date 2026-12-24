@@ -43,6 +43,8 @@ import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.RecurrenceRequest
 import com.budgetbuddy.api.RuleMatchesDto
 import com.budgetbuddy.api.RuleRequest
+import com.budgetbuddy.api.SavingsGoalDto
+import com.budgetbuddy.api.SavingsGoalRequest
 import com.budgetbuddy.api.SessionDto
 import com.budgetbuddy.api.StatementPreviewDto
 import com.budgetbuddy.api.StatementRequest
@@ -318,6 +320,50 @@ class PlanningScreensTest {
             click("edit-Comida")
             click("dialog-delete")
             waitUntil { server.sent("DELETE /api/budgets/food").size == 1 }
+        }
+
+    @Test
+    fun `savings goals say what to put aside each month`() =
+        onComputer {
+            val trip = SavingsGoalDto("trip", "Viaje", 90_000, "2027-06-30", 10_000, 11, 13_334, "in_progress")
+            val car = trip.copy(id = "car", name = "Coche", status = "reached", monthlyMinor = 0, accountId = "bank")
+            val old = trip.copy(id = "old", name = "Sofá", dueOn = "2026-01-01", status = "overdue", monthlyMinor = 0)
+            val server =
+                server(
+                    "/goals",
+                    "GET /api/goals" to { json(listOf(trip, car, old)) },
+                    "POST /api/goals" to { json(CreatedDto("new")) },
+                    "PUT /api/goals/trip" to { "" },
+                    "DELETE /api/goals/trip" to { "" },
+                )
+            setContent { App(server.platform) }
+            text("plan-Viaje", "Aparta 133,34 € al mes")
+            text("plan-Coche", "Conseguido")
+            text("plan-Sofá", "La fecha ya pasó y faltan 800,00 €")
+            text("goals-monthly", "133,34 €")
+            click("new-goal")
+            click("dialog-submit")
+            listOf("goal-name", "goal-target", "goal-due").forEach { waitForTag("$it-error") }
+            onNodeWithTag("goal-name").performTextInput("Casa")
+            onNodeWithTag("goal-target").performTextInput("5000")
+            onNodeWithTag("goal-due").performTextInput("31/12/2027")
+            choose("goal-account", "bank")
+            onNodeWithTag("goal-saved").assertDoesNotExist()
+            click("dialog-submit")
+            waitUntil { server.sent("GET /api/goals").size == 2 }
+            assertEquals(
+                SavingsGoalRequest("Casa", 500_000, "2027-12-31", 0, "bank"),
+                server.body("POST /api/goals"),
+            )
+            click("edit-Viaje")
+            onNodeWithTag("goal-saved").performTextReplacement("150")
+            click("dialog-submit")
+            waitUntil { server.sent("GET /api/goals").size == 3 }
+            assertEquals(15_000, server.body<SavingsGoalRequest>("PUT /api/goals/trip").savedMinor)
+            click("edit-Viaje")
+            click("dialog-delete")
+            click("undo")
+            waitUntil { server.sent("POST /api/goals").size == 2 }
         }
 
     @Test

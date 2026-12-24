@@ -556,6 +556,35 @@ object EnglishTexts : Texts {
 
     override fun averageOf(amount: String): String = "Average: $amount"
 
+    override val goals = "Goals"
+    override val goalsSubtitle = "What you want to save, by when, and how much to put aside each month."
+    override val newGoal = "New goal"
+    override val newGoalShort = "New"
+    override val editGoal = "Edit goal"
+    override val noGoals = "No goals yet"
+    override val noGoalsNote = "Set an amount and a date, and we tell you how much to save each month."
+    override val goalName = "What are you saving for?"
+    override val goalTarget = "How much you want"
+    override val goalDue = "By when"
+    override val goalSource = "What is saved"
+    override val goalByHand = "I write it down"
+    override val goalSaved = "Already saved"
+    override val goalAccountNote = "The whole balance of that account counts."
+
+    override fun goalMonthly(amount: String): String = "Put aside $amount a month"
+
+    override val goalReached = "Reached"
+
+    override fun goalOverdue(amount: String): String = "The date has passed and $amount is missing"
+
+    override fun goalUntil(month: String): String = "By $month"
+
+    override val goalNeedMonthly = "To save each month"
+
+    override fun goalCount(count: Int): String = if (count == 1) "1 goal" else "$count goals"
+
+    override val goalDeleted = "Goal deleted"
+    override val errorPastDate = "That date has already passed."
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 

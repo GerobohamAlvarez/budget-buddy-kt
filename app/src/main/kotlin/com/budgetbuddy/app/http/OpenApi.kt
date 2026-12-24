@@ -49,6 +49,8 @@ import com.budgetbuddy.api.RegisterRequest
 import com.budgetbuddy.api.RuleDto
 import com.budgetbuddy.api.RuleMatchesDto
 import com.budgetbuddy.api.RuleRequest
+import com.budgetbuddy.api.SavingsGoalDto
+import com.budgetbuddy.api.SavingsGoalRequest
 import com.budgetbuddy.api.SessionDto
 import com.budgetbuddy.api.SplitDto
 import com.budgetbuddy.api.SplitRequest
@@ -212,6 +214,15 @@ private val endpoints =
             ),
             Endpoint(Put, "/budgets/{id}", "Sets the budget of a category from this month on", schema<BudgetRequest>()),
             Endpoint(Delete, "/budgets/{id}", "Removes the budget of a category from this month on"),
+            Endpoint(
+                Get,
+                "/goals",
+                "Savings goals with what to save each month",
+                response = listOfSchema<SavingsGoalDto>(),
+            ),
+            Endpoint(Post, "/goals", "Creates a savings goal", schema<SavingsGoalRequest>(), schema<CreatedDto>()),
+            Endpoint(Put, "/goals/{id}", "Changes a savings goal", schema<SavingsGoalRequest>()),
+            Endpoint(Delete, "/goals/{id}", "Deletes a savings goal"),
             Endpoint(
                 Get,
                 "/reports/summary",
