@@ -40,11 +40,15 @@ import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.NewButton
 import com.budgetbuddy.frontend.ui.Panel
+import com.budgetbuddy.frontend.ui.Pills
 import com.budgetbuddy.frontend.ui.RowAmount
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.TableColumn
+import com.budgetbuddy.frontend.ui.fillsPage
 
 private const val SHOWN_PRICES = 10
+private const val LOTS = "lots"
+private const val PRICES = "prices"
 
 /** One fund: what is left of each purchase, and its prices. */
 @Composable
@@ -78,8 +82,18 @@ fun FundScreen(
         }
     }
     Figures(state, fund)
-    LotsPanel(fund)
-    PricesPanel(state, fund, onChange)
+    if (LocalNarrow.current) {
+        LotsPanel(fund, Modifier)
+        PricesPanel(state, fund, Modifier, onChange)
+    } else {
+        var part by remember { mutableStateOf(LOTS) }
+        Pills(listOf(LOTS to texts.tabLots, PRICES to texts.unitPrice), part, { part = it }, "tab")
+        if (part == LOTS) {
+            LotsPanel(fund, Modifier.fillsPage())
+        } else {
+            PricesPanel(state, fund, Modifier.fillsPage(), onChange)
+        }
+    }
     if (editing) FundDialog(state, fund, data, ::close)
     if (ordering) OrderDialog(state, null, fund, data, ::close)
 }
@@ -146,10 +160,13 @@ private fun Figures(
 
 /** What is left of each purchase; a sale takes the oldest units first. */
 @Composable
-private fun LotsPanel(fund: FundDto) {
+private fun LotsPanel(
+    fund: FundDto,
+    modifier: Modifier,
+) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
-    Panel(title = texts.lots, spacing = 4.dp) {
+    Panel(modifier, texts.lots, spacing = 4.dp) {
         if (fund.lots.isEmpty()) {
             EmptyState(texts.noUnits, texts.noOrdersNote)
             return@Panel
@@ -186,7 +203,7 @@ private fun LotsPanel(fund: FundDto) {
                 TableColumn(texts.worthNow, 1f, alignEnd = true),
                 TableColumn(texts.gain, 1f, alignEnd = true),
             )
-        DataTable(columns, fund.lots, { "lot-${it.boughtOn}" }) { lot, column ->
+        DataTable(columns, fund.lots, { "lot-${it.boughtOn}" }, Modifier.weight(1f), true) { lot, column ->
             val gain = lot.valueMinor?.minus(lot.costMinor)
             when (column) {
                 0 -> {
@@ -226,11 +243,14 @@ private fun LotsPanel(fund: FundDto) {
 private fun PricesPanel(
     state: AppState,
     fund: FundDto,
+    modifier: Modifier,
     onChange: () -> Unit,
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
-    var all by remember { mutableStateOf(false) }
+    val narrow = LocalNarrow.current
+    // On a computer the list scrolls in its panel.
+    var all by remember { mutableStateOf(!narrow) }
     var adding by remember { mutableStateOf(false) }
     var edited by remember { mutableStateOf<PriceDto?>(null) }
 
@@ -245,8 +265,7 @@ private fun PricesPanel(
             SecondaryButton(texts.loadCsv, { state.goTo(pricesPath(fund.id)) }, Modifier.testTag("load-prices"))
         }
     }
-    val narrow = LocalNarrow.current
-    Panel(title = texts.unitPrice, action = { if (!narrow) buttons() }, spacing = 4.dp) {
+    Panel(modifier, texts.unitPrice, { if (!narrow) buttons() }, spacing = 4.dp, scrolls = true) {
         if (narrow) buttons()
         // The fund changes when one of its prices does.
         Loaded(state, fund, load = { state.api.prices(fund.id) }) { prices ->

@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -58,11 +59,13 @@ import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.RoundButton
 import com.budgetbuddy.frontend.ui.RowAction
 import com.budgetbuddy.frontend.ui.RowAmount
+import com.budgetbuddy.frontend.ui.ScrollArea
 import com.budgetbuddy.frontend.ui.SearchField
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.SelectLook
 import com.budgetbuddy.frontend.ui.Tone
+import com.budgetbuddy.frontend.ui.fillsPage
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val PAGE_SIZE = 25
@@ -119,7 +122,7 @@ fun TransactionsScreen(state: AppState) {
     ) { data ->
         Filters(state, query, data, searching, selection)
         if (selection.active) SelectionBar(state, selection, data.categories) { version++ }
-        Panel(spacing = 4.dp) {
+        Panel(Modifier.fillsPage(), spacing = 4.dp) {
             if (data.page.items.isEmpty()) {
                 val missing = data.accounts.isEmpty() || data.categories.isEmpty()
                 EmptyState(
@@ -137,9 +140,17 @@ fun TransactionsScreen(state: AppState) {
                     Muted(texts.selectNote)
                     LinkButton(texts.selectPage, { selection.addAll(data.page.items) }, "select-page")
                 }
-                Days(state.today, data.page, selection) {
-                    // An order is changed where its fund is.
-                    if (it.kind == BUY || it.kind == SELL) state.open(Page.INVESTMENTS) else edited = it
+                val days: @Composable () -> Unit = {
+                    Days(state.today, data.page, selection) {
+                        // An order is changed where its fund is.
+                        if (it.kind == BUY || it.kind == SELL) state.open(Page.INVESTMENTS) else edited = it
+                    }
+                }
+                if (LocalNarrow.current) {
+                    days()
+                } else {
+                    // Each page of the list starts at its top.
+                    key(query) { ScrollArea(Modifier.weight(1f), 4.dp) { days() } }
                 }
                 if (data.page.total > PAGE_SIZE) Footer(state, query, data.page)
             }

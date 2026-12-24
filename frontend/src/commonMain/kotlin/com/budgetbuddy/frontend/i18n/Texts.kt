@@ -372,6 +372,15 @@ interface Texts {
 
     val spentInTotal: String
     val incomeAndExpenses: String
+    val tabGeneral: String
+    val tabComparison: String
+    val tabHistory: String
+    val tabFunds: String
+    val tabAccount: String
+    val tabLots: String
+    val tabOptions: String
+    val tabFile: String
+    val tabReview: String
     val balanceOfYear: String
 
     fun ofLimit(amount: String): String
@@ -460,7 +469,6 @@ interface Texts {
         total: String,
     ): String
 
-    val tokenCommand: String
     val issuedToday: String
     val undo: String
     val undone: String
@@ -741,6 +749,11 @@ interface Texts {
     val executedNote: String
     val errorExecutedAfterSettled: String
 
+    val budgetOver: String
+    val budgetSpent: String
+    val budgetNear: String
+    val budgetGood: String
+
     val dayNames: List<String>
     val monthNames: List<String>
 
@@ -748,6 +761,66 @@ interface Texts {
     fun inSentence(monthName: String): String
 
     fun percent(value: Int): String
+
+    val assistant: String
+    val connectClaudeCode: String
+    val connectClaudeDesktop: String
+    val connectCodex: String
+    val connectOpen: String
+    val backups: String
+    val backupsNote: String
+    val noBackups: String
+    val backupFolderMissing: String
+
+    fun backupFolder(path: String): String
+
+    fun allBackups(count: Int): String
+
+    val backupDaily: String
+    val backupManual: String
+    val backupBeforeUpdate: String
+    val backupBeforeRestore: String
+    val backUpNow: String
+    val backedUp: String
+    val changeFolder: String
+    val restoreFile: String
+
+    fun restoreQuestion(name: String): String
+
+    val yesRestore: String
+    val restored: String
+    val errorBackup: String
+    val startWithComputer: String
+    val no: String
+    val yesHidden: String
+
+    fun installedVersion(version: String): String
+
+    val starting: String
+
+    fun startFailed(logs: String): String
+
+    fun portTaken(port: Int): String
+
+    val recover: String
+    val recoverNote: String
+    val trayOpen: String
+    val trayAdd: String
+    val trayBackUp: String
+    val trayQuit: String
+
+    /** [last] is when the last backup was made, or null. */
+    fun trayWorks(last: String?): String
+
+    fun today(hour: String): String
+
+    val trayDown: String
+    val trayDownNote: String
+    val trayBack: String
+    val trayStillOpen: String
 }
 
-val LocalTexts = staticCompositionLocalOf<Texts> { SpanishTexts }
+val LocalTexts =
+    staticCompositionLocalOf<Texts> {
+        SpanishTexts
+    }

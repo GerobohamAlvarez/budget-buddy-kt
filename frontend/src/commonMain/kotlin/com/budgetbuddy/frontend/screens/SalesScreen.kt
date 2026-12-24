@@ -30,7 +30,9 @@ import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.RoundButton
 import com.budgetbuddy.frontend.ui.RowAmount
+import com.budgetbuddy.frontend.ui.ScrollArea
 import com.budgetbuddy.frontend.ui.TableColumn
+import com.budgetbuddy.frontend.ui.fillsPage
 
 /** The units of a purchase that a sale took; [first] is the row that says which sale it is. */
 private class SoldRow(
@@ -56,7 +58,9 @@ fun SalesScreen(
         funds
             .map { fund -> fund to fund.sales.filter { it.isOf(year) }.sortedBy { it.soldOn } }
             .filter { (_, sales) -> sales.isNotEmpty() }
-    InvestmentsSubpage(state, texts.sales, texts.salesSubtitle) { YearSwitch(year) { state.goTo(salesPath(it)) } }
+    InvestmentsSubpage(state, texts.sales, texts.salesSubtitle) {
+        YearSwitch(year) { state.goTo(salesPath(it)) }
+    }
     if (sold.isEmpty()) {
         Panel { EmptyState(texts.noSales(year), texts.noSalesNote) }
         return
@@ -84,10 +88,13 @@ fun SalesScreen(
             }
         }
     }
-    sold.forEach { (fund, sales) ->
-        val rows = sales.flatMap { sale -> sale.lots.mapIndexed { index, lot -> SoldRow(sale, lot, index == 0) } }
-        Panel(title = fund.name, spacing = 4.dp) { if (LocalNarrow.current) SoldList(rows) else SoldTable(rows) }
+    val tables: @Composable () -> Unit = {
+        sold.forEach { (fund, sales) ->
+            val rows = sales.flatMap { sale -> sale.lots.mapIndexed { index, lot -> SoldRow(sale, lot, index == 0) } }
+            Panel(title = fund.name, spacing = 4.dp) { if (LocalNarrow.current) SoldList(rows) else SoldTable(rows) }
+        }
     }
+    if (LocalNarrow.current) tables() else ScrollArea(Modifier.fillsPage(), 16.dp) { tables() }
     Muted(texts.salesNote, size = 13.sp)
 }
 

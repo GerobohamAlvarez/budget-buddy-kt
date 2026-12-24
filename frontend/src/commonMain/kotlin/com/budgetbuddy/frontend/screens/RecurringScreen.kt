@@ -52,8 +52,10 @@ import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.RowAction
 import com.budgetbuddy.frontend.ui.RowAmount
 import com.budgetbuddy.frontend.ui.SecondaryButton
+import com.budgetbuddy.frontend.ui.SideBySide
 import com.budgetbuddy.frontend.ui.Submission
 import com.budgetbuddy.frontend.ui.Tone
+import com.budgetbuddy.frontend.ui.fillsPage
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 /** The most the server gives at once. */
@@ -85,20 +87,47 @@ fun RecurringScreen(state: AppState) {
         NewButton(texts.newRecurrence, texts.newOne, "new-recurrence") { creating = true }
     }
     Loaded(state, version, load = { state.loadRecurring() }) { data ->
-        if (data.pending.isNotEmpty()) PendingPanel(state, data.pending, { changed = it }) { version++ }
-        Panel(title = texts.scheduled.takeIf { data.recurrences.isNotEmpty() }, spacing = 4.dp) {
-            if (data.recurrences.isEmpty()) {
-                EmptyState(texts.noRecurrences, texts.noRecurrencesNote)
-            } else {
+        val scheduled: @Composable (Modifier) -> Unit = {
+            Panel(it, texts.scheduled.takeIf { data.recurrences.isNotEmpty() }, spacing = 4.dp, scrolls = true) {
+                if (data.recurrences.isEmpty()) EmptyState(texts.noRecurrences, texts.noRecurrencesNote)
                 data.recurrences.forEach { item ->
                     RecurrenceRow(item, data.categories, state.today) { edited = item }
                 }
             }
         }
-        if (data.paid.isNotEmpty()) {
+        val waiting: @Composable (Modifier) -> Unit = {
+            PendingPanel(state, data.pending, { item -> changed = item }, it) { version++ }
+        }
+        val paid: @Composable (Modifier) -> Unit = {
             val formats = LocalFormats.current
-            Panel(title = texts.paidThisMonth, spacing = 4.dp) {
-                data.paid.forEach { TransactionRow(it, "${formats.day(it.date, state.today)} · ${it.place()}") }
+            Panel(it, texts.paidThisMonth, spacing = 4.dp, scrolls = true) {
+                data.paid.forEach { item ->
+                    TransactionRow(item, "${formats.day(item.date, state.today)} · ${item.place()}")
+                }
+            }
+        }
+        val rest = listOfNotNull(waiting.takeIf { data.pending.isNotEmpty() }, paid.takeIf { data.paid.isNotEmpty() })
+        when {
+            LocalNarrow.current -> {
+                if (data.pending.isNotEmpty()) waiting(Modifier)
+                scheduled(Modifier)
+                if (data.paid.isNotEmpty()) paid(Modifier)
+            }
+
+            rest.isEmpty() -> {
+                scheduled(Modifier.fillsPage())
+            }
+
+            else -> {
+                SideBySide(
+                    1f to scheduled,
+                    1f to {
+                        Column(it, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            rest.forEach { panel -> panel(Modifier.weight(1f)) }
+                        }
+                    },
+                    fills = true,
+                )
             }
         }
         if (creating) RecurrenceDialog(state, null, data.accounts, data.categories, ::close)
@@ -129,6 +158,7 @@ private fun PendingPanel(
     state: AppState,
     pending: List<TransactionDto>,
     onEdit: (TransactionDto) -> Unit,
+    modifier: Modifier,
     onChange: () -> Unit,
 ) {
     val texts = LocalTexts.current
@@ -143,25 +173,12 @@ private fun PendingPanel(
             onChange()
         }
     }
-    Panel(title = texts.toConfirm, action = all, spacing = 6.dp) {
+    Panel(modifier, texts.toConfirm, all, spacing = 6.dp, scrolls = true) {
         Muted(texts.toConfirmNote)
         submission.failure?.let { ErrorBanner(texts.error(it)) }
         pending.forEach { item ->
             val action = RowAction("change-${item.description}", "${texts.edit} ${item.description}") { onEdit(item) }
-            if (LocalNarrow.current) {
-                PendingCard(state, item, submission, onChange, action)
-                return@forEach
-            }
-            ListRow(
-                item.description,
-                item.place(),
-                action = action,
-                icon = { CategoryDisc(item.category) },
-                badge = { Badge(texts.due(item, state.today, LocalFormats.current), Tone.WARNING) },
-            ) {
-                RowAmount(LocalFormats.current.money(item.signedMinor, signed = true))
-                SettleButtons(state, item, submission, Modifier, onChange)
-            }
+            PendingCard(state, item, submission, onChange, action)
         }
     }
 }

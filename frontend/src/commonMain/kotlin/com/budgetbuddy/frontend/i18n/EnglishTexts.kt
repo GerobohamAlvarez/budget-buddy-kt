@@ -325,7 +325,8 @@ object EnglishTexts : Texts {
     override val passwordChanged = "Password changed"
     override val assistants = "Assistants (MCP)"
     override val assistantsNote =
-        "With a token, an assistant like Claude reads your data and, if you want, records transactions. It never deletes."
+        "With a token, an assistant like Claude or Codex reads your data and, if you want, records transactions. It " +
+            "never deletes."
     override val newToken = "New token"
     override val tokenName = "What it is for"
     override val scope = "Permission"
@@ -375,6 +376,15 @@ object EnglishTexts : Texts {
 
     override val spentInTotal = "spent"
     override val incomeAndExpenses = "Income and expenses"
+    override val tabGeneral = "Overview"
+    override val tabComparison = "Comparison"
+    override val tabHistory = "History"
+    override val tabFunds = "Funds and orders"
+    override val tabAccount = "Account"
+    override val tabLots = "Purchases"
+    override val tabOptions = "Options"
+    override val tabFile = "1. File and columns"
+    override val tabReview = "2. Review"
     override val balanceOfYear = "Balance of 12 months"
 
     override fun ofLimit(amount: String): String = "of $amount"
@@ -491,7 +501,6 @@ object EnglishTexts : Texts {
         total: String,
     ): String = "$count transactions will be confirmed, for a total of $total."
 
-    override val tokenCommand = "To connect Claude Code"
     override val issuedToday = "Created today"
     override val undo = "Undo"
     override val undone = "Undone"
@@ -807,6 +816,11 @@ object EnglishTexts : Texts {
             "of the charge or payment does."
     override val errorExecutedAfterSettled = "It cannot be after the charge or payment."
 
+    override val budgetOver = "Over the limit"
+    override val budgetSpent = "At the limit"
+    override val budgetNear = "Near the limit"
+    override val budgetGood = "On track"
+
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 
@@ -829,4 +843,72 @@ object EnglishTexts : Texts {
             "November",
             "December",
         )
+
+    override val assistant = "Assistant"
+    override val connectClaudeCode = "To connect Claude Code, paste this in a terminal:"
+    override val connectClaudeDesktop =
+        "To connect Claude Desktop, add this to its claude_desktop_config.json file. It needs Node.js."
+    override val connectCodex =
+        "To connect Codex, add this at the end of .codex\\config.toml, in your user folder, and open it again:"
+    override val connectOpen = "Budget Buddy has to be open, even if only next to the clock."
+    override val backups = "Backups"
+    override val backupsNote =
+        "One is made each day and another before each update. They have the data of every user of this " +
+            "computer, not encrypted. If the folder is in another disk or in the cloud, they also help if the " +
+            "computer breaks."
+    override val noBackups = "There are no backups yet."
+    override val backupFolderMissing =
+        "The folder of the backups is not there. Connect the disk or choose another one."
+
+    override fun backupFolder(path: String): String = "Folder: $path"
+
+    override fun allBackups(count: Int): String = "See all $count"
+
+    override val backupDaily = "Daily"
+    override val backupManual = "Made by hand"
+    override val backupBeforeUpdate = "Before an update"
+    override val backupBeforeRestore = "Before a restore"
+    override val backUpNow = "Back up now"
+    override val backedUp = "Backup made"
+    override val changeFolder = "Change the folder"
+    override val restoreFile = "Restore from a file"
+
+    override fun restoreQuestion(name: String): String =
+        "The data of every user will be replaced with those of “$name”. What there is now is backed up " +
+            "first, and you will have to sign in again."
+
+    override val yesRestore = "Yes, restore"
+    override val restored = "Data restored. Sign in with the email and password you had in that backup."
+    override val errorBackup = "It could not be completed. Your data are as they were."
+    override val startWithComputer = "Open when the computer starts"
+    override val no = "No"
+    override val yesHidden = "Yes, next to the clock"
+
+    override fun installedVersion(version: String): String = "Version $version"
+
+    override val starting = "Getting your data ready…"
+
+    override fun startFailed(logs: String): String = "Your data could not be opened. The details are in $logs"
+
+    override fun portTaken(port: Int): String =
+        "Another program is using the port $port, which Budget Buddy needs. Close it and try again."
+
+    override val recover = "Recover the last backup"
+    override val recoverNote =
+        "If it still does not open, you can go back to the last backup. The current data are not deleted: " +
+            "they are put aside in another folder."
+    override val trayOpen = "Open Budget Buddy"
+    override val trayAdd = "Add a transaction"
+    override val trayBackUp = "Back up now"
+    override val trayQuit = "Quit"
+
+    override fun trayWorks(last: String?): String =
+        if (last == null) "Working · no backups yet" else "Working · last backup $last"
+
+    override fun today(hour: String): String = "today $hour"
+
+    override val trayDown = "Your data do not answer"
+    override val trayDownNote = "Your data stopped answering. They are being opened again."
+    override val trayBack = "Your data work again. If something was not saved, repeat it."
+    override val trayStillOpen = "It is still open here, next to the clock, for your assistants and the backups."
 }

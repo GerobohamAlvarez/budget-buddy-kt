@@ -74,7 +74,8 @@ fun AuthScreen(state: AppState) {
                     .weight(0.53f)
                     .fillMaxHeight()
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 24.dp, vertical = 48.dp),
+                    .testTag("page")
+                    .padding(horizontal = 24.dp, vertical = if (wide) 24.dp else 48.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(40.dp)) {
@@ -96,27 +97,27 @@ private fun BrandSide(modifier: Modifier) {
         modifier
             .fillMaxHeight()
             .background(LocalPalette.current.surface)
-            .verticalScroll(rememberScrollState())
             .padding(48.dp),
-        verticalArrangement = Arrangement.spacedBy(36.dp),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
         Brand()
         Heading(texts.claim, Modifier.widthIn(max = 460.dp), size = 38.sp)
-        Sample()
+        // The example gives up what the window does not have.
+        Sample(Modifier.weight(1f, fill = false))
         Muted(texts.localOnly)
     }
 }
 
 /** What the app looks like with data, all of it invented. */
 @Composable
-private fun Sample() {
+private fun Sample(modifier: Modifier) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
     val palette = LocalPalette.current
     val worth = listOf(230_000L, 307_700L, 385_200L, 464_400L, 543_900L, 621_900L, 696_630L)
     val (food, work) = "#BE185D" to "#15803D"
     Column(
-        Modifier
+        modifier
             .widthIn(max = 440.dp)
             .background(palette.background, PillShape)
             .padding(24.dp),
@@ -124,7 +125,7 @@ private fun Sample() {
     ) {
         Muted("${texts.yourMoney} · ${texts.sample}")
         Heading(formats.money(worth.last()), size = 34.sp)
-        AreaChart(worth, palette.positive, texts.sample, Modifier.height(150.dp))
+        AreaChart(worth, palette.positive, texts.sample, Modifier.weight(1f, fill = false).height(150.dp))
         ListRow("Mercadona", texts.iconNames["food"].orEmpty(), icon = {
             Disc(Glyph.CART, categoryColor(food, palette))
         }) { RowAmount(formats.money(-26_435)) }
@@ -157,6 +158,7 @@ private fun LoginForm(state: AppState) {
         } else if (state.sessionExpired) {
             ErrorBanner(texts.sessionExpired)
         }
+        if (state.restored) Muted(texts.restored, Modifier.testTag("restored"))
         LabeledField(texts.email, email, {
             email = it
         }, "email", error = missing(email), keyboard = KeyboardType.Email, startsFocused = true)
@@ -171,6 +173,7 @@ private fun LoginForm(state: AppState) {
         )
         PrimaryButton(texts.enter, ::submit, Modifier.fillMaxWidth().testTag("submit"), !submission.running)
         SecondaryButton(texts.registerLink, { state.goTo(REGISTER) }, Modifier.fillMaxWidth().testTag("switch-form"))
+        state.installation?.let { RestoreFileButton(state, it, Modifier.fillMaxWidth()) }
         LanguagePicker(state)
     }
 }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.CancellationException
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
@@ -85,8 +86,14 @@ class AppState(
     var notice: Notice? by mutableStateOf(null)
         private set
 
+    /** The user asked to record something from outside the pages. */
+    var recording: Boolean by mutableStateOf(false)
+
     /** Null until this visit renews the session it found. */
     private var renewedAt: TimeMark? = null
+
+    /** The part in sight of each page that has several. */
+    val tabs = mutableStateMapOf<Page, String>()
 
     private val visited = mutableMapOf<Page, String>()
 
@@ -103,6 +110,7 @@ class AppState(
 
     init {
         platform.onLocationChange(::show)
+        platform.onNewTransaction { recording = token != null }
     }
 
     /** Goes to [target] as the user left it, with its filters. The investments always start with all the funds. */
@@ -174,6 +182,20 @@ class AppState(
         value: String,
     ) = platform.write("bb.$key", value)
 
+    val installation: Installation? get() = platform.installation
+
+    val mcpUrl: String get() = platform.mcpUrl
+
+    /** All the data have just been replaced with those of a backup. */
+    var restored: Boolean by mutableStateOf(false)
+        private set
+
+    /** Who was signed in may not exist in the data that were restored. */
+    fun endRestored() {
+        signOut()
+        restored = true
+    }
+
     fun signOut() {
         end()
         sessionExpired = false
@@ -227,6 +249,7 @@ class AppState(
 
     private fun start(newToken: String) {
         sessionExpired = false
+        restored = false
         profile = null
         keepSession(newToken)
         open(Page.DASHBOARD)
@@ -237,6 +260,7 @@ class AppState(
         profile = null
         visited.clear()
         notice = null
+        recording = false
         platform.write(TOKEN, null)
         goTo("/login")
     }

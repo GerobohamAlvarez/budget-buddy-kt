@@ -45,6 +45,7 @@ import com.budgetbuddy.frontend.theme.LocalPalette
  * @param fieldCodes errors that [content] shows next to their fields; any other one goes on top.
  * @param asks it is only a question: it stays small on a phone.
  * @param onlyInforms there is nothing to cancel: only the button that closes it.
+ * @param wide with room for two columns on a computer.
  * @param onDelete if there is one, the form has a button with [deleteText].
  */
 @Composable
@@ -60,6 +61,7 @@ fun FormDialog(
     danger: Boolean = false,
     asks: Boolean = danger,
     onlyInforms: Boolean = false,
+    wide: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val texts = LocalTexts.current
@@ -119,16 +121,16 @@ fun FormDialog(
             Column(
                 Modifier
                     .padding(24.dp)
-                    .widthIn(max = 540.dp)
+                    .widthIn(max = if (wide) 900.dp else 540.dp)
                     .fillMaxWidth()
                     .background(LocalPalette.current.surface, PillShape)
                     .then(keys)
-                    .verticalScroll(rememberScrollState())
                     .padding(28.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Heading(title, size = 24.sp)
-                body()
+                // The title and the buttons are always in sight.
+                ScrollArea(Modifier.weight(1f, fill = false), 16.dp, "dialog-body", body)
                 if (!asks && !onlyInforms) Muted(texts.dialogKeys, size = 13.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     onDelete?.let { SecondaryButton(deleteText, it, Modifier.testTag("dialog-delete"), danger = true) }

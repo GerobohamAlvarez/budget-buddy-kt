@@ -5,6 +5,7 @@ import kotlinx.coroutines.coroutineScope
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -51,17 +52,21 @@ import com.budgetbuddy.frontend.ui.IconPicker
 import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.NewButton
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
+import com.budgetbuddy.frontend.ui.ScrollArea
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.ShareBar
 import com.budgetbuddy.frontend.ui.Submission
 import com.budgetbuddy.frontend.ui.Tone
+import com.budgetbuddy.frontend.ui.TwoColumns
 import com.budgetbuddy.frontend.ui.color
+import com.budgetbuddy.frontend.ui.fillsPage
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val CARDS_PER_ROW = 3
@@ -111,25 +116,28 @@ fun GoalsScreen(state: AppState) {
                     Heading(LocalFormats.current.money(monthly), Modifier.testTag("goals-monthly"), size = 28.sp)
                 }
             }
-            CardGrid(open, CARDS_PER_ROW) { goal, card ->
-                val account = data.accounts.firstOrNull { it.id == goal.accountId }
-                GoalCard(goal, account, submission, { edited = goal }, card) {
-                    // It is undone from the notice, when this screen may be another one.
-                    val undo: suspend () -> Unit = { state.api.reopenSavingsGoal(goal.id) }
-                    submission.run(Notice(texts.goalCompleted, undo)) {
-                        state.api.completeSavingsGoal(goal.id)
-                        version++
+            val cards: @Composable () -> Unit = {
+                CardGrid(open, CARDS_PER_ROW) { goal, card ->
+                    val account = data.accounts.firstOrNull { it.id == goal.accountId }
+                    GoalCard(goal, account, submission, { edited = goal }, card) {
+                        // It is undone from the notice, when this screen may be another one.
+                        val undo: suspend () -> Unit = { state.api.reopenSavingsGoal(goal.id) }
+                        submission.run(Notice(texts.goalCompleted, undo)) {
+                            state.api.completeSavingsGoal(goal.id)
+                            version++
+                        }
+                    }
+                }
+                if (completed.isNotEmpty()) {
+                    CompletedGoals(completed, submission) { goal ->
+                        submission.run(Notice(texts.goalReopened)) {
+                            state.api.reopenSavingsGoal(goal.id)
+                            version++
+                        }
                     }
                 }
             }
-            if (completed.isNotEmpty()) {
-                CompletedGoals(completed, submission) { goal ->
-                    submission.run(Notice(texts.goalReopened)) {
-                        state.api.reopenSavingsGoal(goal.id)
-                        version++
-                    }
-                }
-            }
+            if (LocalNarrow.current) cards() else ScrollArea(Modifier.fillsPage(), 16.dp) { cards() }
         }
         if (creating) GoalDialog(state, null, data.accounts, ::close)
         edited?.let { GoalDialog(state, it, data.accounts, ::close) }
@@ -154,7 +162,7 @@ private fun GoalCard(
             else -> Tone.INFO
         }
     val due = texts.goalUntil(texts.inSentence(formats.month(goal.dueOn.take(7))))
-    Panel(modifier.testTag("goal-${goal.name}")) {
+    Panel(modifier.testTag("goal-${goal.name}"), spacing = 10.dp) {
         ListRow(goal.name, listOfNotNull(due, account?.name).joinToString(" · "), icon = { GoalDisc(goal) }) {
             SecondaryButton(
                 texts.edit,
@@ -302,66 +310,71 @@ private fun GoalDialog(
         ::submit,
         fieldCodes = setOf(ErrorCodes.INVALID_NAME, ErrorCodes.PAST_DATE),
         onDelete = goal?.let { { delete(it) } },
+        wide = true,
     ) {
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Disc(Glyph.ofGoals[icon] ?: Glyph.FLAG, shownColor, 56.dp)
-            LabeledField(
-                texts.goalName,
-                name,
-                { name = it },
-                "goal-name",
-                startsFocused = goal == null,
-                error =
-                    texts.required.takeIf { checked && name.isBlank() }
-                        ?: texts.errorInvalidName.takeIf { submission.code == ErrorCodes.INVALID_NAME },
+        val figures: @Composable ColumnScope.() -> Unit = {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Disc(Glyph.ofGoals[icon] ?: Glyph.FLAG, shownColor, 56.dp)
+                LabeledField(
+                    texts.goalName,
+                    name,
+                    { name = it },
+                    "goal-name",
+                    startsFocused = goal == null,
+                    error =
+                        texts.required.takeIf { checked && name.isBlank() }
+                            ?: texts.errorInvalidName.takeIf { submission.code == ErrorCodes.INVALID_NAME },
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LabeledField(
+                    texts.goalTarget,
+                    target,
+                    { target = it },
+                    "goal-target",
+                    Modifier.weight(1f),
+                    placeholder = formats.number(0),
+                    keyboard = KeyboardType.Decimal,
+                    error = texts.errorAmount.takeIf { checked && targetMinor == null },
+                )
+                DateField(
+                    state,
+                    texts.goalDue,
+                    due,
+                    { due = it },
+                    "goal-due",
+                    Modifier.weight(1f),
+                    error =
+                        texts.errorDate(formats.date(state.today)).takeIf { checked && dueOn == null }
+                            ?: texts.errorPastDate.takeIf { submission.code == ErrorCodes.PAST_DATE },
+                )
+            }
+            val usable = accounts.filter { !it.archived || it.id == accountId }
+            SelectField(
+                texts.goalSource,
+                listOf<Pair<String?, String>>(null to texts.goalByHand) + usable.map { it.id to it.name },
+                accountId,
+                { accountId = it },
+                "goal-account",
             )
+            if (accountId == null) {
+                LabeledField(
+                    texts.goalSaved,
+                    saved,
+                    { saved = it },
+                    "goal-saved",
+                    placeholder = formats.number(0),
+                    keyboard = KeyboardType.Decimal,
+                    error = texts.errorAmount.takeIf { checked && savedMinor == null },
+                    onSubmit = ::submit,
+                )
+            } else {
+                Muted(texts.goalAccountNote, size = 13.sp)
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LabeledField(
-                texts.goalTarget,
-                target,
-                { target = it },
-                "goal-target",
-                Modifier.weight(1f),
-                placeholder = formats.number(0),
-                keyboard = KeyboardType.Decimal,
-                error = texts.errorAmount.takeIf { checked && targetMinor == null },
-            )
-            DateField(
-                state,
-                texts.goalDue,
-                due,
-                { due = it },
-                "goal-due",
-                Modifier.weight(1f),
-                error =
-                    texts.errorDate(formats.date(state.today)).takeIf { checked && dueOn == null }
-                        ?: texts.errorPastDate.takeIf { submission.code == ErrorCodes.PAST_DATE },
-            )
+        TwoColumns(figures) {
+            ColorPicker(texts.color, (CATEGORY_COLORS + color).distinct(), color) { color = it }
+            IconPicker(texts.icon, texts.iconNames, icon, shownColor, Glyph.ofGoals) { icon = it }
         }
-        val usable = accounts.filter { !it.archived || it.id == accountId }
-        SelectField(
-            texts.goalSource,
-            listOf<Pair<String?, String>>(null to texts.goalByHand) + usable.map { it.id to it.name },
-            accountId,
-            { accountId = it },
-            "goal-account",
-        )
-        if (accountId == null) {
-            LabeledField(
-                texts.goalSaved,
-                saved,
-                { saved = it },
-                "goal-saved",
-                placeholder = formats.number(0),
-                keyboard = KeyboardType.Decimal,
-                error = texts.errorAmount.takeIf { checked && savedMinor == null },
-                onSubmit = ::submit,
-            )
-        } else {
-            Muted(texts.goalAccountNote, size = 13.sp)
-        }
-        ColorPicker(texts.color, (CATEGORY_COLORS + color).distinct(), color) { color = it }
-        IconPicker(texts.icon, texts.iconNames, icon, shownColor, Glyph.ofGoals) { icon = it }
     }
 }

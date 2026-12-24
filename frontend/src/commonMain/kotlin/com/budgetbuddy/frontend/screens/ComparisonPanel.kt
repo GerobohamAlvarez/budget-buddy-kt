@@ -19,6 +19,7 @@ import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.CategoryDisc
 import com.budgetbuddy.frontend.ui.CellText
 import com.budgetbuddy.frontend.ui.DataTable
+import com.budgetbuddy.frontend.ui.EmptyState
 import com.budgetbuddy.frontend.ui.ListRow
 import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
@@ -34,11 +35,15 @@ private const val SHOWN_MONTHS = 3
 fun ComparisonPanel(
     comparison: MonthComparisonDto,
     month: String,
+    modifier: Modifier,
 ) {
-    if (comparison.categories.isEmpty()) return
     val texts = LocalTexts.current
     val formats = LocalFormats.current
-    Panel(title = texts.comparison, spacing = 6.dp) {
+    if (comparison.categories.isEmpty()) {
+        if (!LocalNarrow.current) Panel { EmptyState(texts.noSpending, "") }
+        return
+    }
+    Panel(modifier, title = texts.comparison, spacing = 6.dp) {
         Muted(texts.comparisonNote(comparison.averagedMonths.size))
         if (LocalNarrow.current) {
             comparison.categories.forEach {
@@ -62,7 +67,9 @@ fun ComparisonPanel(
                 (shown + month).map { TableColumn(formats.shortMonth(it), 1f, alignEnd = true) } +
                 TableColumn(texts.average, 1f, alignEnd = true) +
                 TableColumn(texts.difference, 1.1f, alignEnd = true)
-        DataTable(columns, comparison.categories, { "comparison-${it.category.name}" }) { row, column ->
+        DataTable(columns, comparison.categories, {
+            "comparison-${it.category.name}"
+        }, Modifier.weight(1f), true) { row, column ->
             val earlier = row.earlierMinor.takeLast(SHOWN_MONTHS)
             when (column) {
                 0 -> {

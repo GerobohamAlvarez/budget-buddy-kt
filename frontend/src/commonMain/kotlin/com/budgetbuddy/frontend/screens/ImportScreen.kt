@@ -58,6 +58,7 @@ import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
+import com.budgetbuddy.frontend.ui.Pills
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.RowAmount
 import com.budgetbuddy.frontend.ui.SecondaryButton
@@ -67,6 +68,7 @@ import com.budgetbuddy.frontend.ui.SideBySide
 import com.budgetbuddy.frontend.ui.TableColumn
 import com.budgetbuddy.frontend.ui.Tone
 import com.budgetbuddy.frontend.ui.color
+import com.budgetbuddy.frontend.ui.fillsPage
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val ROWS_PER_PAGE = 50
@@ -123,6 +125,11 @@ private fun Statement(
     var draft by remember { mutableStateOf(ImportDraft(emptyList())) }
     var imported by remember { mutableStateOf<Int?>(null) }
     val submission = rememberSubmission(state)
+    val phone = LocalNarrow.current
+
+    // Only a computer has the review apart: once the columns are clear, it goes to it.
+    var reviewing by remember { mutableStateOf(true) }
+    val reviews = !phone && reviewing && preview != null && draft.rows.isNotEmpty()
 
     suspend fun read(request: StatementRequest) {
         val read = state.api.previewStatement(request)
@@ -137,6 +144,7 @@ private fun Statement(
     ) {
         file = picked
         accountId = account
+        reviewing = true
         preview = null
         submission.run { read(state.rememberedColumns(account, picked)) }
     }
@@ -146,12 +154,14 @@ private fun Statement(
             state.pickFile()?.let { picked ->
                 file = picked
                 preview = null
+                reviewing = true
                 read(state.rememberedColumns(accountId, picked))
             }
         }
 
     fun map(changed: StatementPreviewDto) {
         val picked = file ?: return
+        reviewing = false
         submission.run {
             read(
                 StatementRequest(
@@ -190,52 +200,58 @@ private fun Statement(
         }
     }
     submission.failure?.let { ErrorBanner(texts.error(it)) }
-    Panel(Modifier.fillMaxWidth(), texts.stepFile) {
-        val narrow = LocalNarrow.current
-        val account: @Composable (Modifier) -> Unit = {
-            SelectField(
-                texts.account,
-                options.accounts.map { it.id to it.name },
-                accountId,
-                { account -> file?.let { start(it, account) } ?: run { accountId = account } },
-                "import-account",
-                it,
-            )
-        }
-        val chosen: @Composable (Modifier) -> Unit = {
-            Row(
-                it.padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Disc(Glyph.FILE, LocalPalette.current.info)
-                CellText(
-                    file?.name ?: texts.fileNote,
-                    Modifier.weight(1f).testTag("file-name"),
-                    weight = if (file == null) FontWeight.Normal else FontWeight.SemiBold,
-                    size = 15.sp,
-                )
-                SecondaryButton(
-                    if (file == null) texts.chooseFile else texts.otherFile,
-                    ::pick,
-                    Modifier.testTag("choose-file"),
-                    enabled = !submission.running,
+    if (!phone && preview != null && draft.rows.isNotEmpty()) {
+        val steps = listOf(false to texts.tabFile, true to texts.tabReview)
+        Pills(steps, reviewing, { reviewing = it }, "step")
+    }
+    if (!reviews) {
+        Panel(Modifier.fillMaxWidth(), texts.stepFile) {
+            val narrow = LocalNarrow.current
+            val account: @Composable (Modifier) -> Unit = {
+                SelectField(
+                    texts.account,
+                    options.accounts.map { it.id to it.name },
+                    accountId,
+                    { account -> file?.let { start(it, account) } ?: run { accountId = account } },
+                    "import-account",
+                    it,
                 )
             }
-        }
-        if (narrow) {
-            account(Modifier)
-            chosen(Modifier)
-        } else {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                account(Modifier.width(280.dp))
-                chosen(Modifier.weight(1f))
+            val chosen: @Composable (Modifier) -> Unit = {
+                Row(
+                    it.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Disc(Glyph.FILE, LocalPalette.current.info)
+                    CellText(
+                        file?.name ?: texts.fileNote,
+                        Modifier.weight(1f).testTag("file-name"),
+                        weight = if (file == null) FontWeight.Normal else FontWeight.SemiBold,
+                        size = 15.sp,
+                    )
+                    SecondaryButton(
+                        if (file == null) texts.chooseFile else texts.otherFile,
+                        ::pick,
+                        Modifier.testTag("choose-file"),
+                        enabled = !submission.running,
+                    )
+                }
+            }
+            if (narrow) {
+                account(Modifier)
+                chosen(Modifier)
+            } else {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    account(Modifier.width(280.dp))
+                    chosen(Modifier.weight(1f))
+                }
             }
         }
     }
     preview?.let { current ->
-        ColumnsPanel(current, ::map)
-        if (draft.rows.isNotEmpty()) {
+        if (!reviews) ColumnsPanel(current, ::map)
+        if (draft.rows.isNotEmpty() && (phone || reviews)) {
             val others = options.accounts.filter { it.id != accountId }
             ReviewPanel(draft, options.categories, others, submission.running, { draft = it }, ::import)
         }
@@ -348,12 +364,12 @@ private fun ReviewPanel(
         draft.rows.indices
             .drop(page.coerceAtMost(pages - 1) * ROWS_PER_PAGE)
             .take(ROWS_PER_PAGE)
-    Panel(Modifier.fillMaxWidth(), texts.stepReview) {
+    Panel(Modifier.fillsPage(), texts.stepReview) {
         Muted(texts.importCounts(draft.rows.size, draft.duplicated, draft.missing), Modifier.testTag("import-counts"))
         if (narrow) {
             ReviewList(draft, shown, categories, accounts, onChange)
         } else {
-            ReviewTable(draft, shown, categories, accounts, onChange)
+            ReviewTable(draft, shown, categories, accounts, onChange, Modifier.weight(1f))
         }
         if (pages > 1) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -457,6 +473,7 @@ private fun ReviewTable(
     categories: List<CategoryDto>,
     accounts: List<AccountDto>,
     onChange: (ImportDraft) -> Unit,
+    modifier: Modifier,
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
@@ -470,7 +487,7 @@ private fun ReviewTable(
             TableColumn(texts.status, 1.6f),
             TableColumn(texts.amount, 1.5f, alignEnd = true),
         )
-    DataTable(columns, shown, { "row-$it" }) { index, column ->
+    DataTable(columns, shown, { "row-$it" }, modifier, true) { index, column ->
         val item = draft.rows[index]
         val color = if (item.included) palette.text else palette.textMuted
         when (column) {

@@ -19,14 +19,17 @@ import androidx.compose.ui.unit.dp
 import com.budgetbuddy.api.PreferencesDto
 import com.budgetbuddy.api.ProfileDto
 import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.Page
 import com.budgetbuddy.frontend.i18n.Language
 import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.i18n.error
 import com.budgetbuddy.frontend.theme.ThemeMode
 import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.LabeledField
+import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
+import com.budgetbuddy.frontend.ui.PageTabs
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.SelectField
@@ -36,14 +39,32 @@ import com.budgetbuddy.frontend.ui.SideBySide
 fun ProfileScreen(state: AppState) {
     val texts = LocalTexts.current
     val profile = state.profile ?: return
-    PageHeader(texts.profileTitle, texts.profileSubtitle)
-    SideBySide(
-        1f to { ProfilePanel(state, profile, it) },
-        1f to { PreferencesPanel(state, profile, it) },
-    )
-    PasswordPanel(state, Modifier.fillMaxWidth())
-    AssistantsPanel(state)
+    val installation = state.installation
+    val tabs =
+        listOfNotNull(
+            ACCOUNT to texts.tabAccount,
+            PASSWORD to texts.password,
+            ASSISTANTS to texts.assistants,
+            (BACKUPS to texts.backups).takeIf { installation != null },
+        )
+    PageHeader(texts.profileTitle, texts.profileSubtitle, { PageTabs(state, Page.PROFILE, tabs) })
+    val all = LocalNarrow.current
+    val part = state.tabs[Page.PROFILE] ?: ACCOUNT
+    if (all || part == ACCOUNT) {
+        SideBySide(
+            1f to { ProfilePanel(state, profile, it) },
+            1f to { PreferencesPanel(state, profile, it) },
+        )
+    }
+    if (all || part == PASSWORD) PasswordPanel(state, Modifier.fillMaxWidth())
+    if (all || part == ASSISTANTS) AssistantsPanel(state)
+    if (installation != null && (all || part == BACKUPS)) BackupsPanel(state, installation)
 }
+
+private const val ACCOUNT = "account"
+private const val PASSWORD = "password"
+private const val ASSISTANTS = "assistants"
+private const val BACKUPS = "backups"
 
 @Composable
 private fun ProfilePanel(

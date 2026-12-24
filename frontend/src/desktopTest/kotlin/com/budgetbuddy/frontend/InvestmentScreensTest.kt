@@ -100,6 +100,7 @@ class InvestmentScreensTest {
             text("funds-gain", "+1,98 € (+1,15 %) sin vender")
             text("waiting-money", "126,40 €")
             waitForText("Con el valor del 22 de diciembre")
+            click("tab-funds")
             waitForText("10,8206 participaciones · IE000ZYRH0Q7")
             waitForText("3 de diciembre · 18,8206 part. a 15,9400 €")
             waitForText("−300,00 €")
@@ -119,6 +120,7 @@ class InvestmentScreensTest {
             portfolio = PortfolioDto(listOf(unpriced), listOf(PortfolioPointDto("2026-12-23", 17_248, 17_248)))
             setContent { App(server("/investments").platform) }
             text("funds-value", "Sin valor")
+            click("tab-funds")
             click("fund-Global Index")
             text("figure-Valor", "Sin valor")
             text("figure-Ganancia", "—")
@@ -177,6 +179,7 @@ class InvestmentScreensTest {
             val route = "/api/funds/world/orders/o2"
             val server = server("/investments", "PUT $route" to { "" }, "DELETE $route" to { "" })
             setContent { App(server.platform) }
+            click("tab-funds")
             click("order-o2")
             waitForTag("order-units")
             // Without the sale, the account would have nothing; with this one it has a little more.
@@ -211,6 +214,7 @@ class InvestmentScreensTest {
             text("figure-Ganancia", "+1,98 €")
             waitForText("1 compra, 1 venta")
             waitForText("3 dic 2026")
+            click("tab-prices")
             waitForTag("correct-2026-12-22")
             onNodeWithTag("correct-2026-12-22").performScrollTo()
             click("correct-2026-12-22")

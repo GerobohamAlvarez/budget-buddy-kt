@@ -46,12 +46,14 @@ import com.budgetbuddy.frontend.ui.Glyph
 import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.Panel
+import com.budgetbuddy.frontend.ui.Pills
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.RowAmount
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.TableColumn
 import com.budgetbuddy.frontend.ui.Tone
+import com.budgetbuddy.frontend.ui.fillsPage
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val ROWS_PER_PAGE = 50
@@ -112,80 +114,100 @@ fun PricesScreen(
         }
     }
     LaunchedEffect(file, fundId) { file?.let { read(it) } }
+    // Only a computer has the review apart: once the columns are clear, it goes to it.
+    var reviewing by remember(file) { mutableStateOf(true) }
+    val phone = LocalNarrow.current
+    val reviews = !phone && reviewing && preview?.rows?.isNotEmpty() == true
     InvestmentsSubpage(state, texts.loadPrices, texts.loadPricesSubtitle)
     if (funds.isEmpty()) {
         Panel { EmptyState(texts.noFunds, texts.noFundsNote) }
         return
     }
     submission.failure?.let { ErrorBanner(texts.error(it)) }
-    Panel(title = texts.stepFile) {
-        val fund: @Composable (Modifier) -> Unit = {
-            SelectField(texts.fund, funds.map { it.id to it.name }, fundId, { id -> fundId = id }, "prices-fund", it)
-        }
-        val name: @Composable (Modifier) -> Unit = {
-            Row(
-                it.padding(vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                Disc(Glyph.FILE, LocalPalette.current.info)
-                CellText(
-                    file?.name ?: texts.pricesFileNote,
-                    Modifier.weight(1f).testTag("file-name"),
-                    weight = if (file == null) FontWeight.Normal else FontWeight.SemiBold,
-                    size = 15.sp,
-                )
-                SecondaryButton(
-                    if (file == null) texts.chooseFile else texts.otherFile,
-                    ::pick,
-                    Modifier.testTag("choose-file"),
-                    enabled = !submission.running,
-                )
+    if (!phone && preview?.rows?.isNotEmpty() == true) {
+        val steps = listOf(false to texts.tabFile, true to texts.tabReview)
+        Pills(steps, reviewing, { reviewing = it }, "step")
+    }
+    if (!reviews) {
+        Panel(title = texts.stepFile) {
+            val fund: @Composable (Modifier) -> Unit = {
+                val names = funds.map { fund -> fund.id to fund.name }
+                SelectField(texts.fund, names, fundId, { id -> fundId = id }, "prices-fund", it)
             }
-        }
-        if (LocalNarrow.current) {
-            fund(Modifier)
-            name(Modifier)
-        } else {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                fund(Modifier.width(320.dp))
-                name(Modifier.weight(1f))
+            val name: @Composable (Modifier) -> Unit = {
+                Row(
+                    it.padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Disc(Glyph.FILE, LocalPalette.current.info)
+                    CellText(
+                        file?.name ?: texts.pricesFileNote,
+                        Modifier.weight(1f).testTag("file-name"),
+                        weight = if (file == null) FontWeight.Normal else FontWeight.SemiBold,
+                        size = 15.sp,
+                    )
+                    SecondaryButton(
+                        if (file == null) texts.chooseFile else texts.otherFile,
+                        ::pick,
+                        Modifier.testTag("choose-file"),
+                        enabled = !submission.running,
+                    )
+                }
+            }
+            if (LocalNarrow.current) {
+                fund(Modifier)
+                name(Modifier)
+            } else {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    fund(Modifier.width(320.dp))
+                    name(Modifier.weight(1f))
+                }
             }
         }
     }
     val current = preview ?: return
     val picked = file ?: return
-    Panel(title = texts.stepColumns) {
-        val columns =
-            listOf<Pair<Int?, String>>(null to texts.notChosen) +
-                current.columns.mapIndexed { index, name -> index to name.ifBlank { texts.columnName(index + 1) } }
-        Muted(
-            when {
-                current.dateColumn == null || current.priceColumn == null -> texts.choosePriceColumns
-                current.isinColumn != null -> texts.isinColumnNote
-                else -> texts.priceColumnNote
-            },
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SelectField(
-                texts.date,
-                columns,
-                current.dateColumn,
-                { read(picked, it, current.priceColumn) },
-                "column-date",
-                Modifier.weight(1f),
+    if (!reviews) {
+        Panel(title = texts.stepColumns) {
+            val columns =
+                listOf<Pair<Int?, String>>(null to texts.notChosen) +
+                    current.columns.mapIndexed { index, name -> index to name.ifBlank { texts.columnName(index + 1) } }
+            Muted(
+                when {
+                    current.dateColumn == null || current.priceColumn == null -> texts.choosePriceColumns
+                    current.isinColumn != null -> texts.isinColumnNote
+                    else -> texts.priceColumnNote
+                },
             )
-            SelectField(
-                texts.value,
-                columns,
-                current.priceColumn,
-                { read(picked, current.dateColumn, it) },
-                "column-price",
-                Modifier.weight(1f),
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                SelectField(
+                    texts.date,
+                    columns,
+                    current.dateColumn,
+                    {
+                        reviewing = false
+                        read(picked, it, current.priceColumn)
+                    },
+                    "column-date",
+                    Modifier.weight(1f),
+                )
+                SelectField(
+                    texts.value,
+                    columns,
+                    current.priceColumn,
+                    {
+                        reviewing = false
+                        read(picked, current.dateColumn, it)
+                    },
+                    "column-price",
+                    Modifier.weight(1f),
+                )
+            }
         }
     }
-    if (current.rows.isNotEmpty()) ReviewPrices(current.rows, funds, submission.running, ::load)
+    if (current.rows.isEmpty()) return
+    if (phone || reviews) ReviewPrices(current.rows, funds, submission.running, ::load)
 }
 
 /** The columns that the user loaded the last time for this fund, if the file has them and they are other ones. */
@@ -226,7 +248,7 @@ private fun ReviewPrices(
     val several = rows.mapNotNull { it.fundId ?: it.isin }.distinct().size > 1
 
     fun PriceRowDto.fund() = names[fundId] ?: isin ?: "—"
-    Panel(title = texts.stepPrices) {
+    Panel(Modifier.fillsPage(), texts.stepPrices) {
         val count = rows.groupingBy { it.status }.eachCount()
         Muted(
             texts.priceCounts(
@@ -266,7 +288,7 @@ private fun ReviewPrices(
                     TableColumn("", 0.2f),
                     TableColumn(texts.whatHappens, 2.4f),
                 )
-            DataTable(columns, shown, { "price-${it.date}" }) { row, index ->
+            DataTable(columns, shown, { "price-${it.date}" }, Modifier.weight(1f), true) { row, index ->
                 when (columns[index].title) {
                     texts.date -> {
                         CellText(

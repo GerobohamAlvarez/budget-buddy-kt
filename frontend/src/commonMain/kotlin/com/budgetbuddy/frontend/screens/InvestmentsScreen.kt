@@ -39,6 +39,7 @@ import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.AreaChart
 import com.budgetbuddy.frontend.ui.CellText
+import com.budgetbuddy.frontend.ui.ChartTip
 import com.budgetbuddy.frontend.ui.Chevron
 import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.EmptyState
@@ -54,12 +55,14 @@ import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.NewButton
 import com.budgetbuddy.frontend.ui.PageHeader
+import com.budgetbuddy.frontend.ui.PageTabs
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.PrimaryButton
 import com.budgetbuddy.frontend.ui.RowAction
 import com.budgetbuddy.frontend.ui.RowAmount
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SideBySide
+import com.budgetbuddy.frontend.ui.TipLine
 import com.budgetbuddy.frontend.ui.actsAs
 
 /** The accounts, of any kind, and the funds that some of them pay for. */
@@ -78,6 +81,8 @@ private const val FUND = "?fund="
 private const val PRICES = "?prices="
 private const val SALES = "?sales="
 private const val SHOWN_ORDERS = 10
+private const val GENERAL = "general"
+private const val FUNDS = "funds"
 
 /** The page of one fund. */
 fun fundPath(id: String): String = Page.INVESTMENTS.path + FUND + id
@@ -132,22 +137,11 @@ fun InvestmentsSubpage(
     state: AppState,
     title: String,
     subtitle: String,
+    tabs: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val back = { state.goTo(Page.INVESTMENTS.path) }
-    if (LocalNarrow.current) {
-        CompositionLocalProvider(LocalBack provides back) { PageHeader(title, subtitle, actions) }
-        return
-    }
-    Row(
-        Modifier.actsAs(RowAction("back", LocalTexts.current.back, back)).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        GlyphIcon(Glyph.BACK, 18.dp)
-        CellText(LocalTexts.current.investments, weight = FontWeight.SemiBold, size = 15.sp)
-    }
-    PageHeader(title, subtitle, actions)
+    CompositionLocalProvider(LocalBack provides back) { PageHeader(title, subtitle, tabs, actions) }
 }
 
 @Composable
@@ -167,7 +161,10 @@ private fun Investments(
         edited = null
         if (changed) onChange()
     }
-    PageHeader(texts.investments, texts.investmentsSubtitle) {
+    val tabs: @Composable () -> Unit = {
+        PageTabs(state, Page.INVESTMENTS, listOf(GENERAL to texts.tabGeneral, FUNDS to texts.tabFunds))
+    }
+    PageHeader(texts.investments, texts.investmentsSubtitle, tabs.takeIf { data.funds.isNotEmpty() }) {
         if (data.funds.isNotEmpty()) {
             if (!LocalNarrow.current) {
                 SecondaryButton(texts.loadPrices, { state.goTo(pricesPath()) }, Modifier.testTag("load-prices"))
@@ -177,19 +174,39 @@ private fun Investments(
     }
     when {
         data.funds.isNotEmpty() -> {
-            SideBySide(
-                2.55f to { ValuePanel(state, data, it) },
-                1f to { modifier ->
-                    Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        val rest = if (LocalNarrow.current) Modifier else Modifier.weight(1f)
-                        WaitingPanel(state, data, rest)
-                        if (data.funds.any { it.sales.isNotEmpty() }) SalesPanel(state, data.funds, rest)
-                    }
-                },
-                sameHeight = true,
-            )
-            FundsPanel(state, data.funds) { creating = true }
-            OrdersPanel(state, data.funds) { edited = it }
+            val phone = LocalNarrow.current
+            val general: @Composable () -> Unit = {
+                SideBySide(
+                    2.55f to { ValuePanel(state, data, it) },
+                    1f to { modifier ->
+                        Column(modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                            val rest = if (phone) Modifier else Modifier.weight(1f)
+                            WaitingPanel(state, data, rest)
+                            if (data.funds.any { it.sales.isNotEmpty() }) SalesPanel(state, data.funds, rest)
+                        }
+                    },
+                    fills = true,
+                )
+            }
+            when {
+                phone -> {
+                    general()
+                    FundsPanel(state, data.funds, Modifier) { creating = true }
+                    OrdersPanel(state, data.funds, Modifier) { edited = it }
+                }
+
+                state.tabs[Page.INVESTMENTS] == FUNDS -> {
+                    SideBySide(
+                        1f to { FundsPanel(state, data.funds, it) { creating = true } },
+                        1f to { OrdersPanel(state, data.funds, it) { order -> edited = order } },
+                        fills = true,
+                    )
+                }
+
+                else -> {
+                    general()
+                }
+            }
         }
 
         state.preferences.baseCurrency != "EUR" -> {
@@ -232,9 +249,8 @@ private fun ValuePanel(
     val history = data.portfolio.history
     val held = data.funds.filter { it.costMinor > 0 }
     val unpriced = held.count { it.valueMinor == null }
-    var pointed by remember(history) { mutableStateOf<Int?>(null) }
     Panel(modifier, texts.fundsValue, spacing = 8.dp) {
-        val shown = history.getOrNull(pointed ?: history.lastIndex)
+        val shown = history.lastOrNull()
         if (shown == null || (held.isNotEmpty() && unpriced == held.size)) {
             Heading(texts.noValue, Modifier.testTag("funds-value"), size = 34.sp)
             Muted(if (held.isEmpty()) texts.noOrdersNote else texts.noValueNote)
@@ -248,10 +264,8 @@ private fun ValuePanel(
             )
             GainText(shown.valueMinor - shown.costMinor, shown.costMinor, Modifier.testTag("funds-gain"))
         }
-        val at = pointed
         val pricedOn = held.mapNotNull { it.priceOn }.minOrNull()
         when {
-            at != null -> Muted(formats.day(shown.day, state.today))
             unpriced > 0 -> Muted(texts.countedAtCost(unpriced))
             pricedOn != null -> Muted(texts.withPriceOf(texts.inSentence(formats.day(pricedOn, state.today))))
         }
@@ -262,9 +276,20 @@ private fun ValuePanel(
                 history.joinToString { "${formats.day(it.day, state.today)} ${formats.money(it.valueMinor)}" },
             Modifier
                 .padding(top = 8.dp)
-                .then(if (LocalNarrow.current) Modifier.height(200.dp) else Modifier.weight(1f).heightIn(min = 200.dp)),
+                .then(if (LocalNarrow.current) Modifier.height(200.dp) else Modifier.weight(1f)),
             against = history.map { it.costMinor },
-        ) { pointed = it }
+        ) { index ->
+            val point = history[index]
+            val gain = point.valueMinor - point.costMinor
+            ChartTip(
+                formats.day(point.day, state.today),
+                listOf(
+                    TipLine(texts.whatTheyAreWorth, formats.money(point.valueMinor), palette.positive),
+                    TipLine(texts.whatTheyCost, formats.money(point.costMinor), palette.textMuted),
+                    TipLine(texts.difference, formats.money(gain, signed = true), color = gainColor(gain)),
+                ),
+            )
+        }
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Muted(formats.day(history.first().day, state.today))
             if (history.size > 1) Muted(formats.day(history.last().day, state.today))
@@ -369,6 +394,7 @@ private fun SalesPanel(
 private fun FundsPanel(
     state: AppState,
     funds: List<FundDto>,
+    modifier: Modifier,
     onNew: () -> Unit,
 ) {
     val texts = LocalTexts.current
@@ -376,7 +402,7 @@ private fun FundsPanel(
     val button: @Composable () -> Unit = {
         SecondaryButton(texts.newFund, onNew, Modifier.testTag("new-fund"))
     }
-    Panel(title = texts.funds, action = button, spacing = 4.dp) {
+    Panel(modifier, texts.funds, button, spacing = 4.dp, scrolls = true) {
         funds.forEach { fund ->
             ListRow(
                 fund.name,
@@ -411,17 +437,20 @@ private fun FundsPanel(
 private fun OrdersPanel(
     state: AppState,
     funds: List<FundDto>,
+    modifier: Modifier,
     onEdit: (OrderDto) -> Unit,
 ) {
     val texts = LocalTexts.current
-    var all by remember { mutableStateOf(false) }
+    val phone = LocalNarrow.current
+    // On a computer the list scrolls in its panel.
+    var all by remember { mutableStateOf(!phone) }
     val orders = funds.flatMap { fund -> fund.orders.map { fund to it } }.sortedByDescending { it.second.date }
     val more: @Composable () -> Unit = {
         if (!all && orders.size > SHOWN_ORDERS) {
             LinkButton(texts.seeAllOf(orders.size), { all = true }, "all-orders")
         }
     }
-    Panel(title = texts.orders, action = more, spacing = 4.dp) {
+    Panel(modifier, texts.orders, more, spacing = 4.dp, scrolls = true) {
         if (orders.isEmpty()) EmptyState(texts.noOrders, texts.noOrdersNote)
         orders.take(if (all) orders.size else SHOWN_ORDERS).forEach { (fund, order) ->
             OrderRow(state, order, fund.name.takeIf { funds.size > 1 }, onEdit)

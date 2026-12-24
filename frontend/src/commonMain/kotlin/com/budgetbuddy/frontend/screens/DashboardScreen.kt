@@ -71,6 +71,7 @@ import com.budgetbuddy.frontend.ui.BarChart
 import com.budgetbuddy.frontend.ui.BarGroup
 import com.budgetbuddy.frontend.ui.CategoryDisc
 import com.budgetbuddy.frontend.ui.CellText
+import com.budgetbuddy.frontend.ui.ChartTip
 import com.budgetbuddy.frontend.ui.Chevron
 import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.Donut
@@ -86,6 +87,7 @@ import com.budgetbuddy.frontend.ui.LocalNarrow
 import com.budgetbuddy.frontend.ui.MonthSwitch
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.PageHeader
+import com.budgetbuddy.frontend.ui.PageTabs
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.Pills
 import com.budgetbuddy.frontend.ui.PrimaryButton
@@ -93,12 +95,20 @@ import com.budgetbuddy.frontend.ui.RowAmount
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.ShareBar
 import com.budgetbuddy.frontend.ui.SideBySide
+import com.budgetbuddy.frontend.ui.StillPage
+import com.budgetbuddy.frontend.ui.TipLine
 import com.budgetbuddy.frontend.ui.Tone
 import com.budgetbuddy.frontend.ui.color
+import com.budgetbuddy.frontend.ui.fillsPage
 import com.budgetbuddy.frontend.ui.glyph
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 private const val LATEST = 4
+private const val MORE_LATEST = 8
+private const val GENERAL = "general"
+private const val SPENDING = "spending"
+private const val COMPARISON = "comparison"
+private const val HISTORY = "history"
 private const val SHOWN_PENDING = 2
 private const val SHOWN_ALERTS = 3
 private val BEFORE_SYMBOL = Regex(" (?=[€%])")
@@ -131,7 +141,14 @@ fun DashboardScreen(state: AppState) {
     if (starting) {
         PageHeader(texts.hello(state.profile?.name.orEmpty()), texts.helloNote)
     } else {
-        PageHeader(texts.dashboard, texts.dashboardSubtitle) {
+        val tabs =
+            listOf(
+                GENERAL to texts.tabGeneral,
+                SPENDING to texts.expenses,
+                COMPARISON to texts.tabComparison,
+                HISTORY to texts.tabHistory,
+            )
+        PageHeader(texts.dashboard, texts.dashboardSubtitle, { PageTabs(state, Page.DASHBOARD, tabs) }) {
             if (!narrow) {
                 MonthSwitch(month, ::show)
                 PrimaryButton(texts.newTransaction, { creating = true }, Modifier.testTag("new-transaction"))
@@ -163,7 +180,7 @@ private suspend fun AppState.loadDashboard(month: String): DashboardData =
         val budgets = async { api.budgets(month) }
         val evolution = async { api.evolution(month) }
         val forecast = async { api.forecast() }
-        val latest = async { api.transactions(TransactionFilterDto(month), LATEST) }
+        val latest = async { api.transactions(TransactionFilterDto(month), MORE_LATEST) }
         val pending = async { api.transactions(TransactionFilterDto(status = "pending"), MAX_PENDING) }
         val accounts = async { api.accounts() }
         val categories = async { api.categories() }
@@ -191,37 +208,65 @@ private fun Overview(
     if (LocalNarrow.current) {
         val whole = Modifier.fillMaxWidth()
         MoneyPanel(state, month, data, whole)
-        PendingSummary(state, data.pending, onChange)
+        PendingSummary(state, data.pending, onChange = onChange)
         SummaryCards(data.summary)
         Alerts(state, data.budgets)
         SpendingPanel(data.summary.spending, whole)
         BudgetsPanel(state, data.budgets, whole)
-        ComparisonPanel(data.comparison, month)
+        ComparisonPanel(data.comparison, month, whole)
         BarsPanel(data.evolution, whole)
-        LatestPanel(state, month, data.latest, whole)
+        LatestPanel(state, month, data.latest.take(LATEST), whole)
         ForecastPanel(data.forecast, whole)
         return
     }
-    Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        MoneyPanel(state, month, data, Modifier.weight(1f).fillMaxHeight())
-        Column(Modifier.width(290.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            PendingSummary(state, data.pending, onChange)
-            Alerts(state, data.budgets)
-            ForecastPanel(data.forecast, Modifier.weight(1f))
+    when (state.tabs[Page.DASHBOARD]) {
+        SPENDING -> {
+            SideBySide(
+                1f to { SpendingPanel(data.summary.spending, it) },
+                1f to { BudgetsPanel(state, data.budgets, it) },
+                fills = true,
+            )
+        }
+
+        COMPARISON -> {
+            ComparisonPanel(data.comparison, month, Modifier.fillsPage())
+        }
+
+        HISTORY -> {
+            SideBySide(
+                1f to { BarsPanel(data.evolution, it) },
+                1f to { LatestPanel(state, month, data.latest, it) },
+                fills = true,
+            )
+        }
+
+        else -> {
+            General(state, month, data, onChange)
         }
     }
-    SummaryCards(data.summary)
-    SideBySide(
-        1f to { SpendingPanel(data.summary.spending, it) },
-        1f to { BudgetsPanel(state, data.budgets, it) },
-        sameHeight = true,
-    )
-    ComparisonPanel(data.comparison, month)
-    SideBySide(
-        1f to { BarsPanel(data.evolution, it) },
-        1f to { LatestPanel(state, month, data.latest, it) },
-        sameHeight = true,
-    )
+}
+
+/** The net worth and what needs the user, all in sight in a window. */
+@Composable
+private fun General(
+    state: AppState,
+    month: String,
+    data: DashboardData,
+    onChange: () -> Unit,
+) {
+    Row(Modifier.fillsPage(420.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            MoneyPanel(state, month, data, Modifier.weight(1f))
+            SummaryCards(data.summary)
+        }
+        StillPage(Modifier.width(290.dp).fillMaxHeight(), tag = "notices") {
+            val alerts = data.budgets.any { it.tone() != Tone.GOOD }
+            PendingSummary(state, data.pending, if (alerts) 1 else SHOWN_PENDING, onChange)
+            Alerts(state, data.budgets)
+            // The chart has it too.
+            if (!alerts || data.pending.isEmpty()) ForecastPanel(data.forecast, Modifier.fillsPage(170.dp))
+        }
+    }
 }
 
 /** What to do in an app that has nothing yet. */
@@ -278,7 +323,6 @@ private fun MoneyPanel(
     val palette = LocalPalette.current
     val current = state.today.take(7)
     var range by remember { mutableStateOf(Range.HALF_YEAR) }
-    var pointed by remember(range, month) { mutableStateOf<Int?>(null) }
     val forecast = data.forecast
     val shown =
         if (range == Range.FORECAST && forecast != null) {
@@ -292,7 +336,7 @@ private fun MoneyPanel(
 
     fun dayOf(shownMonth: String): String =
         if (shownMonth == current) texts.today else formats.day(lastDayOf(shownMonth), state.today)
-    val (atMonth, atMinor) = shown.getOrNull(pointed ?: shown.lastIndex) ?: shown.last()
+    val (atMonth, atMinor) = shown.last()
     // With funds, what they are worth changes too.
     val lastTwo = data.evolution.takeLast(2)
     val funds = lastTwo.last().fundsMinor
@@ -302,7 +346,20 @@ private fun MoneyPanel(
         } else {
             lastTwo.last().netWorthMinor - lastTwo.first().netWorthMinor
         }
-    Panel(modifier, texts.yourMoney, spacing = 8.dp) {
+    val ranges: @Composable () -> Unit = {
+        Pills(
+            listOfNotNull(
+                Range.HALF_YEAR to texts.sixMonths,
+                Range.YEAR to texts.oneYear,
+                (Range.FORECAST to texts.outlook).takeIf { forecast != null },
+            ),
+            range,
+            { range = it },
+            "range",
+        )
+    }
+    val phone = LocalNarrow.current
+    Panel(modifier, texts.yourMoney, { if (!phone) ranges() }, spacing = 8.dp) {
         Column {
             Muted(dayOf(atMonth), size = 16.sp)
             Heading(
@@ -326,29 +383,25 @@ private fun MoneyPanel(
                         it.targetMonth,
                     )
             }
-        val narrow = LocalNarrow.current
-        val tall = Modifier.weight(1f).heightIn(min = 200.dp)
+        val tall = Modifier.weight(1f)
         AreaChart(
             shown.map { it.second },
             palette.positive,
             "${texts.yourMoney}: " + shown.joinToString { "${dayOf(it.first)} ${formats.money(it.second)}" },
-            Modifier.padding(top = 8.dp).then(if (narrow) Modifier.height(200.dp) else tall),
+            Modifier.padding(top = 8.dp).then(if (phone) Modifier.height(200.dp) else tall),
             ahead,
-        ) { pointed = it }
+        ) { index ->
+            val (title, amountMinor) =
+                shown.getOrNull(index)?.let { dayOf(it.first) to it.second }
+                    ?: (formats.month(forecast!!.targetMonth) to forecast.targetMinor)
+            val label = if (index < shown.size) texts.yourMoney else texts.outlook
+            ChartTip(title, listOf(TipLine(label, formats.money(amountMinor), palette.positive)))
+        }
         Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Muted(dayOf(shown.first().first))
             Muted(ahead?.let { formats.month(forecast.targetMonth) } ?: dayOf(shown.last().first))
         }
-        Pills(
-            listOfNotNull(
-                Range.HALF_YEAR to texts.sixMonths,
-                Range.YEAR to texts.oneYear,
-                (Range.FORECAST to texts.outlook).takeIf { forecast != null },
-            ),
-            range,
-            { range = it },
-            "range",
-        )
+        if (phone) ranges()
         if (funds != null) {
             if (range == Range.FORECAST) Muted(texts.forecastFundsNote, size = 13.sp)
             Breakdown(data.evolution.last(), funds)
@@ -395,19 +448,20 @@ private fun monthsBetween(
 private fun PendingSummary(
     state: AppState,
     pending: List<TransactionDto>,
+    most: Int = SHOWN_PENDING,
     onChange: () -> Unit,
 ) {
     val texts = LocalTexts.current
     if (pending.isEmpty()) return
     val submission = rememberSubmission(state)
     val more: @Composable () -> Unit = {
-        if (pending.size > SHOWN_PENDING) {
+        if (pending.size > most) {
             LinkButton(texts.seeAllOf(pending.size), { state.open(Page.RECURRING) }, "all-pending")
         }
     }
     Panel(title = texts.waiting, action = more) {
         submission.failure?.let { ErrorBanner(texts.error(it)) }
-        pending.take(SHOWN_PENDING).forEach { PendingCard(state, it, submission, onChange) }
+        pending.take(most).forEach { PendingCard(state, it, submission, onChange) }
     }
 }
 
@@ -533,7 +587,7 @@ private fun SummaryCard(
     modifier: Modifier,
     color: Color? = null,
 ) {
-    Panel(modifier) {
+    Panel(modifier, spacing = if (LocalNarrow.current) 14.dp else 8.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Disc(glyph, color, 40.dp)
             CellText(title, color = LocalPalette.current.textMuted, weight = FontWeight.SemiBold, size = 16.sp)
@@ -589,7 +643,11 @@ private fun SpendingPanel(
                     "${texts.spendingByCategory}: " +
                         slices.joinToString { "${it.name} ${formats.money(it.amountMinor)}" },
                     Modifier.widthIn(max = if (LocalNarrow.current) 180.dp else 220.dp).fillMaxWidth().aspectRatio(1f),
-                )
+                ) { index ->
+                    val slice = slices[index]
+                    val share = texts.percent((slice.amountMinor * 100f / total).roundToInt())
+                    ChartTip(slice.name, listOf(TipLine(share, formats.money(slice.amountMinor), slice.color)))
+                }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     CellText(formats.roughMoney(total), weight = FontWeight.Bold, size = 18.sp, lines = 1)
                     Muted(texts.spentInTotal)
@@ -654,9 +712,11 @@ private fun BudgetsPanel(
         texts.budgets,
         { LinkButton(texts.manageBudgets, { state.open(Page.BUDGETS) }, "go-budgets") },
         spacing = 18.dp,
+        scrolls = true,
     ) {
         if (budgets.isEmpty()) Muted(texts.noBudgetsYet)
-        budgets.sortedByDescending { it.percentage }.take(LATEST).forEach { BudgetRow(it) }
+        val shown = if (LocalNarrow.current) LATEST else budgets.size
+        budgets.sortedByDescending { it.percentage }.take(shown).forEach { BudgetRow(it) }
     }
 }
 
@@ -686,7 +746,19 @@ private fun BarsPanel(
                 shown.joinToString {
                     "${formats.month(it.month)} +${formats.money(it.incomeMinor)} −${formats.money(it.expenseMinor)}"
                 },
-        )
+            if (narrow) Modifier else Modifier.weight(1f),
+        ) { index ->
+            val month = shown[index]
+            val left = month.incomeMinor - month.expenseMinor
+            ChartTip(
+                formats.month(month.month),
+                listOf(
+                    TipLine(texts.incomes, formats.money(month.incomeMinor), palette.positive),
+                    TipLine(texts.expenses, formats.money(month.expenseMinor), palette.text),
+                    TipLine(texts.difference, formats.money(left, signed = true), color = gainColor(left)),
+                ),
+            )
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Muted(texts.balanceOfYear)
             CellText(
@@ -723,6 +795,7 @@ private fun LatestPanel(
         texts.latestTransactions,
         { LinkButton(texts.seeAll, { state.goTo(TransactionQuery(month).toPath()) }, "see-all") },
         spacing = 4.dp,
+        scrolls = true,
     ) {
         if (latest.isEmpty()) Muted(texts.noMovement)
         latest.forEach { TransactionRow(it, "${formats.day(it.date, state.today)} · ${it.place(short = true)}") }

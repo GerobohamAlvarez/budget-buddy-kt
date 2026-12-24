@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -354,5 +355,19 @@ class LedgerScreensTest {
             assertTrue("category=food" in server.platform.location)
             click("clear-filters")
             waitUntil { "category" !in server.sent("GET /api/transactions").last().query }
+        }
+
+    @Test
+    fun `a transaction can be recorded from outside the window`() =
+        onComputer {
+            val server = server("/accounts")
+            setContent { App(server.platform) }
+            waitForTag("net-worth")
+            server.platform.newTransaction()
+            waitForTag("dialog-body")
+            click("dialog-cancel")
+            waitUntil { onAllNodesWithTag("dialog-body").fetchSemanticsNodes().isEmpty() }
+            // It is over the page the user had.
+            onNodeWithTag("net-worth").assertExists()
         }
 }

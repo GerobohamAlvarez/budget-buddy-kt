@@ -46,13 +46,15 @@ import com.budgetbuddy.frontend.ui.PageHeader
 import com.budgetbuddy.frontend.ui.Panel
 import com.budgetbuddy.frontend.ui.RowAction
 import com.budgetbuddy.frontend.ui.RowAmount
+import com.budgetbuddy.frontend.ui.ScrollArea
 import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.color
+import com.budgetbuddy.frontend.ui.fillsPage
 import com.budgetbuddy.frontend.ui.glyph
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
-private const val CARDS_PER_ROW = 2
+private const val CARDS_PER_ROW = 3
 
 @Composable
 fun AccountsScreen(state: AppState) {
@@ -78,12 +80,15 @@ fun AccountsScreen(state: AppState) {
             if (LocalNarrow.current) {
                 Panel(spacing = 4.dp) { active.forEach { account -> AccountRow(account) { edited = account } } }
             } else {
-                CardGrid(
-                    active,
-                    CARDS_PER_ROW,
-                ) { account, card -> AccountCard(state, account, { edited = account }, card) }
+                ScrollArea(Modifier.fillsPage(), 16.dp) {
+                    CardGrid(
+                        active,
+                        CARDS_PER_ROW,
+                    ) { account, card -> AccountCard(state, account, { edited = account }, card) }
+                    if (archived.isNotEmpty()) ArchivedPanel(state, archived) { version++ }
+                }
             }
-            if (archived.isNotEmpty()) ArchivedPanel(state, archived) { version++ }
+            if (LocalNarrow.current && archived.isNotEmpty()) ArchivedPanel(state, archived) { version++ }
         }
     }
     if (creating) NewAccountDialog(state, ::close)

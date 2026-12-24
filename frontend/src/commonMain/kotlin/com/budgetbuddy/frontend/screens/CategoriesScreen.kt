@@ -1,6 +1,7 @@
 package com.budgetbuddy.frontend.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -46,6 +47,7 @@ import com.budgetbuddy.frontend.ui.SecondaryButton
 import com.budgetbuddy.frontend.ui.Segmented
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.SideBySide
+import com.budgetbuddy.frontend.ui.TwoColumns
 import com.budgetbuddy.frontend.ui.color
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
@@ -88,6 +90,7 @@ fun CategoriesScreen(state: AppState) {
             SideBySide(
                 1f to { CategoryPanel(texts.expenses, expenses, { category -> edited = category }, it) },
                 1f to { CategoryPanel(texts.incomes, incomes, { category -> edited = category }, it) },
+                fills = true,
             )
         }
         edited?.let {
@@ -109,7 +112,7 @@ private fun CategoryPanel(
     modifier: Modifier,
 ) {
     val texts = LocalTexts.current
-    Panel(modifier, title, spacing = 4.dp) {
+    Panel(modifier, title, spacing = 4.dp, scrolls = true) {
         if (categories.isEmpty()) Muted(texts.noCategories)
         categories.forEach { category ->
             ListRow(
@@ -163,26 +166,30 @@ private fun CategoryDialog(
         ::submit,
         fieldCodes = nameCodes,
         onDelete = onDelete,
+        wide = true,
     ) {
-        if (category == null) {
-            Segmented(listOf(EXPENSE to texts.expense, INCOME to texts.income), kind, { kind = it }, "category-kind")
+        val look: @Composable ColumnScope.() -> Unit = {
+            if (category == null) {
+                val kinds = listOf(EXPENSE to texts.expense, INCOME to texts.income)
+                Segmented(kinds, kind, { kind = it }, "category-kind")
+            }
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Disc(Glyph.ofCategories[icon] ?: Glyph.DOTS, shownColor, 56.dp)
+                LabeledField(
+                    texts.name,
+                    name,
+                    { name = it },
+                    "category-name",
+                    startsFocused = category == null,
+                    error =
+                        texts.required.takeIf { checked && name.isBlank() }
+                            ?: submission.code?.takeIf { it in nameCodes }?.let { texts.error(it) },
+                    onSubmit = ::submit,
+                )
+            }
+            ColorPicker(texts.color, (CATEGORY_COLORS + color).distinct(), color) { color = it }
         }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Disc(Glyph.ofCategories[icon] ?: Glyph.DOTS, shownColor, 56.dp)
-            LabeledField(
-                texts.name,
-                name,
-                { name = it },
-                "category-name",
-                startsFocused = category == null,
-                error =
-                    texts.required.takeIf { checked && name.isBlank() }
-                        ?: submission.code?.takeIf { it in nameCodes }?.let { texts.error(it) },
-                onSubmit = ::submit,
-            )
-        }
-        ColorPicker(texts.color, (CATEGORY_COLORS + color).distinct(), color) { color = it }
-        IconPicker(texts.icon, texts.iconNames, icon, shownColor) { icon = it }
+        TwoColumns(look) { IconPicker(texts.icon, texts.iconNames, icon, shownColor) { icon = it } }
     }
 }
 

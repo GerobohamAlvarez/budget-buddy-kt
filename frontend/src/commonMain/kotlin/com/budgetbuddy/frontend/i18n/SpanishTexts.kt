@@ -323,7 +323,8 @@ object SpanishTexts : Texts {
     override val passwordChanged = "Contraseña cambiada"
     override val assistants = "Asistentes (MCP)"
     override val assistantsNote =
-        "Con un token, un asistente como Claude consulta tus datos y, si quieres, registra transacciones. Nunca borra."
+        "Con un token, un asistente como Claude o Codex consulta tus datos y, si quieres, registra transacciones. " +
+            "Nunca borra."
     override val newToken = "Nuevo token"
     override val tokenName = "Para qué es"
     override val scope = "Permiso"
@@ -373,6 +374,15 @@ object SpanishTexts : Texts {
 
     override val spentInTotal = "gastados"
     override val incomeAndExpenses = "Ingresos y gastos"
+    override val tabGeneral = "General"
+    override val tabComparison = "Comparativa"
+    override val tabHistory = "Evolución"
+    override val tabFunds = "Fondos y órdenes"
+    override val tabAccount = "Cuenta"
+    override val tabLots = "Compras"
+    override val tabOptions = "Opciones"
+    override val tabFile = "1. Archivo y columnas"
+    override val tabReview = "2. Revisar"
     override val balanceOfYear = "Balance de 12 meses"
 
     override fun ofLimit(amount: String): String = "de $amount"
@@ -489,7 +499,6 @@ object SpanishTexts : Texts {
         total: String,
     ): String = "Se confirmarán $count transacciones por un total de $total."
 
-    override val tokenCommand = "Para conectar Claude Code"
     override val issuedToday = "Creado hoy"
     override val undo = "Deshacer"
     override val undone = "Deshecho"
@@ -808,6 +817,11 @@ object SpanishTexts : Texts {
             "cargo o abono."
     override val errorExecutedAfterSettled = "No puede ser después del cargo o abono."
 
+    override val budgetOver = "Te has pasado"
+    override val budgetSpent = "Límite justo"
+    override val budgetNear = "Casi al límite"
+    override val budgetGood = "Vas bien"
+
     override val dayNames = listOf("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
 
     override fun inSentence(monthName: String): String = monthName.lowercase()
@@ -829,4 +843,72 @@ object SpanishTexts : Texts {
             "Noviembre",
             "Diciembre",
         )
+
+    override val assistant = "Asistente"
+    override val connectClaudeCode = "Para conectar Claude Code, pega esto en una terminal:"
+    override val connectClaudeDesktop =
+        "Para conectar Claude Desktop, añade esto a su fichero claude_desktop_config.json. Necesita Node.js."
+    override val connectCodex =
+        "Para conectar Codex, añade esto al final de .codex\\config.toml, en tu carpeta de usuario, y vuelve " +
+            "a abrirlo:"
+    override val connectOpen = "Budget Buddy tiene que estar abierta, aunque sea solo junto al reloj."
+    override val backups = "Copias de seguridad"
+    override val backupsNote =
+        "Se hace una al día y otra antes de cada actualización. Tienen los datos de todos los usuarios de " +
+            "este ordenador, sin cifrar. Si la carpeta está en otro disco o en la nube, también te sirven si se " +
+            "rompe el ordenador."
+    override val noBackups = "Aún no hay copias."
+    override val backupFolderMissing = "No se encuentra la carpeta de las copias. Conecta el disco o elige otra."
+
+    override fun backupFolder(path: String): String = "Carpeta: $path"
+
+    override fun allBackups(count: Int): String = "Ver las $count"
+
+    override val backupDaily = "Diaria"
+    override val backupManual = "Hecha a mano"
+    override val backupBeforeUpdate = "Antes de actualizar"
+    override val backupBeforeRestore = "Antes de restaurar"
+    override val backUpNow = "Hacer una copia ahora"
+    override val backedUp = "Copia hecha"
+    override val changeFolder = "Cambiar la carpeta"
+    override val restoreFile = "Restaurar desde un archivo"
+
+    override fun restoreQuestion(name: String): String =
+        "Se sustituirán los datos de todos los usuarios por los de «$name». Antes se guarda una copia de lo " +
+            "que hay ahora, y tendrás que volver a entrar."
+
+    override val yesRestore = "Sí, restaurar"
+    override val restored = "Datos recuperados. Entra con el correo y la contraseña que tenías en esa copia."
+    override val errorBackup = "No se ha podido completar. Tus datos siguen como estaban."
+    override val startWithComputer = "Abrir al encender el ordenador"
+    override val no = "No"
+    override val yesHidden = "Sí, junto al reloj"
+
+    override fun installedVersion(version: String): String = "Versión $version"
+
+    override val starting = "Preparando tus datos…"
+
+    override fun startFailed(logs: String): String = "No se han podido abrir tus datos. Los detalles están en $logs"
+
+    override fun portTaken(port: Int): String =
+        "Otro programa está usando el puerto $port, que Budget Buddy necesita. Ciérralo y vuelve a intentarlo."
+
+    override val recover = "Recuperar la última copia"
+    override val recoverNote =
+        "Si sigue sin abrirse, puedes volver a la última copia. Los datos actuales no se borran: se apartan " +
+            "en otra carpeta."
+    override val trayOpen = "Abrir Budget Buddy"
+    override val trayAdd = "Añadir movimiento"
+    override val trayBackUp = "Hacer copia ahora"
+    override val trayQuit = "Salir"
+
+    override fun trayWorks(last: String?): String =
+        if (last == null) "Funcionando · aún sin copias" else "Funcionando · última copia $last"
+
+    override fun today(hour: String): String = "hoy $hour"
+
+    override val trayDown = "Tus datos no responden"
+    override val trayDownNote = "Tus datos han dejado de responder. Se están volviendo a abrir."
+    override val trayBack = "Tus datos vuelven a funcionar. Si algo no se guardó, repítelo."
+    override val trayStillOpen = "Sigue abierta aquí, junto al reloj, para tus asistentes y las copias."
 }

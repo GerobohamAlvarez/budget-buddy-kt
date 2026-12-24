@@ -49,6 +49,9 @@ data class Palette(
     val warning: Color,
     val danger: Color,
     val info: Color,
+    /** Of a bar: brighter than the ones of the texts, that need more contrast. */
+    val positiveFill: Color = positive,
+    val warningFill: Color = warning,
 )
 
 internal val LightPalette =
@@ -66,6 +69,8 @@ internal val LightPalette =
         warning = Color(0xFF8A4B00),
         danger = Color(0xFFC4281B),
         info = Color(0xFF2347A6),
+        positiveFill = Color(0xFF12924A),
+        warningFill = Color(0xFFC87400),
     )
 
 internal val DarkPalette =

@@ -3,6 +3,7 @@ package com.budgetbuddy.frontend.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -40,6 +41,7 @@ import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.Segmented
 import com.budgetbuddy.frontend.ui.SelectField
+import com.budgetbuddy.frontend.ui.TwoColumns
 import com.budgetbuddy.frontend.ui.rememberSubmission
 
 const val BUY = "buy"
@@ -191,72 +193,77 @@ fun OrderDialog(
                 ErrorCodes.NOT_ENOUGH_UNITS,
             ),
         onDelete = order?.let { { deleting = true } },
+        wide = true,
     ) {
-        Segmented(listOf(BUY to texts.purchase, SELL to texts.sale), side, { side = it }, "order-side")
-        SelectField(
-            texts.fund,
-            data.funds.map { it.id to it.name },
-            fundId,
-            { fundId = it },
-            "order-fund",
-            enabled = order == null,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DateField(
-                state,
-                if (side == BUY) texts.chargedOn else texts.paidOn,
-                date,
-                { date = it },
-                "order-date",
-                Modifier.weight(1f),
-                error =
-                    texts.errorDate(formats.date(state.today)).takeIf { checked && isoDate == null }
-                        ?: texts.errorFutureDate.takeIf { submission.code == ErrorCodes.FUTURE_DATE },
+        val fields: @Composable ColumnScope.() -> Unit = {
+            Segmented(listOf(BUY to texts.purchase, SELL to texts.sale), side, { side = it }, "order-side")
+            SelectField(
+                texts.fund,
+                data.funds.map { it.id to it.name },
+                fundId,
+                { fundId = it },
+                "order-fund",
+                enabled = order == null,
             )
-            LabeledField(
-                if (side == BUY) texts.chargedAmount else texts.paidAmount,
-                amount,
-                { amount = it },
-                "order-amount",
-                Modifier.weight(1f),
-                placeholder = formats.number(0),
-                keyboard = KeyboardType.Decimal,
-                error = texts.errorAmount.takeIf { checked && amountMinor == null },
-            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                DateField(
+                    state,
+                    if (side == BUY) texts.chargedOn else texts.paidOn,
+                    date,
+                    { date = it },
+                    "order-date",
+                    Modifier.weight(1f),
+                    error =
+                        texts.errorDate(formats.date(state.today)).takeIf { checked && isoDate == null }
+                            ?: texts.errorFutureDate.takeIf { submission.code == ErrorCodes.FUTURE_DATE },
+                )
+                LabeledField(
+                    if (side == BUY) texts.chargedAmount else texts.paidAmount,
+                    amount,
+                    { amount = it },
+                    "order-amount",
+                    Modifier.weight(1f),
+                    placeholder = formats.number(0),
+                    keyboard = KeyboardType.Decimal,
+                    error = texts.errorAmount.takeIf { checked && amountMinor == null },
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LabeledField(
+                    texts.units,
+                    units,
+                    { units = it },
+                    "order-units",
+                    Modifier.weight(1f),
+                    keyboard = KeyboardType.Decimal,
+                    error =
+                        texts.errorUnits.takeIf { checked && typedUnits == null }
+                            ?: submission.code
+                                ?.takeIf { it == ErrorCodes.INVALID_UNITS || it == ErrorCodes.NOT_ENOUGH_UNITS }
+                                ?.let(texts::error),
+                    onSubmit = ::submit,
+                )
+                DateField(
+                    state,
+                    texts.executedOn,
+                    executed,
+                    { executed = it },
+                    "order-executed",
+                    Modifier.weight(1f),
+                    error =
+                        texts.errorDate(formats.date(state.today)).takeIf { checked && wrongExecuted }
+                            ?: texts.errorExecutedAfterSettled.takeIf {
+                                submission.code == ErrorCodes.EXECUTED_AFTER_SETTLED
+                            },
+                )
+            }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            LabeledField(
-                texts.units,
-                units,
-                { units = it },
-                "order-units",
-                Modifier.weight(1f),
-                keyboard = KeyboardType.Decimal,
-                error =
-                    texts.errorUnits.takeIf { checked && typedUnits == null }
-                        ?: submission.code
-                            ?.takeIf { it == ErrorCodes.INVALID_UNITS || it == ErrorCodes.NOT_ENOUGH_UNITS }
-                            ?.let(texts::error),
-                onSubmit = ::submit,
-            )
-            DateField(
-                state,
-                texts.executedOn,
-                executed,
-                { executed = it },
-                "order-executed",
-                Modifier.weight(1f),
-                error =
-                    texts.errorDate(formats.date(state.today)).takeIf { checked && wrongExecuted }
-                        ?: texts.errorExecutedAfterSettled.takeIf {
-                            submission.code == ErrorCodes.EXECUTED_AFTER_SETTLED
-                        },
-            )
+        TwoColumns(fields) {
+            Muted(texts.executedNote, size = 13.sp)
+            val account = data.accountOf(data.funds.first { it.id == fundId })
+            OrderSummary(request, order, account)
+            Muted(texts.settledNote, size = 13.sp)
         }
-        Muted(texts.executedNote, size = 13.sp)
-        val account = data.accountOf(data.funds.first { it.id == fundId })
-        OrderSummary(request, order, account)
-        Muted(texts.settledNote, size = 13.sp)
     }
 }
 

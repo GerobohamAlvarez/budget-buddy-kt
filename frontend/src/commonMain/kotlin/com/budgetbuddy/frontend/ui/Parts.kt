@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
@@ -56,11 +57,12 @@ import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.theme.categoryColor
 import com.budgetbuddy.frontend.theme.tint
 
-/** Title of a page with its explanation, and its [actions] on the right. */
+/** Title of a page with its explanation, and its [actions] on the right. On a computer, [tabs] go instead of the explanation. */
 @Composable
 fun PageHeader(
     title: String,
     subtitle: String,
+    tabs: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val narrow = LocalNarrow.current
@@ -72,9 +74,19 @@ fun PageHeader(
         LocalBack.current?.let {
             RoundButton(Glyph.BACK, LocalTexts.current.back, "back", it, background = Color.Transparent)
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (tabs == null) 4.dp else 8.dp)) {
             Heading(title, size = if (narrow) 28.sp else 36.sp)
-            if (!narrow && subtitle.isNotEmpty()) Muted(subtitle, size = 15.sp)
+            when {
+                narrow -> {}
+
+                tabs != null -> {
+                    tabs()
+                }
+
+                subtitle.isNotEmpty() -> {
+                    Muted(subtitle, size = 15.sp)
+                }
+            }
         }
         actions()
     }
@@ -137,11 +149,12 @@ fun LinkButton(
     )
 }
 
-/** The [cells] next to each other, or on a phone one below the other. With [sameHeight], they cannot have a select inside. */
+/** The [cells] next to each other, or on a phone one below the other. With [sameHeight], they cannot have a select inside. If it [fills], they take what is left of the page. */
 @Composable
 fun SideBySide(
     vararg cells: Pair<Float, @Composable (Modifier) -> Unit>,
     sameHeight: Boolean = false,
+    fills: Boolean = false,
     stacks: Boolean = LocalNarrow.current,
 ) {
     if (stacks) {
@@ -150,11 +163,35 @@ fun SideBySide(
         }
         return
     }
-    val height = if (sameHeight) Modifier.height(IntrinsicSize.Max) else Modifier
+    val height =
+        when {
+            fills -> Modifier.fillsPage()
+            sameHeight -> Modifier.height(IntrinsicSize.Max)
+            else -> Modifier
+        }
     Row(height, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         cells.forEach { (weight, cell) ->
-            cell(if (sameHeight) Modifier.weight(weight).fillMaxHeight() else Modifier.weight(weight))
+            cell(if (sameHeight || fills) Modifier.weight(weight).fillMaxHeight() else Modifier.weight(weight))
         }
+    }
+}
+
+/** The two halves of a dialog: next to each other on a computer, so that all of it is in sight. */
+@Composable
+fun TwoColumns(
+    first: @Composable ColumnScope.() -> Unit,
+    second: @Composable ColumnScope.() -> Unit,
+) {
+    if (LocalNarrow.current) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            first()
+            second()
+        }
+        return
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp), content = first)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp), content = second)
     }
 }
 
@@ -318,7 +355,7 @@ fun <T> Pills(
                     .background(if (current) palette.track else Color.Transparent)
                     .selectable(current, role = Role.RadioButton) { onSelect(value) }
                     .testTag("$tag-$value")
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .padding(horizontal = 18.dp, vertical = 9.dp),
                 color = if (current) palette.text else palette.textMuted,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -397,16 +434,18 @@ class TableColumn(
     val alignEnd: Boolean = false,
 )
 
-/** Table with a header; [cell] draws each cell. */
+/** Table with a header; [cell] draws each cell. If it [scrolls], its header stays; it needs a known height. */
 @Composable
 fun <T> DataTable(
     columns: List<TableColumn>,
     rows: List<T>,
     rowTag: (T) -> String,
+    modifier: Modifier = Modifier,
+    scrolls: Boolean = false,
     cell: @Composable (row: T, column: Int) -> Unit,
 ) {
     val palette = LocalPalette.current
-    Column {
+    Column(modifier) {
         Row(Modifier.padding(vertical = 10.dp)) {
             columns.forEach {
                 Text(
@@ -419,20 +458,23 @@ fun <T> DataTable(
                 )
             }
         }
-        rows.forEach { row ->
-            HorizontalDivider(color = palette.track)
-            Row(
-                Modifier.testTag(rowTag(row)).padding(vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                columns.forEachIndexed { index, column ->
-                    Box(
-                        Modifier.weight(column.weight).padding(end = 12.dp),
-                        if (column.alignEnd) Alignment.CenterEnd else Alignment.CenterStart,
-                    ) { cell(row, index) }
+        val lines: @Composable () -> Unit = {
+            rows.forEach { row ->
+                HorizontalDivider(color = palette.track)
+                Row(
+                    Modifier.testTag(rowTag(row)).padding(vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    columns.forEachIndexed { index, column ->
+                        Box(
+                            Modifier.weight(column.weight).padding(end = 12.dp),
+                            if (column.alignEnd) Alignment.CenterEnd else Alignment.CenterStart,
+                        ) { cell(row, index) }
+                    }
                 }
             }
         }
+        if (scrolls) ScrollArea(Modifier.weight(1f)) { lines() } else lines()
     }
 }
 
@@ -499,7 +541,14 @@ fun ProgressBar(
     tone: Tone,
     description: String,
 ) {
-    ShareBar(percentage / 100f, tone.color(), Modifier.semantics { contentDescription = description })
+    val palette = LocalPalette.current
+    val fill =
+        when (tone) {
+            Tone.GOOD -> palette.positiveFill
+            Tone.WARNING -> palette.warningFill
+            else -> tone.color()
+        }
+    ShareBar(percentage / 100f, fill, Modifier.semantics { contentDescription = description })
 }
 
 /** Bar with its part [share] of [color], from 0 to 1. */

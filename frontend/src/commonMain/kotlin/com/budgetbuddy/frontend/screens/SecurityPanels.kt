@@ -130,59 +130,78 @@ fun AssistantsPanel(state: AppState) {
     var revoked by remember { mutableStateOf<AccessTokenDto?>(null) }
     val submission = rememberSubmission(state)
     val narrow = LocalNarrow.current
-    Panel(
-        title = texts.assistants,
-        action = { SecondaryButton(texts.newToken, { creating = true }, Modifier.testTag("new-token")) },
-    ) {
-        Muted(texts.assistantsNote)
-        Loaded(
-            state,
-            version,
-            load = {
-                coroutineScope {
-                    val tokens = async { state.api.accessTokens().also { all -> names = all.map { it.name } } }
-                    val calls = async { state.api.mcpCalls() }
-                    AssistantsData(tokens.await(), calls.await())
+    val add: @Composable () -> Unit = {
+        SecondaryButton(texts.newToken, { creating = true }, Modifier.testTag("new-token"))
+    }
+    val listed: @Composable (AssistantsData) -> Unit = { data ->
+        if (data.tokens.isEmpty()) Muted(texts.noTokens)
+        data.tokens.forEach { token ->
+            val issued =
+                if (token.issuedOn == state.today) {
+                    texts.issuedToday
+                } else {
+                    texts.issuedDay(formats.day(token.issuedOn, state.today))
                 }
-            },
-        ) { data ->
-            if (data.tokens.isEmpty()) Muted(texts.noTokens)
-            data.tokens.forEach { token ->
-                val issued =
-                    if (token.issuedOn == state.today) {
-                        texts.issuedToday
-                    } else {
-                        texts.issuedDay(formats.day(token.issuedOn, state.today))
-                    }
-                val badge: @Composable () -> Unit = {
-                    Badge(texts.scope(token.scope), if (token.scope == "read") Tone.NEUTRAL else Tone.INFO)
-                }
-                ListRow(
-                    token.name,
-                    if (narrow) "" else issued,
-                    Modifier.testTag("token-${token.name}"),
-                    icon = { Disc(Glyph.CHAT, LocalPalette.current.info) },
-                    badge = { if (!narrow) badge() },
-                    below = {
-                        if (narrow) {
-                            badge()
-                            Muted(issued)
-                        }
-                    },
-                ) {
-                    SecondaryButton(
-                        texts.revoke,
-                        { revoked = token },
-                        Modifier
-                            .testTag("revoke-${token.name}")
-                            .semantics { contentDescription = "${texts.revoke} ${token.name}" },
-                        danger = true,
-                    )
-                }
+            val badge: @Composable () -> Unit = {
+                Badge(texts.scope(token.scope), if (token.scope == "read") Tone.NEUTRAL else Tone.INFO)
             }
-            HorizontalDivider(color = LocalPalette.current.track)
-            CellText(texts.lastCalls, weight = FontWeight.SemiBold)
-            if (data.calls.isEmpty()) Muted(texts.noCalls) else CallTable(state, data.calls)
+            ListRow(
+                token.name,
+                if (narrow) "" else issued,
+                Modifier.testTag("token-${token.name}"),
+                icon = { Disc(Glyph.CHAT, LocalPalette.current.info) },
+                badge = { if (!narrow) badge() },
+                below = {
+                    if (narrow) {
+                        badge()
+                        Muted(issued)
+                    }
+                },
+            ) {
+                SecondaryButton(
+                    texts.revoke,
+                    { revoked = token },
+                    Modifier
+                        .testTag("revoke-${token.name}")
+                        .semantics { contentDescription = "${texts.revoke} ${token.name}" },
+                    danger = true,
+                )
+            }
+        }
+    }
+    val load: suspend () -> AssistantsData = {
+        coroutineScope {
+            val tokens = async { state.api.accessTokens().also { all -> names = all.map { it.name } } }
+            val calls = async { state.api.mcpCalls() }
+            AssistantsData(tokens.await(), calls.await())
+        }
+    }
+    if (narrow) {
+        Panel(title = texts.assistants, action = add) {
+            Muted(texts.assistantsNote)
+            Loaded(state, version, load = load) { data ->
+                listed(data)
+                HorizontalDivider(color = LocalPalette.current.track)
+                CellText(texts.lastCalls, weight = FontWeight.SemiBold)
+                if (data.calls.isEmpty()) Muted(texts.noCalls) else CallList(state, data.calls)
+            }
+        }
+    } else {
+        Loaded(state, version, load = load) { data ->
+            SideBySide(
+                1f to {
+                    Panel(it, texts.assistants, add, scrolls = true) {
+                        Muted(texts.assistantsNote)
+                        listed(data)
+                    }
+                },
+                1f to {
+                    Panel(it, texts.lastCalls, spacing = 4.dp, scrolls = true) {
+                        if (data.calls.isEmpty()) Muted(texts.noCalls) else CallList(state, data.calls)
+                    }
+                },
+                fills = true,
+            )
         }
     }
     if (creating) {
@@ -205,34 +224,16 @@ fun AssistantsPanel(state: AppState) {
 private fun Texts.scope(scope: String) = if (scope == "read") scopeRead else scopeWrite
 
 @Composable
-private fun CallTable(
+private fun CallList(
     state: AppState,
     calls: List<McpCallDto>,
 ) {
     val texts = LocalTexts.current
     val formats = LocalFormats.current
-    val time: (
-        McpCallDto,
-    ) -> String = { state.localTime(it.calledAt).split('T').let { (day, hour) -> "${formats.date(day)} $hour" } }
-    val result: (McpCallDto) -> String = { call -> call.errorCode?.let { texts.error(it) } ?: texts.worked }
-    if (LocalNarrow.current) {
-        calls.forEach { ListRow(it.tool, "${time(it)} · ${it.tokenName}\n${result(it)}", icon = {}) }
-        return
-    }
-    val columns =
-        listOf(
-            TableColumn(texts.whenCalled, 1.4f),
-            TableColumn(texts.tokenName, 1.4f),
-            TableColumn(texts.tool, 2f),
-            TableColumn(texts.result, 1.4f),
-        )
-    DataTable(columns, calls, { "call-${it.calledAt}" }) { call, column ->
-        when (column) {
-            0 -> CellText(time(call))
-            1 -> CellText(call.tokenName)
-            2 -> CellText(call.tool)
-            else -> CellText(result(call))
-        }
+    calls.forEach { call ->
+        val (day, hour) = state.localTime(call.calledAt).split('T')
+        val result = call.errorCode?.let { texts.error(it) } ?: texts.worked
+        ListRow(call.tool, "${formats.date(day)} $hour · ${call.tokenName}\n$result", icon = {})
     }
 }
 
@@ -244,10 +245,14 @@ private fun NewTokenDialog(
     onClose: () -> Unit,
 ) {
     val texts = LocalTexts.current
+
     // Two with the same name cannot be told apart when one has to be revoked.
-    var name by remember {
-        mutableStateOf((listOf("Claude") + (2..used.size + 2).map { "Claude $it" }).first { it !in used })
-    }
+    fun freeName(assistant: Assistant) =
+        assistant.tokenName.let { name ->
+            (listOf(name) + (2..used.size + 2).map { "$name $it" }).first { it !in used }
+        }
+    var assistant by remember { mutableStateOf(Assistant.CLAUDE_CODE) }
+    var name by remember { mutableStateOf(freeName(assistant)) }
     var scope by remember { mutableStateOf("read") }
     var issued by remember { mutableStateOf<String?>(null) }
     val submission = rememberSubmission(state)
@@ -261,6 +266,16 @@ private fun NewTokenDialog(
             texts.createToken,
             fieldCodes = setOf(ErrorCodes.INVALID_NAME),
         ) {
+            SelectField(
+                texts.assistant,
+                Assistant.entries.map { it to it.label },
+                assistant,
+                {
+                    if (name == freeName(assistant)) name = freeName(it)
+                    assistant = it
+                },
+                "token-assistant",
+            )
             LabeledField(
                 texts.tokenName,
                 name,
@@ -277,14 +292,18 @@ private fun NewTokenDialog(
             )
         }
     } else {
-        FormDialog(texts.yourToken, submission, onClose, onClose, texts.done, onlyInforms = true) {
+        FormDialog(texts.yourToken, submission, onClose, onClose, texts.done, onlyInforms = true, wide = true) {
             Muted(texts.tokenOnce)
             CopyField(texts.yourToken, token, "issued-token", state::copy)
-            Muted(texts.tokenCommand)
-            val command =
-                "claude mcp add --transport http budget-buddy http://localhost:8080/mcp " +
-                    "--header \"Authorization: Bearer $token\""
-            CopyField(texts.tokenCommand, command, "issued-command", state::copy)
+            Muted(
+                when (assistant) {
+                    Assistant.CLAUDE_CODE -> texts.connectClaudeCode
+                    Assistant.CLAUDE_DESKTOP -> texts.connectClaudeDesktop
+                    Assistant.CODEX -> texts.connectCodex
+                },
+            )
+            CopyField(assistant.label, assistant.setup(state.mcpUrl, token), "issued-command", state::copy)
+            if (state.installation != null) Muted(texts.connectOpen)
         }
     }
 }

@@ -134,13 +134,17 @@ fun Muted(
     Text(text, modifier, color = color, fontSize = size, lineHeight = size * 1.45f)
 }
 
-/** Box that groups a part of a page, with its [title] and what goes on the right of it. */
+/**
+ * Box that groups a part of a page, with its [title] and what goes on the right of it.
+ * If it [scrolls], its content moves under the title on a computer; it needs a known height.
+ */
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
     title: String? = null,
     action: @Composable () -> Unit = {},
     spacing: Dp = 14.dp,
+    scrolls: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
@@ -158,7 +162,11 @@ fun Panel(
                 action()
             }
         }
-        content()
+        if (scrolls && !LocalNarrow.current) {
+            ScrollArea(Modifier.weight(1f), spacing, content = content)
+        } else {
+            content()
+        }
     }
 }
 

@@ -18,6 +18,7 @@ class FakePlatform(
     },
 ) : ClientPlatform {
     val storage = mutableMapOf(*stored)
+    override var installation: Installation? = null
     private val listeners = mutableListOf<(String) -> Unit>()
 
     override val http = HttpClient(MockEngine(server))
@@ -27,6 +28,15 @@ class FakePlatform(
     override fun onLocationChange(listener: (String) -> Unit) {
         listeners += listener
     }
+
+    private var onNew: () -> Unit = {}
+
+    override fun onNewTransaction(listener: () -> Unit) {
+        onNew = listener
+    }
+
+    /** The user asks for it next to the clock. */
+    fun newTransaction() = onNew()
 
     /** The user changes the address. */
     fun goTo(path: String) {

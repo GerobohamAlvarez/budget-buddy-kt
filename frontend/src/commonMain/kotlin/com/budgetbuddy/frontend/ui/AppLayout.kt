@@ -51,11 +51,11 @@ import com.budgetbuddy.frontend.i18n.LocalTexts
 import com.budgetbuddy.frontend.screens.QuickTransaction
 import com.budgetbuddy.frontend.theme.LocalPalette
 
-/** The menu and the current page, in a column that scrolls: at the side on a computer, below on a phone. */
+/** The menu and the current page: at the side of a page that stays still on a computer, below one that scrolls on a phone. */
 @Composable
 fun AppLayout(
     state: AppState,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
     if (LocalNarrow.current) {
         val back: (() -> Unit)? = if (state.page in IN_BAR) null else ({ state.open(Page.MORE) })
@@ -69,7 +69,17 @@ fun AppLayout(
     } else {
         Row {
             Sidebar(state)
-            PageColumn(state, Modifier.weight(1f).padding(start = 12.dp, end = 28.dp), 20.dp, content)
+            // A new page for each fund too.
+            key(if (state.page == Page.INVESTMENTS) state.location else state.page) {
+                StillPage(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .padding(start = 12.dp, end = 28.dp, top = 24.dp, bottom = 24.dp)
+                        .widthIn(max = 1160.dp),
+                    content = content,
+                )
+            }
         }
     }
 }
@@ -79,7 +89,7 @@ private fun PageColumn(
     state: AppState,
     modifier: Modifier,
     spacing: Dp,
-    content: @Composable ColumnScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
     // A new scroll position for each page, and for each fund.
     key(if (state.page == Page.INVESTMENTS) state.location else state.page) {
@@ -90,8 +100,7 @@ private fun PageColumn(
                 .padding(top = 28.dp, bottom = 40.dp)
                 .widthIn(max = 1160.dp),
             verticalArrangement = Arrangement.spacedBy(spacing),
-            content = content,
-        )
+        ) { content() }
     }
 }
 

@@ -10,6 +10,12 @@ class PickedFile(
 
 /** What the app needs from where it runs: the browser, or a fake in tests. */
 interface ClientPlatform {
+    /** Only in the app installed in the computer. */
+    val installation: Installation? get() = null
+
+    /** Where the assistants of this computer connect. */
+    val mcpUrl: String get() = "http://localhost:8080/mcp"
+
     val http: HttpClient
 
     /** Path after `#` in the address, as `/transactions?month=2026-12`. */
@@ -17,6 +23,9 @@ interface ClientPlatform {
 
     /** Calls [listener] when the user changes the address (back, forward or by hand). */
     fun onLocationChange(listener: (String) -> Unit)
+
+    /** Calls [listener] when the user wants to record something from outside the window. */
+    fun onNewTransaction(listener: () -> Unit) = Unit
 
     fun read(key: String): String?
 

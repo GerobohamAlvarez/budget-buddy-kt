@@ -167,18 +167,18 @@ class PlanningScreensTest {
             text("summary-balance", "660,00 €")
             text("net-worth", "1.234,50 €")
             text("month-change", "+660,00 € en el mes")
-            text("forecast", "unos 2.400 €")
-            text("evolution-saved", "+6,00 €")
             waitForText("Casa se ha pasado en 100,00\u00A0€")
             waitForText("Comida va por el 87\u00A0%")
-            waitForText("Si sigues ahorrando unos 100 € al mes. Es una estimación.")
             waitForText("+25 % frente a noviembre")
             waitForText("Sin datos de noviembre")
             waitForText("Ahorras el 33 % de lo que ingresas")
+            click("tab-comparison")
             waitForText("La media es la de los 3 meses anteriores.")
             text("difference-Comida", "+80,00 €")
             text("difference-Casa", "−700,00 €")
-            onNodeWithTag("range-FORECAST").performScrollTo()
+            click("tab-history")
+            text("evolution-saved", "+6,00 €")
+            click("tab-general")
             click("range-FORECAST")
             waitForText("Diciembre 2027")
             onNodeWithTag("previous-month").performScrollTo()
@@ -204,8 +204,7 @@ class PlanningScreensTest {
             setContent { App(server.platform) }
             // First those that have waited longest, and the budgets furthest over.
             waitForTag("pay-Recibo 4")
-            onNodeWithTag("pay-Recibo 3").assertExists()
-            onNodeWithTag("pay-Recibo 2").assertDoesNotExist()
+            onNodeWithTag("pay-Recibo 3").assertDoesNotExist()
             onNodeWithTag("alert-Gasto 4").assertExists()
             onNodeWithTag("alert-Gasto 1").assertDoesNotExist()
             onNodeWithTag("all-alerts").assertExists()
@@ -242,8 +241,16 @@ class PlanningScreensTest {
     fun `without history there is no forecast`() =
         onComputer {
             forecast = null
-            setContent { App(server("/dashboard").platform) }
+            setContent { App(server("/dashboard", "GET /api/budgets" to { "[]" }).platform) }
             waitForTag("no-forecast")
+        }
+
+    @Test
+    fun `the forecast says what there will be at the end of the year`() =
+        onComputer {
+            setContent { App(server("/dashboard", "GET /api/budgets" to { "[]" }).platform) }
+            text("forecast", "unos 2.400 €")
+            waitForText("Si sigues ahorrando unos 100 € al mes. Es una estimación.")
         }
 
     @Test
@@ -326,6 +333,7 @@ class PlanningScreensTest {
             setContent { App(server.platform) }
             text("left-Comida", "Quedan 63,13 €")
             text("left-Casa", "Te pasas en 100,00 €")
+            text("state-Casa", "Te has pasado")
             text("total-Disponible", "−36,87 €")
             click("new-budget")
             click("dialog-submit")
@@ -601,6 +609,7 @@ class PlanningScreensTest {
         onComputer {
             val server = profileServer("PUT /api/me/password" to { json(SessionDto("t2")) })
             setContent { App(server.platform) }
+            click("tab-password")
             waitForTag("current-password")
             onNodeWithTag("current-password").performScrollTo().performTextInput("old")
             onNodeWithTag("new-password").performTextInput("battery staple")
@@ -620,12 +629,13 @@ class PlanningScreensTest {
                     "DELETE /api/me/tokens/a" to { "" },
                 )
             setContent { App(server.platform) }
+            click("tab-assistants")
             waitForTag("new-token")
             onNodeWithTag("new-token").performScrollTo()
             waitForTag("token-Portátil")
             waitForText("get_forecast")
             // In the clock of the user, not in that of the server.
-            onNode(hasText("23/12/2026 11:15")).assertExists()
+            onNode(hasText("23/12/2026 11:15", substring = true)).assertExists()
             click("new-token")
             onNodeWithTag("token-name").performTextReplacement("Mi Claude")
             choose("token-scope", "read_write")
@@ -653,11 +663,57 @@ class PlanningScreensTest {
         onComputer {
             val today = AccessTokenDto("a", "Claude", "read", "2026-12-23")
             setContent { App(profileServer("GET /api/me/tokens" to { json(listOf(today)) }).platform) }
+            click("tab-assistants")
             waitForText("Creado hoy")
             onNodeWithTag("new-token").performScrollTo()
             click("new-token")
             waitForTag("token-name")
             onNodeWithTag("token-name").assert(hasText("Claude 2"))
+        }
+
+    @Test
+    fun `Codex gets its own settings`() =
+        onComputer {
+            val server = profileServer("POST /api/me/tokens" to { json(IssuedTokenDto("new", "bb_secret")) })
+            setContent { App(server.platform) }
+            click("tab-assistants")
+            waitForTag("new-token")
+            onNodeWithTag("new-token").performScrollTo()
+            click("new-token")
+            choose("token-assistant", "CODEX")
+            onNodeWithTag("token-name").assert(hasText("Codex"))
+            click("dialog-submit")
+            waitForTag("copy-issued-command")
+            click("copy-issued-command")
+            val expected =
+                """
+                [mcp_servers.budget-buddy]
+                url = "http://localhost:8080/mcp"
+                http_headers = { "Authorization" = "Bearer bb_secret" }
+                """.trimIndent()
+            waitUntil { server.platform.copied == expected }
+        }
+
+    @Test
+    fun `the installed app makes backups and goes back to one after asking`() =
+        onComputer {
+            val installation = FakeInstallation()
+            val server = profileServer()
+            server.platform.installation = installation
+            setContent { App(server.platform) }
+            click("tab-backups")
+            waitForTag("backup-now")
+            onNodeWithTag("backup-now").performScrollTo()
+            click("backup-now")
+            waitForTag("restore-2026-12-23T10:00")
+            onNodeWithTag("restore-2026-12-23T10:00").performScrollTo()
+            click("restore-2026-12-23T10:00")
+            waitForTag("dialog-submit")
+            assertEquals(null, installation.restored)
+            click("dialog-submit")
+            waitForTag("restored")
+            assertEquals("copy.zip", installation.restored)
+            assertEquals(null, server.platform.storage["bb.token"])
         }
 
     private fun profileServer(vararg more: Pair<String, () -> String>) =
