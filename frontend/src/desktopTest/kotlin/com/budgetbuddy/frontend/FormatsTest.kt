@@ -84,4 +84,34 @@ class FormatsTest {
         assertEquals(List(6) { null } + "2026-08-01", calendarWeeks("2026-08", "sunday").first())
         assertEquals(4, calendarWeeks("2027-02", "monday").size)
     }
+
+    @Test
+    fun `units and prices keep their decimals`() {
+        assertEquals("1.249,8511", Formats().units("1249.8511"))
+        assertEquals("30,0000", Formats().units("30"))
+        assertEquals("16,123 €", Formats().price("16.123"))
+        assertEquals("15,00 €", Formats().price("15"))
+        assertEquals("€1,016.123", Formats(Language.ENGLISH).price("1016.123"))
+        assertEquals("16.1031", Formats().each(20_000, "12.42"))
+        assertEquals("+3,15 %", Formats().share(2_455, 77_920))
+        assertEquals("−50,00 %", Formats().share(-50, 100))
+        assertEquals("0,00 %", Formats().share(5, 0))
+    }
+
+    @Test
+    fun `reads numbers with decimals`() {
+        val expected =
+            mapOf(
+                "12,4200" to "12.4200",
+                "16.123" to "16.123",
+                "16,123 €" to "16.123",
+                "1.234,5" to "1234.5",
+                "1,234.5" to "1234.5",
+                "1.234.567" to "1234567",
+                "007" to "7",
+                ",5" to "0.5",
+            )
+        expected.forEach { (typed, plain) -> assertEquals(plain, Formats().readDecimal(typed), typed) }
+        listOf("", "0", "0,00", "-3", "abc", "1e3", ",").forEach { assertNull(Formats().readDecimal(it), it) }
+    }
 }

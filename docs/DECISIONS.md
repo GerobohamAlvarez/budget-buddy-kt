@@ -109,6 +109,9 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
   En su pantalla sale como «sin valor».
 - El patrimonio y la previsión los une la API, como el saldo de los objetivos: `investments` da cada mes el valor, el
   coste y lo ganado al vender, y `reporting` los suma. Así el cálculo FIFO está en un solo sitio.
+- «En el mes», en el dashboard, es lo que cambia el patrimonio cuando hay fondos: incluye lo que suben o bajan.
+- Una orden repetida se avisa al guardar, y guardarla otra vez sin cambiar nada la acepta. Borrar un valor se
+  puede deshacer; borrar una orden pregunta antes, porque cambia el coste y la ganancia de las ventas posteriores.
 - En un valor, un separador que sale una sola vez es el decimal, también en `16,123`. En un CSV con columna ISIN, manda
   el de cada fila; si no lo trae, vale el fondo elegido. Se admiten hasta 10.000 filas.
 

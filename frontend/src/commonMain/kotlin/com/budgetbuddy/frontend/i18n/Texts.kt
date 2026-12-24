@@ -555,6 +555,153 @@ interface Texts {
 
     val goalDeleted: String
     val errorPastDate: String
+    val investments: String
+    val investmentsSubtitle: String
+    val loadPrices: String
+    val newOrder: String
+    val newOrderShort: String
+    val noFunds: String
+    val noFundsNote: String
+    val newFund: String
+    val editFund: String
+    val needInvestmentAccount: String
+    val needInvestmentAccountNote: String
+    val goToAccounts: String
+    val fundsValue: String
+    val noValue: String
+    val noValueNote: String
+
+    fun withPriceOf(day: String): String
+
+    fun countedAtCost(count: Int): String
+
+    fun unsold(
+        gain: String,
+        share: String,
+    ): String
+
+    fun shareUnsold(share: String): String
+
+    val whatTheyAreWorth: String
+    val whatTheyCost: String
+    val waitingMoney: String
+    val waitingMoneyNote: String
+    val seeAccount: String
+    val seeAccounts: String
+    val funds: String
+    val fund: String
+
+    fun fundCount(count: Int): String
+
+    val units: String
+
+    fun unitsOf(units: String): String
+
+    fun unitsAt(
+        units: String,
+        price: String,
+    ): String
+
+    val orders: String
+    val noOrders: String
+    val noOrdersNote: String
+    val purchase: String
+    val sale: String
+
+    fun paidFrom(account: String): String
+
+    val value: String
+
+    fun eachOn(
+        price: String,
+        day: String,
+    ): String
+
+    fun orderCount(
+        buys: Int,
+        sales: Int,
+    ): String
+
+    val cost: String
+    val costNote: String
+    val gain: String
+    val lots: String
+    val lotsNote: String
+    val noUnits: String
+    val unitsLeft: String
+    val price: String
+    val worthNow: String
+    val unitPrice: String
+    val addPrice: String
+    val addPriceTitle: String
+    val editPrice: String
+    val loadCsv: String
+    val correct: String
+    val noPrices: String
+    val noPricesNote: String
+    val priceDeleted: String
+    val isinNote: String
+    val payingAccount: String
+    val payingAccountNote: String
+    val changedAccountNote: String
+    val editOrder: String
+    val chargedOn: String
+    val paidOn: String
+    val chargedAmount: String
+    val paidAmount: String
+    val priceOfUnit: String
+    val waitingAfter: String
+    val missingMoney: String
+    val settledNote: String
+    val saveAnyway: String
+    val deleteOrder: String
+    val deleteOrderNote: String
+    val orderDeleted: String
+    val loadPricesSubtitle: String
+    val pricesFileNote: String
+    val choosePriceColumns: String
+    val priceColumnNote: String
+    val isinColumnNote: String
+    val stepPrices: String
+
+    fun priceCounts(
+        total: Int,
+        new: Int,
+        changed: Int,
+        repeated: Int,
+        unusable: Int,
+    ): String
+
+    val whatHappens: String
+    val newPrice: String
+    val changedPrice: String
+    val repeatedPrice: String
+    val unknownFund: String
+
+    fun wasBefore(price: String): String
+
+    fun loadCount(count: Int): String
+
+    val nothingToLoad: String
+
+    fun pricesLoaded(count: Int): String
+
+    val inAccounts: String
+    val inFunds: String
+    val unsoldGain: String
+    val forecastFundsNote: String
+
+    fun percentOf(number: String): String
+
+    val errorIsin: String
+    val errorIsinTaken: String
+    val errorNotInEuros: String
+    val errorUnits: String
+    val errorPrice: String
+    val errorFutureDate: String
+    val errorNotEnoughUnits: String
+    val errorOrderRepeated: String
+
     val dayNames: List<String>
     val monthNames: List<String>
 

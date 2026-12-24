@@ -32,6 +32,7 @@ enum class Page(
     DASHBOARD("/dashboard", Texts::dashboard),
     TRANSACTIONS("/transactions", Texts::transactions),
     ACCOUNTS("/accounts", Texts::accounts),
+    INVESTMENTS("/investments", Texts::investments),
     CATEGORIES("/categories", Texts::categories),
     RECURRING("/recurring", Texts::recurring),
     BUDGETS("/budgets", Texts::budgets),
@@ -104,8 +105,8 @@ class AppState(
         platform.onLocationChange(::show)
     }
 
-    /** Goes to [target] as the user left it, with its filters. */
-    fun open(target: Page) = goTo(visited[target] ?: target.path)
+    /** Goes to [target] as the user left it, with its filters. The investments always start with all the funds. */
+    fun open(target: Page) = goTo(visited[target].takeIf { target != Page.INVESTMENTS } ?: target.path)
 
     fun tell(done: Notice?) {
         notice = done

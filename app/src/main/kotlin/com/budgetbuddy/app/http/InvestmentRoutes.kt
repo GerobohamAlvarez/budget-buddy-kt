@@ -291,5 +291,5 @@ private fun FundError.toApiError(): ApiError =
     }
 
 private const val MONTHS = 12L
-private const val PRICE_DECIMALS = 6
+private const val PRICE_DECIMALS = 4
 private const val MAX_PRICES = 10_000

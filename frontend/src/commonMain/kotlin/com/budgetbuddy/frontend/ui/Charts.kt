@@ -4,6 +4,8 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
@@ -15,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -121,6 +124,7 @@ fun BarChart(
  *
  * @param modifier has to give it a height.
  * @param ahead where a dashed line goes from the last value, and in how many steps.
+ * @param against other values to compare with, as a quiet dashed line.
  * @param onPoint the value under the pointer, or null when it leaves.
  */
 @Composable
@@ -130,12 +134,14 @@ fun AreaChart(
     description: String,
     modifier: Modifier = Modifier,
     ahead: Pair<Long, Int>? = null,
+    against: List<Long> = emptyList(),
     onPoint: (Int?) -> Unit = {},
 ) {
     val steps = (values.size - 1 + (ahead?.second ?: 0)).coerceAtLeast(1)
     var pointed by remember(values) { mutableStateOf<Int?>(null) }
     val report by rememberUpdatedState(onPoint)
     val inset = 8.dp
+    val quiet = LocalPalette.current.textMuted
 
     fun point(index: Int?) {
         if (index == pointed) return
@@ -163,7 +169,7 @@ fun AreaChart(
                 }
             },
     ) {
-        val all = values + listOfNotNull(ahead?.first)
+        val all = values + against + listOfNotNull(ahead?.first)
         val low = all.min()
         val range = (all.max() - low).coerceAtLeast(1)
         val top = 14.dp.toPx()
@@ -184,10 +190,12 @@ fun AreaChart(
             },
         )
         val points = values.mapIndexed(::at)
-        val line =
+
+        fun lineOf(points: List<Offset>) =
             Path().apply {
                 points.forEachIndexed { index, (x, y) -> if (index == 0) moveTo(x, y) else lineTo(x, y) }
             }
+        val line = lineOf(points)
         val area =
             Path().apply {
                 addPath(line)
@@ -196,6 +204,10 @@ fun AreaChart(
                 close()
             }
         drawPath(area, color.tint())
+        if (against.isNotEmpty()) {
+            val dashes = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))
+            drawPath(lineOf(against.mapIndexed(::at)), quiet, style = Stroke(2.dp.toPx(), pathEffect = dashes))
+        }
         drawPath(line, color, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         ahead?.let { (value, count) ->
             val dashes = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 7.dp.toPx()))
@@ -206,6 +218,22 @@ fun AreaChart(
         val marked = points[(pointed ?: points.lastIndex).coerceAtMost(points.lastIndex)]
         drawCircle(color.copy(alpha = 0.35f), 11.dp.toPx(), marked)
         drawCircle(color, 6.dp.toPx(), marked)
+    }
+}
+
+/** What a line of a chart is. */
+@Composable
+fun LegendLine(
+    text: String,
+    color: Color,
+    dashed: Boolean,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Canvas(Modifier.size(18.dp, 3.dp)) {
+            val dashes = PathEffect.dashPathEffect(floatArrayOf(7.dp.toPx(), 4.dp.toPx())).takeIf { dashed }
+            drawLine(color, Offset(0f, center.y), Offset(size.width, center.y), 3.dp.toPx(), pathEffect = dashes)
+        }
+        Muted(text)
     }
 }
 

@@ -289,7 +289,15 @@ private fun MoneyPanel(
     fun dayOf(shownMonth: String): String =
         if (shownMonth == current) texts.today else formats.day(lastDayOf(shownMonth), state.today)
     val (atMonth, atMinor) = shown.getOrNull(pointed ?: shown.lastIndex) ?: shown.last()
-    val saved = data.summary.current.run { incomeMinor - expenseMinor }
+    // With funds, what they are worth changes too.
+    val lastTwo = data.evolution.takeLast(2)
+    val funds = lastTwo.last().fundsMinor
+    val saved =
+        if (funds == null) {
+            data.summary.current.run { incomeMinor - expenseMinor }
+        } else {
+            lastTwo.last().netWorthMinor - lastTwo.first().netWorthMinor
+        }
     Panel(modifier, texts.yourMoney, spacing = 8.dp) {
         Column {
             Muted(dayOf(atMonth), size = 16.sp)
@@ -337,6 +345,39 @@ private fun MoneyPanel(
             { range = it },
             "range",
         )
+        if (funds != null) {
+            if (range == Range.FORECAST) Muted(texts.forecastFundsNote, size = 13.sp)
+            Breakdown(data.evolution.last(), funds)
+        }
+    }
+}
+
+/** What of the net worth is in the accounts and what in the funds. */
+@Composable
+private fun Breakdown(
+    month: EvolutionMonthDto,
+    fundsMinor: Long,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    val gain = fundsMinor - (month.fundsCostMinor ?: 0)
+    HorizontalDivider(Modifier.padding(vertical = 8.dp), color = LocalPalette.current.track)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(
+            Triple("in-accounts", texts.inAccounts, formats.money(month.netWorthMinor - fundsMinor)),
+            Triple("in-funds", texts.inFunds, formats.money(fundsMinor)),
+            Triple("unsold-gain", texts.unsoldGain, formats.money(gain, signed = true)),
+        ).forEach { (tag, name, amount) ->
+            Column(Modifier.weight(1f)) {
+                Muted(name, size = if (LocalNarrow.current) 13.sp else 14.sp)
+                Heading(
+                    amount,
+                    Modifier.testTag(tag),
+                    size = if (LocalNarrow.current) 15.sp else 19.sp,
+                    color = if (tag == "unsold-gain") gainColor(gain) else LocalPalette.current.text,
+                )
+            }
+        }
     }
 }
 

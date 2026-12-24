@@ -1,12 +1,21 @@
 # Budget Buddy
 
 A personal finance app that runs on your own computer: accounts, categories, income, expenses and transfers,
-recurring bills, monthly budgets, savings goals, bank statement import and a forecast for the end of the year. In Spanish and
-English, light and dark, on a computer or in a window the size of a phone. An assistant such as Claude can use it through MCP.
+recurring bills, monthly budgets, savings goals, investment funds, bank statement import and a forecast for the end of the
+year. In Spanish and English, light and dark, on a computer or in a window the size of a phone. An assistant such as Claude can use it through MCP.
 
 ![Dashboard](docs/img/09-dashboard.png)
 
 <img src="docs/img/16-movil-dashboard.png" width="240" alt="Dashboard on a phone"> <img src="docs/img/18-movil-transacciones.png" width="240" alt="Transactions on a phone"> <img src="docs/img/17-movil-nueva.png" width="240" alt="New transaction on a phone">
+
+## Investment funds
+
+Record the orders your broker has already settled and load the price of each fund from a CSV, or write it by hand. The app
+works out what each purchase has left (the oldest units are sold first), what the funds are worth and the money that is
+still waiting in the investment account. Buying a fund is not an expense: it stays in your net worth. Nothing connects to
+a broker or places orders, and for now every fund is in euros.
+
+![Investments](docs/img/20-inversiones.png)
 
 ## Run it
 
@@ -67,6 +76,7 @@ docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build -d
 | `identity` | Users, sessions, preferences and personal tokens |
 | `ledger` | Accounts, categories, transactions, transfers, recurring ones, rules and import |
 | `budgeting` | Monthly budgets, savings goals and their progress |
+| `investments` | Funds, their orders and prices, and what each purchase has left |
 | `reporting` | Read only: summary, evolution, comparison with the average and forecast |
 
 `frontend` is Compose Multiplatform for the browser, and `api` has the types and the client it shares with the server.

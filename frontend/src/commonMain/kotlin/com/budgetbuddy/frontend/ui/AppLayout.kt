@@ -81,8 +81,8 @@ private fun PageColumn(
     spacing: Dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // A new scroll position for each page.
-    key(state.page) {
+    // A new scroll position for each page, and for each fund.
+    key(if (state.page == Page.INVESTMENTS) state.location else state.page) {
         Column(
             modifier
                 .fillMaxHeight()
@@ -200,6 +200,7 @@ val Page.glyph: Glyph
             Page.CATEGORIES -> Glyph.TAG
             Page.RECURRING -> Glyph.REPEAT
             Page.BUDGETS -> Glyph.PIE
+            Page.INVESTMENTS -> Glyph.TREND
             Page.GOALS -> Glyph.FLAG
             Page.IMPORT -> Glyph.FILE
             Page.PROFILE -> Glyph.USER

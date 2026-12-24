@@ -43,6 +43,7 @@ import com.budgetbuddy.frontend.i18n.plusMonths
 import com.budgetbuddy.frontend.theme.LocalPalette
 import com.budgetbuddy.frontend.ui.Badge
 import com.budgetbuddy.frontend.ui.CategoryDisc
+import com.budgetbuddy.frontend.ui.Disc
 import com.budgetbuddy.frontend.ui.EmptyState
 import com.budgetbuddy.frontend.ui.Glyph
 import com.budgetbuddy.frontend.ui.LinkButton
@@ -136,7 +137,10 @@ fun TransactionsScreen(state: AppState) {
                     Muted(texts.selectNote)
                     LinkButton(texts.selectPage, { selection.addAll(data.page.items) }, "select-page")
                 }
-                Days(state.today, data.page, selection) { edited = it }
+                Days(state.today, data.page, selection) {
+                    // An order is changed where its fund is.
+                    if (it.kind == BUY || it.kind == SELL) state.open(Page.INVESTMENTS) else edited = it
+                }
                 if (data.page.total > PAGE_SIZE) Footer(state, query, data.page)
             }
         }
@@ -276,8 +280,13 @@ private fun Days(
     page.items.groupBy { it.date }.entries.forEachIndexed { index, (date, items) ->
         Row(Modifier.fillMaxWidth().padding(top = if (index == 0) 0.dp else 14.dp)) {
             Muted(formats.day(date, today), Modifier.weight(1f).semantics { heading() })
-            // Without it, that day only has transfers or what is not paid yet.
-            totals[date]?.let { Muted(formats.money(it, signed = true), Modifier.testTag("day-$date")) }
+            // Zero is a day that only has transfers, orders or what is not paid yet.
+            totals[date]?.takeIf { it != 0L }?.let {
+                Muted(
+                    formats.money(it, signed = true),
+                    Modifier.testTag("day-$date"),
+                )
+            }
         }
         items.forEach { item ->
             if (selection.active) {
@@ -295,8 +304,12 @@ private fun Days(
     }
 }
 
-/** Where the money comes from or goes to: `Ocio · Banco`, or `Banco → Ahorro`. */
+/** Where the money comes from or goes to: `Ocio · Banco`, `Banco → Ahorro` or `Compra · Cuenta de inversión`. */
+@Composable
 fun TransactionDto.place(short: Boolean = false): String {
+    val texts = LocalTexts.current
+    if (kind == BUY) return "${texts.purchase} · $accountName"
+    if (kind == SELL) return "${texts.sale} · $accountName"
     val category = category ?: return listOfNotNull(accountName, toAccountName).joinToString(" → ")
     return if (short) category.name else "${category.name} · $accountName"
 }
@@ -324,7 +337,11 @@ fun TransactionRow(
         action = action,
         icon = {
             if (marked == null) {
-                CategoryDisc(item.category)
+                when (item.kind) {
+                    BUY -> Disc(Glyph.DOWN)
+                    SELL -> Disc(Glyph.UP)
+                    else -> CategoryDisc(item.category)
+                }
             } else if (action != null) {
                 MarkDisc(marked)
             } else {
@@ -358,7 +375,7 @@ private fun ExportButton(
     )
 }
 
-/** Amount with its sign: income adds, expense subtracts and a transfer only moves. What is not paid is muted. */
+/** Amount with its sign: income adds, expense subtracts, and transfers and orders of funds only move. What is not paid is muted. */
 @Composable
 fun Amount(item: TransactionDto) {
     val palette = LocalPalette.current
@@ -366,11 +383,12 @@ fun Amount(item: TransactionDto) {
     RowAmount(
         when (item.kind) {
             INCOME -> formats.money(item.amountMinor, signed = true)
-            EXPENSE -> formats.money(-item.amountMinor)
+            EXPENSE, BUY -> formats.money(-item.amountMinor)
+            SELL -> formats.money(item.amountMinor, signed = true)
             else -> formats.money(item.amountMinor)
         },
         when {
-            item.kind == TRANSFER || item.status == "pending" -> palette.textMuted
+            item.category == null || item.status == "pending" -> palette.textMuted
             item.kind == INCOME -> palette.positive
             else -> palette.text
         },

@@ -604,6 +604,163 @@ object EnglishTexts : Texts {
 
     override val goalDeleted = "Goal deleted"
     override val errorPastDate = "That date has already passed."
+    override val investments = "Investments"
+    override val investmentsSubtitle = "Your funds, the orders you record and what they are worth"
+    override val loadPrices = "Load prices"
+    override val newOrder = "New order"
+    override val newOrderShort = "Order"
+    override val noFunds = "No funds yet"
+    override val noFundsNote = "Create a fund and record the orders that have already settled."
+    override val newFund = "New fund"
+    override val editFund = "Edit fund"
+    override val needInvestmentAccount = "You need an investment account"
+    override val needInvestmentAccountNote = "It is where the money you send to your broker waits until you invest it."
+    override val goToAccounts = "Create account"
+    override val fundsValue = "Value of your funds"
+    override val noValue = "No value"
+    override val noValueNote = "Load its price to know what it is worth."
+
+    override fun withPriceOf(day: String): String = "With the price of $day"
+
+    override fun countedAtCost(count: Int): String =
+        "${if (count == 1) "One fund without a price counts" else "$count funds without a price count"} as what it cost"
+
+    override fun unsold(
+        gain: String,
+        share: String,
+    ): String = "$gain ($share) unsold"
+
+    override fun shareUnsold(share: String): String = "$share unsold"
+
+    override val whatTheyAreWorth = "What they are worth"
+    override val whatTheyCost = "What they cost you"
+    override val waitingMoney = "Waiting money"
+    override val waitingMoneyNote =
+        "In your investment account, not invested. If it is not what your broker says, something is " +
+            "not recorded yet."
+    override val seeAccount = "See the account"
+    override val seeAccounts = "See the accounts"
+    override val funds = "Funds"
+    override val fund = "Fund"
+
+    override fun fundCount(count: Int): String = if (count == 1) "1 fund" else "$count funds"
+
+    override val units = "Units"
+
+    override fun unitsOf(units: String): String = "$units units"
+
+    override fun unitsAt(
+        units: String,
+        price: String,
+    ): String = "$units units at $price"
+
+    override val orders = "Orders"
+    override val noOrders = "No orders yet"
+    override val noOrdersNote = "Record your first purchase once it has settled."
+    override val purchase = "Purchase"
+    override val sale = "Sale"
+
+    override fun paidFrom(account: String): String = "Paid from $account"
+
+    override val value = "Value"
+
+    override fun eachOn(
+        price: String,
+        day: String,
+    ): String = "At $price each, $day"
+
+    override fun orderCount(
+        buys: Int,
+        sales: Int,
+    ): String = "${if (buys == 1) "1 purchase" else "$buys purchases"}, ${if (sales == 1) "1 sale" else "$sales sales"}"
+
+    override val cost = "Cost"
+    override val costNote = "Of what you still have"
+    override val gain = "Gain"
+    override val lots = "What you have, purchase by purchase"
+    override val lotsNote = "When you sell, the oldest units go first."
+    override val noUnits = "You have no units"
+    override val unitsLeft = "Left"
+    override val price = "Price"
+    override val worthNow = "Worth now"
+    override val unitPrice = "Unit price"
+    override val addPrice = "Add one"
+    override val addPriceTitle = "Add a unit price"
+    override val editPrice = "Correct the unit price"
+    override val loadCsv = "Load CSV"
+    override val correct = "Correct"
+    override val noPrices = "No prices yet"
+    override val noPricesNote = "Add the last one, or load the CSV from the web of the fund."
+    override val priceDeleted = "Price deleted"
+    override val isinNote = "12 letters and digits. It is in the details of the fund."
+    override val payingAccount = "Account that pays for it"
+    override val payingAccountNote = "Purchases take money out of this account, and sales bring it back."
+    override val changedAccountNote = "If you change it, new orders use it: earlier ones stay where they were."
+    override val editOrder = "Correct the order"
+    override val chargedOn = "Date of the charge"
+    override val paidOn = "Date of the payment"
+    override val chargedAmount = "Amount charged"
+    override val paidAmount = "Amount paid"
+    override val priceOfUnit = "Price per unit"
+    override val waitingAfter = "Waiting money afterwards"
+    override val missingMoney = "The account does not have that much. Is a transfer not recorded yet?"
+    override val settledNote =
+        "Record it once it has settled, with the exact amount. It is neither an expense nor an " +
+            "income."
+    override val saveAnyway = "Save anyway"
+    override val deleteOrder = "Delete the order"
+    override val deleteOrderNote = "The account goes back to how it was without it, and so do the units and the gain."
+    override val orderDeleted = "Order deleted"
+    override val loadPricesSubtitle = "The unit price of a fund, from a CSV"
+    override val pricesFileNote = "A CSV with a date and a price in each row. The file is not kept."
+    override val choosePriceColumns = "Choose which column has the date and which the price."
+    override val priceColumnNote = "They are remembered for this fund."
+    override val isinColumnNote = "The file has the ISIN: each row goes to its fund."
+    override val stepPrices = "3. Review and load"
+
+    override fun priceCounts(
+        total: Int,
+        new: Int,
+        changed: Int,
+        repeated: Int,
+        unusable: Int,
+    ): String =
+        (if (total == 1) "1 row" else "$total rows") +
+            ": $new new, $changed changed and $repeated you already have" +
+            (if (unusable > 0) ". $unusable cannot be loaded" else "")
+
+    override val whatHappens = "What happens"
+    override val newPrice = "New"
+    override val changedPrice = "Changes"
+    override val repeatedPrice = "Repeated"
+    override val unknownFund = "Unknown fund"
+
+    override fun wasBefore(price: String): String = "It was $price"
+
+    override fun loadCount(count: Int): String = if (count == 1) "Load 1 price" else "Load $count prices"
+
+    override val nothingToLoad = "Nothing to load"
+
+    override fun pricesLoaded(count: Int): String = if (count == 1) "1 price loaded" else "$count prices loaded"
+
+    override val inAccounts = "In accounts"
+    override val inFunds = "In funds"
+    override val unsoldGain = "Unsold gain"
+    override val forecastFundsNote = "The forecast counts the funds as what they cost you."
+
+    override fun percentOf(number: String): String = "$number%"
+
+    override val errorIsin = "That ISIN is not valid. Check that nothing is missing."
+    override val errorIsinTaken = "You already have a fund with that ISIN."
+    override val errorNotInEuros = "For now there are only funds in euros, and your currency is another one."
+    override val errorUnits = "Write a number above zero, like 12.4200."
+    override val errorPrice = "Write a price above zero, like 16.123."
+    override val errorFutureDate = "That day has not come yet."
+    override val errorNotEnoughUnits = "There were not that many units that day, for this sale or a later one."
+    override val errorOrderRepeated =
+        "There is an order just like it: same date, amount and units. If there are two, save it " +
+            "anyway."
+
     override val dayNames =
         listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 

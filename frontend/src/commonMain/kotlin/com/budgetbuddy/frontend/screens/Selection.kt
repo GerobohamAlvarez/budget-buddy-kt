@@ -60,7 +60,7 @@ class Selection {
     }
 
     fun accepts(item: TransactionDto): Boolean =
-        item.id in items || (item.kind != TRANSFER && (kind ?: item.kind) == item.kind && items.size < MAX_SELECTED)
+        item.id in items || (item.category != null && (kind ?: item.kind) == item.kind && items.size < MAX_SELECTED)
 
     fun toggle(item: TransactionDto) {
         items = if (item.id in items) items - item.id else items + (item.id to item)
@@ -68,7 +68,7 @@ class Selection {
 
     /** Marks all of [page] that fit; with nothing marked yet, those of the most common kind. */
     fun addAll(page: List<TransactionDto>) {
-        val candidates = page.filter { it.kind != TRANSFER }
+        val candidates = page.filter { it.category != null }
         val chosen =
             kind ?: candidates
                 .groupingBy { it.kind }

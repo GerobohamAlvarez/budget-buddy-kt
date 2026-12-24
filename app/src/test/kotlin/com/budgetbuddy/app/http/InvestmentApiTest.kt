@@ -93,7 +93,7 @@ class InvestmentApiTest : ApiTest() {
             assertEquals(41_640, ana.waiting())
             assertError(conflict, ErrorCodes.NOT_ENOUGH_UNITS) { ana.user.deleteOrder(ana.fund, id) }
             val sale = ana.fund().orders.first()
-            assertEquals(listOf("sell", "8", "15.800000"), listOf(sale.side, sale.units, sale.price))
+            assertEquals(listOf("sell", "8", "15.8000"), listOf(sale.side, sale.units, sale.price))
             ana.user.deleteOrder(ana.fund, sale.id)
             ana.user.deleteOrder(ana.fund, id)
             assertEquals(50_000, ana.waiting())

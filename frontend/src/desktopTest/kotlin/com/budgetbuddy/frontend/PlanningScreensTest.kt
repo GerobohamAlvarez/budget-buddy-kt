@@ -222,6 +222,22 @@ class PlanningScreensTest {
         }
 
     @Test
+    fun `with funds the net worth says what is in them`() =
+        onComputer {
+            val months =
+                listOf(
+                    EvolutionMonthDto("2026-11", 0, 0, 0, 100_000, 40_000, 39_000),
+                    EvolutionMonthDto("2026-12", 0, 0, 0, 123_450, 50_000, 48_000),
+                )
+            setContent { App(server("/dashboard", "GET /api/reports/evolution" to { json(months) }).platform) }
+            text("net-worth", "1.234,50 €")
+            text("month-change", "+234,50 € en el mes")
+            text("in-accounts", "734,50 €")
+            text("in-funds", "500,00 €")
+            text("unsold-gain", "+20,00 €")
+        }
+
+    @Test
     fun `without history there is no forecast`() =
         onComputer {
             forecast = null

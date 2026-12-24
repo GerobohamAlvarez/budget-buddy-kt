@@ -29,6 +29,7 @@ private class MoreData(
     val categories: Int,
     val pending: Int,
     val goals: Int,
+    val funds: Int,
 )
 
 /** On a phone, the pages that do not fit in the bar. */
@@ -43,18 +44,21 @@ fun MoreScreen(state: AppState) {
                 val accounts = async { state.api.accounts() }
                 val categories = async { state.api.categories() }
                 val pending = async { state.api.transactions(TransactionFilterDto(status = "pending"), 1) }
+                val funds = async { state.api.portfolio() }
                 val goals = async { state.api.savingsGoals() }
                 MoreData(
                     accounts.await().count { !it.archived },
                     categories.await().size,
                     pending.await().total,
                     goals.await().size,
+                    funds.await().funds.size,
                 )
             }
         },
     ) { data ->
         Panel(spacing = 4.dp) {
             PageRow(state, Page.ACCOUNTS, texts.activeCount(data.accounts), "#2E9BC9")
+            PageRow(state, Page.INVESTMENTS, texts.fundCount(data.funds))
             PageRow(state, Page.CATEGORIES, texts.categoryCount(data.categories))
             PageRow(state, Page.RECURRING, texts.waitingCount(data.pending))
             PageRow(state, Page.GOALS, texts.goalCount(data.goals))

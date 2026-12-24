@@ -23,6 +23,7 @@ import com.budgetbuddy.api.ApiJson
 import com.budgetbuddy.api.BudgetDto
 import com.budgetbuddy.api.CategoryDto
 import com.budgetbuddy.api.CreatedDto
+import com.budgetbuddy.api.PortfolioDto
 import com.budgetbuddy.api.StatementPreviewDto
 import com.budgetbuddy.api.StatementRowDto
 import com.budgetbuddy.api.TransactionDto
@@ -47,6 +48,7 @@ class PhoneTest {
         "GET /api/budgets" to { json(listOf(BudgetDto(food, 50_000, 43_687, 87, "warning"))) },
         "GET /api/recurrences" to { "[]" },
         "GET /api/goals" to { "[]" },
+        "GET /api/funds" to { json(PortfolioDto(emptyList())) },
         "GET /api/transactions" to { json(TransactionPageDto(listOf(pending), 1, 0, 0)) },
         *more,
     )

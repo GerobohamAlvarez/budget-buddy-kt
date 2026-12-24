@@ -1,0 +1,404 @@
+package com.budgetbuddy.frontend.screens
+
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+import com.budgetbuddy.api.AccountDto
+import com.budgetbuddy.api.FundDto
+import com.budgetbuddy.api.OrderDto
+import com.budgetbuddy.api.PortfolioDto
+import com.budgetbuddy.frontend.AppState
+import com.budgetbuddy.frontend.Page
+import com.budgetbuddy.frontend.i18n.LocalFormats
+import com.budgetbuddy.frontend.i18n.LocalTexts
+import com.budgetbuddy.frontend.theme.LocalPalette
+import com.budgetbuddy.frontend.ui.AreaChart
+import com.budgetbuddy.frontend.ui.CellText
+import com.budgetbuddy.frontend.ui.Chevron
+import com.budgetbuddy.frontend.ui.Disc
+import com.budgetbuddy.frontend.ui.EmptyState
+import com.budgetbuddy.frontend.ui.Glyph
+import com.budgetbuddy.frontend.ui.GlyphIcon
+import com.budgetbuddy.frontend.ui.Heading
+import com.budgetbuddy.frontend.ui.LegendLine
+import com.budgetbuddy.frontend.ui.LinkButton
+import com.budgetbuddy.frontend.ui.ListRow
+import com.budgetbuddy.frontend.ui.Loaded
+import com.budgetbuddy.frontend.ui.LocalBack
+import com.budgetbuddy.frontend.ui.LocalNarrow
+import com.budgetbuddy.frontend.ui.Muted
+import com.budgetbuddy.frontend.ui.NewButton
+import com.budgetbuddy.frontend.ui.PageHeader
+import com.budgetbuddy.frontend.ui.Panel
+import com.budgetbuddy.frontend.ui.PrimaryButton
+import com.budgetbuddy.frontend.ui.RowAction
+import com.budgetbuddy.frontend.ui.RowAmount
+import com.budgetbuddy.frontend.ui.SecondaryButton
+import com.budgetbuddy.frontend.ui.SideBySide
+import com.budgetbuddy.frontend.ui.actsAs
+
+/** The accounts, of any kind, and the funds that some of them pay for. */
+class InvestmentsData(
+    val portfolio: PortfolioDto,
+    val accounts: List<AccountDto>,
+) {
+    val funds: List<FundDto> get() = portfolio.funds
+    val payingAccounts: List<AccountDto> get() = accounts.filter { it.type == INVESTMENT && !it.archived }
+
+    fun accountOf(fund: FundDto): AccountDto? = accounts.firstOrNull { it.id == fund.accountId }
+}
+
+private const val INVESTMENT = "investment"
+private const val FUND = "?fund="
+private const val PRICES = "?prices="
+private const val SHOWN_ORDERS = 10
+
+/** The page of one fund. */
+fun fundPath(id: String): String = Page.INVESTMENTS.path + FUND + id
+
+/** The page that loads prices from a file, with [fundId] already chosen. */
+fun pricesPath(fundId: String = ""): String = Page.INVESTMENTS.path + PRICES + fundId
+
+/** The funds of the user, the orders they already placed and what they are worth. */
+@Composable
+fun InvestmentsScreen(state: AppState) {
+    var version by remember { mutableIntStateOf(0) }
+    val location = state.location
+    Loaded(
+        state,
+        version,
+        load = {
+            coroutineScope {
+                val portfolio = async { state.api.portfolio() }
+                val accounts = async { state.api.accounts() }
+                InvestmentsData(portfolio.await(), accounts.await())
+            }
+        },
+    ) { data ->
+        val fund = data.funds.firstOrNull { it.id == location.substringAfter(FUND, "") }
+        when {
+            fund != null -> FundScreen(state, fund, data) { version++ }
+            PRICES in location -> PricesScreen(state, data.funds, location.substringAfter(PRICES))
+            else -> Investments(state, data) { version++ }
+        }
+    }
+}
+
+/** A page inside the investments, with the way back to them. */
+@Composable
+fun InvestmentsSubpage(
+    state: AppState,
+    title: String,
+    subtitle: String,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val back = { state.goTo(Page.INVESTMENTS.path) }
+    if (LocalNarrow.current) {
+        CompositionLocalProvider(LocalBack provides back) { PageHeader(title, subtitle, actions) }
+        return
+    }
+    Row(
+        Modifier.actsAs(RowAction("back", LocalTexts.current.back, back)).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        GlyphIcon(Glyph.BACK, 18.dp)
+        CellText(LocalTexts.current.investments, weight = FontWeight.SemiBold, size = 15.sp)
+    }
+    PageHeader(title, subtitle, actions)
+}
+
+@Composable
+private fun Investments(
+    state: AppState,
+    data: InvestmentsData,
+    onChange: () -> Unit,
+) {
+    val texts = LocalTexts.current
+    var ordering by remember { mutableStateOf(false) }
+    var creating by remember { mutableStateOf(false) }
+    var edited by remember { mutableStateOf<OrderDto?>(null) }
+
+    fun close(changed: Boolean) {
+        ordering = false
+        creating = false
+        edited = null
+        if (changed) onChange()
+    }
+    PageHeader(texts.investments, texts.investmentsSubtitle) {
+        if (data.funds.isNotEmpty()) {
+            if (!LocalNarrow.current) {
+                SecondaryButton(texts.loadPrices, { state.goTo(pricesPath()) }, Modifier.testTag("load-prices"))
+            }
+            NewButton(texts.newOrder, texts.newOrderShort, "new-order") { ordering = true }
+        }
+    }
+    when {
+        data.funds.isNotEmpty() -> {
+            SideBySide(
+                2.55f to { ValuePanel(state, data, it) },
+                1f to { WaitingPanel(state, data, it) },
+                sameHeight = true,
+            )
+            FundsPanel(state, data.funds) { creating = true }
+            OrdersPanel(state, data.funds) { edited = it }
+        }
+
+        state.preferences.baseCurrency != "EUR" -> {
+            Panel { EmptyState(texts.noFunds, texts.errorNotInEuros) }
+        }
+
+        data.payingAccounts.isEmpty() -> {
+            Panel {
+                EmptyState(texts.needInvestmentAccount, texts.needInvestmentAccountNote) {
+                    LinkButton(texts.goToAccounts, { state.open(Page.ACCOUNTS) }, "go-accounts")
+                }
+            }
+        }
+
+        else -> {
+            Panel {
+                EmptyState(texts.noFunds, texts.noFundsNote) {
+                    PrimaryButton(texts.newFund, { creating = true }, Modifier.testTag("new-fund"))
+                }
+            }
+        }
+    }
+    if (creating) FundDialog(state, null, data, ::close)
+    if (ordering) OrderDialog(state, null, data.funds.first(), data, ::close)
+    edited?.let { order ->
+        OrderDialog(state, order, data.funds.first { order in it.orders }, data, ::close)
+    }
+}
+
+/** What the funds were worth at the end of each month against what they cost. */
+@Composable
+private fun ValuePanel(
+    state: AppState,
+    data: InvestmentsData,
+    modifier: Modifier,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    val palette = LocalPalette.current
+    val history = data.portfolio.history
+    val held = data.funds.filter { it.costMinor > 0 }
+    val unpriced = held.count { it.valueMinor == null }
+    var pointed by remember(history) { mutableStateOf<Int?>(null) }
+    Panel(modifier, texts.fundsValue, spacing = 8.dp) {
+        val shown = history.getOrNull(pointed ?: history.lastIndex)
+        if (shown == null || (held.isNotEmpty() && unpriced == held.size)) {
+            Heading(texts.noValue, Modifier.testTag("funds-value"), size = 34.sp)
+            Muted(if (held.isEmpty()) texts.noOrdersNote else texts.noValueNote)
+            return@Panel
+        }
+        Column {
+            Heading(
+                formats.money(shown.valueMinor),
+                Modifier.testTag("funds-value"),
+                size = if (LocalNarrow.current) 38.sp else 46.sp,
+            )
+            GainText(shown.valueMinor - shown.costMinor, shown.costMinor, Modifier.testTag("funds-gain"))
+        }
+        val at = pointed
+        val pricedOn = held.mapNotNull { it.priceOn }.minOrNull()
+        when {
+            at != null -> Muted(formats.day(shown.day, state.today))
+            unpriced > 0 -> Muted(texts.countedAtCost(unpriced))
+            pricedOn != null -> Muted(texts.withPriceOf(texts.inSentence(formats.day(pricedOn, state.today))))
+        }
+        AreaChart(
+            history.map { it.valueMinor },
+            palette.positive,
+            "${texts.fundsValue}: " +
+                history.joinToString { "${formats.day(it.day, state.today)} ${formats.money(it.valueMinor)}" },
+            Modifier
+                .padding(top = 8.dp)
+                .then(if (LocalNarrow.current) Modifier.height(200.dp) else Modifier.weight(1f).heightIn(min = 200.dp)),
+            against = history.map { it.costMinor },
+        ) { pointed = it }
+        Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Muted(formats.day(history.first().day, state.today))
+            if (history.size > 1) Muted(formats.day(history.last().day, state.today))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            LegendLine(texts.whatTheyAreWorth, palette.positive, dashed = false)
+            LegendLine(texts.whatTheyCost, palette.textMuted, dashed = true)
+        }
+    }
+}
+
+/** `+24,55 € (+3,15 %) sin vender`, in the color of what it is. */
+@Composable
+fun GainText(
+    gainMinor: Long,
+    costMinor: Long,
+    modifier: Modifier = Modifier,
+) {
+    val formats = LocalFormats.current
+    CellText(
+        LocalTexts.current.unsold(
+            formats.money(gainMinor, signed = true),
+            formats.share(gainMinor, costMinor),
+        ),
+        modifier,
+        color = gainColor(gainMinor),
+        weight = FontWeight.SemiBold,
+        size = 15.sp,
+    )
+}
+
+@Composable
+fun gainColor(gainMinor: Long): Color {
+    val palette = LocalPalette.current
+    return when {
+        gainMinor < 0 -> palette.danger
+        gainMinor > 0 -> palette.positive
+        else -> palette.textMuted
+    }
+}
+
+/** The money of the investment accounts that is not in any fund. */
+@Composable
+private fun WaitingPanel(
+    state: AppState,
+    data: InvestmentsData,
+    modifier: Modifier,
+) {
+    val texts = LocalTexts.current
+    val accounts = data.payingAccounts
+    Panel(modifier, texts.waitingMoney, spacing = 8.dp) {
+        Heading(
+            LocalFormats.current.money(accounts.sumOf { it.balanceMinor }),
+            Modifier.testTag("waiting-money"),
+            size = 28.sp,
+        )
+        Muted(texts.waitingMoneyNote)
+        val path = accounts.singleOrNull()?.let { TransactionQuery(month = null, accountId = it.id).toPath() }
+        Row(Modifier.offset(x = (-8).dp)) {
+            LinkButton(
+                if (path == null) texts.seeAccounts else texts.seeAccount,
+                { state.goTo(path ?: Page.ACCOUNTS.path) },
+                "see-account",
+            )
+        }
+        if (LocalNarrow.current) {
+            SecondaryButton(
+                texts.loadPrices,
+                { state.goTo(pricesPath()) },
+                Modifier.fillMaxWidth().testTag("load-prices"),
+            )
+        }
+    }
+}
+
+@Composable
+private fun FundsPanel(
+    state: AppState,
+    funds: List<FundDto>,
+    onNew: () -> Unit,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    val button: @Composable () -> Unit = {
+        SecondaryButton(texts.newFund, onNew, Modifier.testTag("new-fund"))
+    }
+    Panel(title = texts.funds, action = button, spacing = 4.dp) {
+        funds.forEach { fund ->
+            ListRow(
+                fund.name,
+                if (fund.orders.isEmpty()) {
+                    "${texts.noOrders} · ${fund.isin}"
+                } else {
+                    "${texts.unitsOf(formats.units(fund.units))} · ${fund.isin}"
+                },
+                action = RowAction("fund-${fund.name}", fund.name) { state.goTo(fundPath(fund.id)) },
+                icon = { Disc(Glyph.TREND) },
+            ) {
+                val value = fund.valueMinor
+                Column(horizontalAlignment = Alignment.End) {
+                    RowAmount(value?.let { formats.money(it) } ?: texts.noValue)
+                    if (value != null && fund.costMinor > 0) {
+                        val gain = value - fund.costMinor
+                        CellText(
+                            formats.share(gain, fund.costMinor),
+                            color = gainColor(gain),
+                            weight = FontWeight.SemiBold,
+                        )
+                    }
+                }
+                Chevron()
+            }
+        }
+    }
+}
+
+/** The orders of every fund, the newest first. */
+@Composable
+private fun OrdersPanel(
+    state: AppState,
+    funds: List<FundDto>,
+    onEdit: (OrderDto) -> Unit,
+) {
+    val texts = LocalTexts.current
+    var all by remember { mutableStateOf(false) }
+    val orders = funds.flatMap { fund -> fund.orders.map { fund to it } }.sortedByDescending { it.second.date }
+    val more: @Composable () -> Unit = {
+        if (!all && orders.size > SHOWN_ORDERS) {
+            LinkButton(texts.seeAllOf(orders.size), { all = true }, "all-orders")
+        }
+    }
+    Panel(title = texts.orders, action = more, spacing = 4.dp) {
+        if (orders.isEmpty()) EmptyState(texts.noOrders, texts.noOrdersNote)
+        orders.take(if (all) orders.size else SHOWN_ORDERS).forEach { (fund, order) ->
+            OrderRow(state, order, fund.name.takeIf { funds.size > 1 }, onEdit)
+        }
+    }
+}
+
+@Composable
+private fun OrderRow(
+    state: AppState,
+    order: OrderDto,
+    fundName: String?,
+    onEdit: (OrderDto) -> Unit,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    val name = if (order.side == BUY) texts.purchase else texts.sale
+    val day = formats.day(order.date, state.today)
+    ListRow(
+        listOfNotNull(name, fundName).joinToString(" · "),
+        "$day · ${texts.unitsAt(formats.units(order.units), formats.price(order.price))}",
+        action = RowAction("order-${order.id}", "${texts.edit} $name, $day") { onEdit(order) },
+        icon = { Disc(if (order.side == BUY) Glyph.DOWN else Glyph.UP) },
+    ) {
+        RowAmount(formats.money(if (order.side == BUY) -order.amountMinor else order.amountMinor, signed = true))
+        Chevron()
+    }
+}

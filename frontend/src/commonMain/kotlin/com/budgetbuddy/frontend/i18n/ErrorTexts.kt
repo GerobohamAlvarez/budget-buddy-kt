@@ -39,6 +39,14 @@ fun Texts.error(code: String): String =
         ErrorCodes.UNREADABLE_FILE -> errorUnreadableFile
         ErrorCodes.TOO_MANY_ROWS -> errorTooManyRows
         ErrorCodes.ALREADY_IMPORTED -> errorAlreadyImported
+        ErrorCodes.INVALID_ISIN -> errorIsin
+        ErrorCodes.ISIN_TAKEN -> errorIsinTaken
+        ErrorCodes.NOT_IN_EUROS -> errorNotInEuros
+        ErrorCodes.INVALID_UNITS -> errorUnits
+        ErrorCodes.INVALID_PRICE -> errorPrice
+        ErrorCodes.FUTURE_DATE -> errorFutureDate
+        ErrorCodes.NOT_ENOUGH_UNITS -> errorNotEnoughUnits
+        ErrorCodes.ORDER_REPEATED -> errorOrderRepeated
         ErrorCodes.CONFLICT -> errorConflict
         ErrorCodes.NOT_FOUND -> errorNotFound
         ErrorCodes.INVALID_REQUEST -> errorInvalidRequest

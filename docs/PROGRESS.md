@@ -25,9 +25,9 @@ Estado para retomar el trabajo. Se actualiza al cerrar cada tarea.
   buscar en todos los meses, dividir una compra, comparar con la media y objetivos de ahorro
 - [ ] Etapa 11 — Inversiones (diseño en `INVERSIONES.md`, mockup enlazado en `PLAN.md`)
   - [x] 11a. Importación del banco: T11.1 y T11.2
-  - [ ] 11b. Fondos y órdenes: T11.3 a T11.6
-  - [ ] 11c. Valor liquidativo: T11.7
-  - [ ] 11d. Pantallas y patrimonio: T11.8 a T11.10
-  - [ ] 11e. Ventas del año: T11.11
+  - [x] 11b. Fondos y órdenes: T11.3 a T11.6
+  - [x] 11c. Valor liquidativo: T11.7
+  - [x] 11d. Pantallas y patrimonio: T11.8 a T11.10
+  - [ ] 11e. Ventas del año: T11.11 (falta confirmar la fecha que cuenta para Hacienda)
 
 Después del MVP queda también T10.4 (historial de cambios de una transacción).
