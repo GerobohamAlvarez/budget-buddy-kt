@@ -91,6 +91,7 @@ fun Application.budgetBuddyApi(
                 categoryDeletionRoutes(backend)
                 occurrenceRoutes(backend)
                 transferRoutes(backend)
+                conversionRoutes(backend)
                 recurrenceRoutes(backend)
                 budgetRoutes(backend)
                 savingsGoalRoutes(backend)

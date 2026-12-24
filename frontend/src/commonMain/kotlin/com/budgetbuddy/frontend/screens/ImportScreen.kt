@@ -77,10 +77,16 @@ private const val ROWS_PER_PAGE = 50
 private const val TRANSFER_WITH = "transfer-"
 private val DATE_FORMATS = listOf("dd/MM/yyyy", "MM/dd/yyyy", "yyyy-MM-dd")
 
+/** The value of the option that creates a category. */
+private const val NEW_CATEGORY = "new"
+
 private class ImportOptions(
     val accounts: List<AccountDto>,
-    val categories: List<CategoryDto>,
-)
+    categories: List<CategoryDto>,
+) {
+    /** Grows with those that the user creates here, without losing what is being reviewed. */
+    var categories by mutableStateOf(categories)
+}
 
 @Composable
 fun ImportScreen(state: AppState) {
@@ -189,6 +195,13 @@ private fun Statement(
             rules.forEach { state.createRuleIfNew(it) }
         }
     }
+    var creatingFor by remember { mutableStateOf<Int?>(null) }
+    creatingFor?.let { index ->
+        CategoryDialog(state, null, draft.rows[index].kind, { creatingFor = null }, onCreated = { created ->
+            options.categories = (options.categories + created).sortedBy { it.name.lowercase() }
+            if (created.kind == draft.rows[index].kind) draft = draft.categorize(index, created.id)
+        })
+    }
     imported?.let { count ->
         Panel(Modifier.fillMaxWidth().testTag("import-done")) {
             Text(texts.importDone(count), color = LocalPalette.current.text, fontSize = 15.sp)
@@ -253,7 +266,15 @@ private fun Statement(
         if (!reviews) ColumnsPanel(current, ::map)
         if (draft.rows.isNotEmpty() && (phone || reviews)) {
             val others = options.accounts.filter { it.id != accountId }
-            ReviewPanel(draft, options.categories, others, submission.running, { draft = it }, ::import)
+            ReviewPanel(
+                draft,
+                options.categories,
+                others,
+                submission.running,
+                { creatingFor = it },
+                { draft = it },
+                ::import,
+            )
         }
     }
 }
@@ -352,6 +373,7 @@ private fun ReviewPanel(
     categories: List<CategoryDto>,
     accounts: List<AccountDto>,
     running: Boolean,
+    onCreate: (row: Int) -> Unit,
     onChange: (ImportDraft) -> Unit,
     onImport: (createRules: Boolean) -> Unit,
 ) {
@@ -359,23 +381,30 @@ private fun ReviewPanel(
     val narrow = LocalNarrow.current
     var createRules by remember { mutableStateOf(true) }
     var page by remember { mutableIntStateOf(0) }
-    val pages = (draft.rows.size - 1) / ROWS_PER_PAGE + 1
-    val shown =
-        draft.rows.indices
-            .drop(page.coerceAtMost(pages - 1) * ROWS_PER_PAGE)
-            .take(ROWS_PER_PAGE)
+    var onlyMissing by remember { mutableStateOf(false) }
+    val missing = draft.rows.indices.filter { draft.rows[it].isMissing }
+    // Once each one has its category, all of them are back.
+    val listed = if (onlyMissing && missing.isNotEmpty()) missing else draft.rows.indices.toList()
+    val pages = (listed.size - 1) / ROWS_PER_PAGE + 1
+    val current = page.coerceAtMost(pages - 1)
+    val shown = listed.drop(current * ROWS_PER_PAGE).take(ROWS_PER_PAGE)
+
+    fun show(missingOnes: Boolean) {
+        onlyMissing = missingOnes
+        page = 0
+    }
     Panel(Modifier.fillsPage(), texts.stepReview) {
         Muted(texts.importCounts(draft.rows.size, draft.duplicated, draft.missing), Modifier.testTag("import-counts"))
         if (narrow) {
-            ReviewList(draft, shown, categories, accounts, onChange)
+            ReviewList(draft, shown, categories, accounts, onCreate, onChange)
         } else {
-            ReviewTable(draft, shown, categories, accounts, onChange, Modifier.weight(1f))
+            ReviewTable(draft, shown, categories, accounts, onCreate, onChange, Modifier.weight(1f))
         }
         if (pages > 1) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton(texts.previous, { page-- }, Modifier.testTag("previous-page"), enabled = page > 0)
-                Muted("${page + 1} / $pages")
-                SecondaryButton(texts.next, { page++ }, Modifier.testTag("next-page"), enabled = page < pages - 1)
+                SecondaryButton(texts.previous, { page = current - 1 }, Modifier.testTag("previous-page"), current > 0)
+                Muted("${current + 1} / $pages")
+                SecondaryButton(texts.next, { page = current + 1 }, Modifier.testTag("next-page"), current < pages - 1)
             }
         }
         SideBySide(
@@ -399,6 +428,11 @@ private fun ReviewPanel(
                             texts.categorizeFirst(draft.missing),
                             Modifier.testTag("missing"),
                             color = LocalPalette.current.warning,
+                        )
+                        LinkButton(
+                            if (onlyMissing) texts.seeAllRows else texts.seeMissing,
+                            { show(!onlyMissing) },
+                            "see-missing",
                         )
                     }
                 }
@@ -424,14 +458,15 @@ private fun ReviewList(
     shown: List<Int>,
     categories: List<CategoryDto>,
     accounts: List<AccountDto>,
+    onCreate: (row: Int) -> Unit,
     onChange: (ImportDraft) -> Unit,
 ) {
     val texts = LocalTexts.current
-    val (missing, rest) = shown.partition { draft.rows[it].run { included && !settled } }
+    val (missing, rest) = shown.partition { draft.rows[it].isMissing }
     if (missing.isNotEmpty()) CellText(texts.missingTitle(missing.size), weight = FontWeight.Bold, size = 17.sp)
-    missing.forEach { key(it) { ReviewRow(draft, it, categories, accounts, onChange) } }
+    missing.forEach { key(it) { ReviewRow(draft, it, categories, accounts, onCreate, onChange) } }
     if (missing.isNotEmpty() && rest.isNotEmpty()) CellText(texts.theRest, weight = FontWeight.Bold, size = 17.sp)
-    rest.forEach { key(it) { ReviewRow(draft, it, categories, accounts, onChange) } }
+    rest.forEach { key(it) { ReviewRow(draft, it, categories, accounts, onCreate, onChange) } }
 }
 
 @Composable
@@ -440,6 +475,7 @@ private fun ReviewRow(
     index: Int,
     categories: List<CategoryDto>,
     accounts: List<AccountDto>,
+    onCreate: (row: Int) -> Unit,
     onChange: (ImportDraft) -> Unit,
 ) {
     val item = draft.rows[index]
@@ -459,7 +495,7 @@ private fun ReviewRow(
             }
             Muted(item.row.date?.let(LocalFormats.current::date) ?: "—", size = 13.sp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TargetChoice(draft, index, categories, accounts, onChange, Modifier.weight(1f, fill = false))
+                TargetChoice(draft, index, categories, accounts, onCreate, onChange, Modifier.weight(1f, fill = false))
                 if (item.settled || !item.readable || item.maybeRepeated) RowState(item)
             }
         }
@@ -472,6 +508,7 @@ private fun ReviewTable(
     shown: List<Int>,
     categories: List<CategoryDto>,
     accounts: List<AccountDto>,
+    onCreate: (row: Int) -> Unit,
     onChange: (ImportDraft) -> Unit,
     modifier: Modifier,
 ) {
@@ -494,7 +531,7 @@ private fun ReviewTable(
             0 -> IncludeCheck(draft, index, onChange)
             1 -> CellText(item.row.date?.let(formats::date) ?: "—", color = palette.textMuted, lines = 1)
             2 -> CellText(item.row.description, color = color, weight = FontWeight.SemiBold)
-            3 -> TargetChoice(draft, index, categories, accounts, onChange)
+            3 -> TargetChoice(draft, index, categories, accounts, onCreate, onChange)
             4 -> RowState(item)
             else -> DraftAmount(item)
         }
@@ -517,6 +554,7 @@ private fun TargetChoice(
     index: Int,
     categories: List<CategoryDto>,
     accounts: List<AccountDto>,
+    onCreate: (row: Int) -> Unit,
     onChange: (ImportDraft) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -525,7 +563,7 @@ private fun TargetChoice(
     if (!item.readable) return
     SelectField(
         "${texts.category} ${item.row.description}",
-        listOf<Pair<String?, String>>(null to texts.chooseCategory) +
+        listOf<Pair<String?, String>>(null to texts.chooseCategory, NEW_CATEGORY to texts.createCategoryHere) +
             categories.filter { it.kind == item.kind }.map { it.id to it.name } +
             accounts.map {
                 "$TRANSFER_WITH${it.id}" to
@@ -534,7 +572,11 @@ private fun TargetChoice(
         item.categoryId ?: item.transferAccountId?.let { "$TRANSFER_WITH$it" },
         { chosen ->
             val account = chosen?.takeIf { it.startsWith(TRANSFER_WITH) }?.removePrefix(TRANSFER_WITH)
-            onChange(if (account == null) draft.categorize(index, chosen) else draft.transfer(index, account))
+            when {
+                chosen == NEW_CATEGORY -> onCreate(index)
+                account != null -> onChange(draft.transfer(index, account))
+                else -> onChange(draft.categorize(index, chosen))
+            }
         },
         "category-$index",
         modifier,

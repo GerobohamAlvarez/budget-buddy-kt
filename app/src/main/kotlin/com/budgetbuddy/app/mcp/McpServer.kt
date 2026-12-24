@@ -32,6 +32,11 @@ import com.budgetbuddy.api.ErrorDto
 import com.budgetbuddy.app.Backend
 import com.budgetbuddy.app.http.ApiError
 import com.budgetbuddy.app.mcp.tools.categorizeTransaction
+import com.budgetbuddy.app.mcp.tools.categorizeTransactions
+import com.budgetbuddy.app.mcp.tools.convertTransaction
+import com.budgetbuddy.app.mcp.tools.createCategory
+import com.budgetbuddy.app.mcp.tools.createRule
+import com.budgetbuddy.app.mcp.tools.createTransfer
 import com.budgetbuddy.app.mcp.tools.getBudgetStatus
 import com.budgetbuddy.app.mcp.tools.getForecast
 import com.budgetbuddy.app.mcp.tools.getHoldings
@@ -39,10 +44,13 @@ import com.budgetbuddy.app.mcp.tools.getMonthlySummary
 import com.budgetbuddy.app.mcp.tools.getSpendingByCategory
 import com.budgetbuddy.app.mcp.tools.listAccounts
 import com.budgetbuddy.app.mcp.tools.listCategories
+import com.budgetbuddy.app.mcp.tools.listRules
 import com.budgetbuddy.app.mcp.tools.listTransactions
 import com.budgetbuddy.app.mcp.tools.markRecurringPaid
 import com.budgetbuddy.app.mcp.tools.recordExpense
 import com.budgetbuddy.app.mcp.tools.recordIncome
+import com.budgetbuddy.app.mcp.tools.setOpeningBalance
+import com.budgetbuddy.app.mcp.tools.updateTransfer
 import com.budgetbuddy.identity.application.port.AccessTokenRecord
 import com.budgetbuddy.identity.application.query.VerifyAccessTokenQuery
 import com.budgetbuddy.identity.events.AccessScope
@@ -63,6 +71,14 @@ val MCP_TOOLS: List<McpTool> =
         recordIncome,
         categorizeTransaction,
         markRecurringPaid,
+        categorizeTransactions,
+        convertTransaction,
+        createTransfer,
+        updateTransfer,
+        createCategory,
+        listRules,
+        createRule,
+        setOpeningBalance,
     )
 
 private const val PATH = "/mcp"

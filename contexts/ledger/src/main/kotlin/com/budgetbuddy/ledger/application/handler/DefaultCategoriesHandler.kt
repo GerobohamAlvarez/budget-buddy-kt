@@ -46,9 +46,13 @@ internal class DefaultCategory(
                 DefaultCategory("Ocio", "Leisure", "#7C3AED", CategoryIcon.LEISURE),
                 DefaultCategory("Salud", "Health", "#0F766E", CategoryIcon.HEALTH),
                 DefaultCategory("Ropa", "Clothes", "#8A5A2B", CategoryIcon.CLOTHES),
+                DefaultCategory("Suscripciones", "Subscriptions", "#E0A030", CategoryIcon.SCREEN),
+                DefaultCategory("Viajes", "Travel", "#B54708", CategoryIcon.TRAVEL),
+                DefaultCategory("Formación", "Education", "#B91C1C", CategoryIcon.EDUCATION),
                 DefaultCategory("Otros gastos", "Other expenses", "#6B7280", CategoryIcon.OTHER),
                 DefaultCategory("Salario", "Salary", "#15803D", CategoryIcon.WORK, TransactionKind.INCOME),
                 DefaultCategory("Reembolsos", "Refunds", "#2E9BC9", CategoryIcon.REFUND, TransactionKind.INCOME),
+                DefaultCategory("Intereses", "Interest", "#E0A030", CategoryIcon.OTHER, TransactionKind.INCOME),
                 DefaultCategory(
                     "Otros ingresos",
                     "Other income",

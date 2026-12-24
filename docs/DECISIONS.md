@@ -53,10 +53,19 @@ Sustituye al aspecto de la maqueta del plan; la estructura y los textos siguen s
 
 - El signo sale del tipo de la categoría: los importes se guardan siempre positivos.
 - La moneda base se bloquea con la primera transacción; las transferencias no la bloquean.
+- El saldo inicial se corrige editando la cuenta, no al importar: cambia el saldo y el patrimonio de todos los meses. El
+  día de apertura no cambia, y una cuenta archivada tampoco.
+- Convertir una transacción en transferencia, o al revés, borra una y crea la otra con otro id. La nueva hereda la línea
+  del extracto, y la línea cuenta una sola vez, así que volver a importar el mismo fichero la sigue reconociendo. Una
+  pendiente se confirma antes, porque una transferencia nunca está pendiente.
+- Al cambiar la categoría de un movimiento, la app ofrece cambiar los demás con la misma descripción y crear la regla.
+  No lo hace sola.
+- Un asistente puede ordenar (categorías, reglas, transferencias, saldo inicial), pero sigue sin poder borrar.
+  `categorize_transactions` admite `dryRun` para enseñar antes qué cambiaría.
 - Qué día es «hoy» lo decide la zona horaria del servidor (`TZ`, por defecto `Europe/Madrid`).
 - Una cuenta solo se archiva con saldo cero y sin recurrentes activas ni pendientes. Mientras está archivada, sus
   transacciones y transferencias no cambian.
-- Al registrarse se crean 10 categorías en el idioma del usuario, con un event handler sobre `UserRegistered`. La
+- Al registrarse se crean 14 categorías en el idioma del usuario, con un event handler sobre `UserRegistered`. La
   maqueta además creaba una cuenta «Banco»; manda el plan: solo categorías.
 - Borrar una categoría mueve sus transacciones, recurrentes y reglas a otra del mismo tipo.
 

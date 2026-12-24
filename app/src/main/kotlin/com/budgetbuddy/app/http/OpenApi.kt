@@ -41,6 +41,7 @@ import com.budgetbuddy.api.NameRequest
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
 import com.budgetbuddy.api.NewTokenRequest
+import com.budgetbuddy.api.OpeningBalanceRequest
 import com.budgetbuddy.api.OrderRequest
 import com.budgetbuddy.api.PasswordRequest
 import com.budgetbuddy.api.PortfolioDto
@@ -53,6 +54,7 @@ import com.budgetbuddy.api.ReassignRequest
 import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.RecurrenceRequest
 import com.budgetbuddy.api.RegisterRequest
+import com.budgetbuddy.api.RuleCategoryRequest
 import com.budgetbuddy.api.RuleDto
 import com.budgetbuddy.api.RuleMatchesDto
 import com.budgetbuddy.api.RuleRequest
@@ -137,6 +139,12 @@ private val endpoints =
             Endpoint(Get, "/accounts", "Accounts with their balance", response = listOfSchema<AccountDto>()),
             Endpoint(Post, "/accounts", "Opens an account", schema<NewAccountRequest>(), schema<CreatedDto>()),
             Endpoint(Put, "/accounts/{id}/name", "Renames an account", schema<NameRequest>()),
+            Endpoint(
+                Put,
+                "/accounts/{id}/opening-balance",
+                "Corrects what an account had before its first transaction",
+                schema<OpeningBalanceRequest>(),
+            ),
             Endpoint(Post, "/accounts/{id}/archive", "Archives an account with a zero balance"),
             Endpoint(Post, "/accounts/{id}/restore", "Restores an archived account"),
             Endpoint(Get, "/categories", "Categories", response = listOfSchema<CategoryDto>(), query = listOf("kind")),
@@ -202,6 +210,20 @@ private val endpoints =
             Endpoint(Put, "/transfers/{id}", "Changes a transfer", schema<TransferRequest>()),
             Endpoint(Delete, "/transfers/{id}", "Deletes a transfer"),
             Endpoint(Post, "/transfers/{id}/restore", "Undoes that a transfer was deleted"),
+            Endpoint(
+                Post,
+                "/transactions/{id}/transfer",
+                "Converts a transaction to a transfer, with another id",
+                schema<TransferRequest>(),
+                schema<CreatedDto>(),
+            ),
+            Endpoint(
+                Post,
+                "/transfers/{id}/transaction",
+                "Converts a transfer to a transaction, with another id",
+                schema<TransactionRequest>(),
+                schema<CreatedDto>(),
+            ),
             Endpoint(Get, "/recurrences", "Recurring transactions", response = listOfSchema<RecurrenceDto>()),
             Endpoint(
                 Post,
@@ -286,6 +308,7 @@ private val endpoints =
                 "How many stored transactions the rule would change",
                 response = schema<RuleMatchesDto>(),
             ),
+            Endpoint(Put, "/rules/{id}/category", "Changes the category of a rule", schema<RuleCategoryRequest>()),
             Endpoint(Post, "/rules/{id}/apply", "Applies the rule to the stored transactions"),
             Endpoint(Delete, "/rules/{id}", "Deletes a rule"),
             Endpoint(

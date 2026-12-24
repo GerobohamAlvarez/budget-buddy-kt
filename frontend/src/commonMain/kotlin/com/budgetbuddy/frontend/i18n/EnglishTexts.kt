@@ -573,6 +573,23 @@ object EnglishTexts : Texts {
 
     override fun applyRule(category: String): String = "Move to $category"
 
+    override fun balanceWithOpening(balance: String): String =
+        "With that opening balance, today it would have $balance."
+
+    override val errorStillPending = "Confirm it before making it a transfer."
+    override val becomesTransfer = "Once saved it is a transfer: it no longer counts as an expense or income."
+    override val stopsBeingTransfer = "Once saved it is no longer a transfer: it counts as an expense or income."
+    override val alikeTitle = "Change the others too?"
+    override val alikeSaved = "The one you edited is already saved."
+    override val alikeRule = "Use that category in what I import next"
+    override val stopEditing = "Stop editing"
+    override val createCategoryHere = "+ New category"
+    override val seeMissing = "See only those missing"
+    override val seeAllRows = "See every row"
+
+    override fun bringMoney(amount: String): String = "Also record a transfer of $amount from"
+
+    override val dontBringMoney = "Do not record it"
     override val duplicate = "Duplicate with the date of today"
     override val searchEverywhere = "Search in every month"
     override val split = "Divide between several categories"
@@ -855,7 +872,8 @@ object EnglishTexts : Texts {
     override val assistant = "Assistant"
     override val connectClaudeCode = "To connect Claude Code, paste this in a terminal:"
     override val connectClaudeDesktop =
-        "To connect Claude Desktop, add this to its claude_desktop_config.json file. It needs Node.js."
+        "To connect Claude Desktop, add this to its claude_desktop_config.json file. It needs Node.js " +
+            "installed; Claude Code and Codex do not."
     override val connectCodex =
         "To connect Codex, add this at the end of .codex\\config.toml, in your user folder, and open it again:"
     override val connectOpen = "Budget Buddy has to be open, even if only next to the clock."

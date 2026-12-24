@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test
 import com.budgetbuddy.api.BudgetBuddyClient
 import com.budgetbuddy.api.DayTotalDto
 import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.api.ImportRequest
+import com.budgetbuddy.api.ImportRowDto
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
 import com.budgetbuddy.api.NewTokenRequest
@@ -322,5 +324,91 @@ class LedgerApiTest : ApiTest() {
             )
             Backend(backend.config, database, Clock.systemUTC()).start()
             assertEquals(before, everything())
+        }
+
+    @Test
+    fun `the opening balance is corrected in the balance and in the net worth`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            ana.changeOpeningBalance(ledger.bank, -2_500)
+            assertEquals(
+                listOf(-2_500L, -2_500L),
+                ana.accounts().single().run { listOf(balanceMinor, openingBalanceMinor) },
+            )
+            assertEquals(-2_500, ana.evolution().last().netWorthMinor)
+            assertError(HttpStatusCode.UnprocessableEntity, ErrorCodes.INVALID_AMOUNT) {
+                ana.changeOpeningBalance(ledger.bank, Long.MAX_VALUE)
+            }
+            ana.changeOpeningBalance(ledger.bank, 0)
+            ana.archiveAccount(ledger.bank)
+            assertError(HttpStatusCode.Conflict, ErrorCodes.ACCOUNT_ARCHIVED) {
+                ana.changeOpeningBalance(ledger.bank, 1)
+            }
+        }
+
+    @Test
+    fun `what was imported as an expense becomes a transfer and back, and is not imported again`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            val savings = ana.openAccount(NewAccountRequest("Savings", "savings", 0))
+            val row = ImportRowDto("2026-01-15", "To savings", -4_000, ledger.food)
+            ana.importTransactions(ImportRequest(ledger.bank, listOf(row)))
+            val csv = "Date,Description,Amount\n15/01/2026,To savings,\"-40.00\"\n15/01/2026,To savings,\"-40.00\"\n"
+            val statement = StatementRequest(ledger.bank, Base64.getEncoder().encodeToString(csv.toByteArray()))
+
+            suspend fun duplicated() = ana.previewStatement(statement).rows.map { it.duplicated }
+            assertEquals(listOf(true, false), duplicated())
+            val expense =
+                ana
+                    .transactions()
+                    .items
+                    .single()
+                    .id
+            val details = TransferRequest(ledger.bank, savings, 4_000, "2026-01-15", "To savings")
+            val transfer = ana.convertToTransfer(expense, details)
+            assertEquals(
+                listOf("transfer", "imported"),
+                ana
+                    .transactions()
+                    .items
+                    .single()
+                    .run { listOf(kind, origin) },
+            )
+            assertEquals(listOf(6_000L, 4_000L), ana.accounts().map { it.balanceMinor })
+            assertEquals(listOf(true, false), duplicated())
+            assertError(HttpStatusCode.NotFound, ErrorCodes.NOT_FOUND) { ana.convertToTransfer(expense, details) }
+            val eva = signedIn("eva").ledger()
+            assertError(HttpStatusCode.NotFound, ErrorCodes.NOT_FOUND) {
+                eva.user.convertToTransaction(transfer, eva.request(4_000))
+            }
+            ana.convertToTransaction(transfer, ledger.request(4_000, description = "To savings"))
+            assertEquals(
+                listOf("expense", "imported"),
+                ana
+                    .transactions()
+                    .items
+                    .single()
+                    .run { listOf(kind, origin) },
+            )
+            assertEquals(listOf(6_000L, 0L), ana.accounts().map { it.balanceMinor })
+            assertEquals(listOf(true, false), duplicated())
+        }
+
+    @Test
+    fun `a rule changes its category without changing what is there`() =
+        api {
+            val ledger = signedIn("ana").ledger()
+            val ana = ledger.user
+            val home = ana.createCategory(NewCategoryRequest("Home", "expense", "#1F5AA6"))
+            ana.recordTransaction(ledger.request(100, description = "Ikea"))
+            val rule = ana.createRule(RuleRequest("ikea", ledger.food))
+            ana.changeRuleCategory(rule, home)
+            assertEquals(home, ana.rules().single().categoryId)
+            assertEquals(1, ana.ruleMatches(rule))
+            assertError(HttpStatusCode.UnprocessableEntity, ErrorCodes.CATEGORY_NOT_FOUND) {
+                ana.changeRuleCategory(rule, "none")
+            }
         }
 }

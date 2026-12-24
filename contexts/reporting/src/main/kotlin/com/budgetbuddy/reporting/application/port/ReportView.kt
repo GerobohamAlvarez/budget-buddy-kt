@@ -4,6 +4,7 @@ import java.time.YearMonth
 
 import com.budgetbuddy.ledger.events.AccountOpened
 import com.budgetbuddy.ledger.events.CategoryId
+import com.budgetbuddy.ledger.events.OpeningBalanceChanged
 import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.sharedkernel.domain.UserId
 
@@ -44,6 +45,8 @@ interface ReportView {
     suspend fun clearTotals()
 
     suspend fun addOpening(event: AccountOpened)
+
+    suspend fun changeOpening(event: OpeningBalanceChanged)
 
     suspend fun clearOpenings()
 

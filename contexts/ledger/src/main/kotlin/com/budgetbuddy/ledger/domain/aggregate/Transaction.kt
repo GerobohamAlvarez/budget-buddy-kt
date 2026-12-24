@@ -14,6 +14,7 @@ import com.budgetbuddy.ledger.events.TransactionRecorded
 import com.budgetbuddy.ledger.events.TransactionRestored
 import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.ledger.events.TransactionUpdated
+import com.budgetbuddy.ledger.events.TransferId
 import com.budgetbuddy.sharedkernel.domain.AggregateRoot
 import com.budgetbuddy.sharedkernel.domain.Outcome
 import com.budgetbuddy.sharedkernel.domain.UserId
@@ -27,6 +28,10 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
     lateinit var userId: UserId
         private set
     lateinit var details: TransactionDetails
+        private set
+
+    /** Where it was imported from, if it was. */
+    var statementLine: StatementLine? = null
         private set
     private lateinit var origin: TransactionOrigin
     private var splitFrom: TransactionId? = null
@@ -42,11 +47,21 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
             recurrenceId: RecurrenceId? = null,
             splitFrom: TransactionId? = null,
             statementLine: StatementLine? = null,
+            replaced: TransferId? = null,
         ): Outcome<TransactionError, Transaction> =
             valid(details).map { validDetails ->
                 val transaction = Transaction()
                 transaction.record(
-                    TransactionRecorded(id, userId, validDetails, origin, recurrenceId, splitFrom, statementLine),
+                    TransactionRecorded(
+                        id,
+                        userId,
+                        validDetails,
+                        origin,
+                        recurrenceId,
+                        splitFrom,
+                        statementLine,
+                        replaced,
+                    ),
                 )
                 transaction
             }
@@ -88,6 +103,14 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
             Outcome.Failure(TransactionError.NotFound)
         } else {
             record(partId, userId, partDetails.copy(status = details.status), origin, splitFrom = splitFrom ?: id)
+        }
+
+    /** It was money between two accounts: it goes away, and a transfer takes its place. */
+    fun giveWay(): Outcome<TransactionError, Unit> =
+        if (!deleted && details.status == TransactionStatus.PENDING) {
+            Outcome.Failure(TransactionError.StillPending)
+        } else {
+            delete()
         }
 
     /** From now on it counts in balances and reports. */
@@ -137,6 +160,7 @@ class Transaction private constructor() : AggregateRoot<TransactionId, Transacti
                 details = event.details
                 origin = event.origin
                 splitFrom = event.splitFrom
+                statementLine = event.statementLine
                 wasPending = event.details.status == TransactionStatus.PENDING
             }
 

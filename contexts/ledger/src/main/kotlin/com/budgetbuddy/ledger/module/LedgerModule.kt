@@ -8,6 +8,10 @@ import com.budgetbuddy.ledger.application.handler.ArchiveAccountHandler
 import com.budgetbuddy.ledger.application.handler.CategoryProjectionHandler
 import com.budgetbuddy.ledger.application.handler.ChangeCategoryColorHandler
 import com.budgetbuddy.ledger.application.handler.ChangeCategoryIconHandler
+import com.budgetbuddy.ledger.application.handler.ChangeOpeningBalanceHandler
+import com.budgetbuddy.ledger.application.handler.ChangeRuleCategoryHandler
+import com.budgetbuddy.ledger.application.handler.ConvertTransactionHandler
+import com.budgetbuddy.ledger.application.handler.ConvertTransferHandler
 import com.budgetbuddy.ledger.application.handler.CountRuleMatchesHandler
 import com.budgetbuddy.ledger.application.handler.CountTransactionsHandler
 import com.budgetbuddy.ledger.application.handler.CreateCategoryHandler
@@ -20,6 +24,7 @@ import com.budgetbuddy.ledger.application.handler.DeleteTransactionHandler
 import com.budgetbuddy.ledger.application.handler.DeleteTransferHandler
 import com.budgetbuddy.ledger.application.handler.ExportMovementsHandler
 import com.budgetbuddy.ledger.application.handler.FindTransactionHandler
+import com.budgetbuddy.ledger.application.handler.FindTransferHandler
 import com.budgetbuddy.ledger.application.handler.GenerateDueOccurrencesHandler
 import com.budgetbuddy.ledger.application.handler.ImportTransactionsHandler
 import com.budgetbuddy.ledger.application.handler.ListAccountsHandler
@@ -144,6 +149,10 @@ class LedgerModule(
             ApplyRuleHandler(ruleRepository, transactionRepository, ruleMatches),
             SplitTransactionHandler(transactionRepository, accountRepository, transactionDetails, purchaseSplitter),
             RecordSplitHandler(transactionRepository, transactionDetails, purchaseSplitter),
+            ChangeOpeningBalanceHandler(accountRepository),
+            ConvertTransactionHandler(transactionRepository, transferRepository, accountRepository),
+            ConvertTransferHandler(transferRepository, transactionRepository, accountRepository, transactionDetails),
+            ChangeRuleCategoryHandler(ruleRepository, categoryRepository),
             // kordon:command-handlers
         )
     override val queryHandlers: List<QueryHandler<*, *>> =
@@ -159,6 +168,7 @@ class LedgerModule(
             ListRulesHandler(ruleView),
             ReviewStatementHandler(view, ruleView),
             CountRuleMatchesHandler(ruleMatches),
+            FindTransferHandler(view),
             // kordon:query-handlers
         )
     override val eventHandlers: List<EventHandler<*>> =

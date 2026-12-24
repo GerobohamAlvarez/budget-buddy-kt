@@ -33,6 +33,8 @@ data class TransactionRecorded(
     @Contextual val splitFrom: TransactionId? = null,
     /** Where it was imported from; null if it was not, or before this was kept. */
     val statementLine: StatementLine? = null,
+    /** The transfer that it was before, if the user converted it. */
+    @Contextual val replaced: TransferId? = null,
 ) : TransactionEvent
 
 @Serializable

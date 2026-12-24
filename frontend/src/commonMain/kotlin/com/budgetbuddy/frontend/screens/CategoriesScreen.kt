@@ -127,11 +127,12 @@ private fun CategoryPanel(
 
 /** Creates a category, or changes [category]. */
 @Composable
-private fun CategoryDialog(
+internal fun CategoryDialog(
     state: AppState,
     category: CategoryDto?,
     initialKind: String,
     onClose: (changed: Boolean) -> Unit,
+    onCreated: (CategoryDto) -> Unit = {},
     onDelete: (() -> Unit)? = null,
 ) {
     val texts = LocalTexts.current
@@ -150,7 +151,8 @@ private fun CategoryDialog(
         if (name.isBlank()) return
         submission.run(Notice(texts.saved)) {
             if (category == null) {
-                state.api.createCategory(NewCategoryRequest(name, kind, color, icon))
+                val id = state.api.createCategory(NewCategoryRequest(name, kind, color, icon))
+                onCreated(CategoryDto(id, name.trim(), kind, color, icon = icon))
             } else {
                 if (name != category.name) state.api.renameCategory(category.id, name)
                 if (color != category.color) state.api.changeCategoryColor(category.id, color)

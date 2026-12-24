@@ -14,7 +14,6 @@ import com.budgetbuddy.ledger.application.query.ReviewedRow
 import com.budgetbuddy.ledger.domain.aggregate.Transaction
 import com.budgetbuddy.ledger.domain.aggregate.TransactionError
 import com.budgetbuddy.ledger.domain.aggregate.Transfer
-import com.budgetbuddy.ledger.domain.aggregate.TransferError
 import com.budgetbuddy.ledger.domain.repository.AccountRepository
 import com.budgetbuddy.ledger.domain.repository.TransactionRepository
 import com.budgetbuddy.ledger.domain.repository.TransferRepository
@@ -181,21 +180,10 @@ class ImportTransactionsHandler(
                 line.date,
                 line.description,
             )
-        accounts.problemWith(userId, details)?.let { return Outcome.Failure(it.ofLine()) }
+        accounts.problemWith(userId, details)?.let { return Outcome.Failure(it.ofTransaction()) }
         return when (val outcome = Transfer.record(target.transferId, userId, details, line)) {
             is Outcome.Success -> outcome
-            is Outcome.Failure -> Outcome.Failure(outcome.error.ofLine())
+            is Outcome.Failure -> Outcome.Failure(outcome.error.ofTransaction())
         }
     }
-
-    private fun TransferError.ofLine(): TransactionError =
-        when (this) {
-            TransferError.NotFound -> TransactionError.NotFound
-            TransferError.AlreadyExists -> TransactionError.AlreadyExists
-            TransferError.AccountNotFound -> TransactionError.AccountNotFound
-            TransferError.AccountArchived -> TransactionError.AccountArchived
-            TransferError.SameAccount -> TransactionError.SameAccount
-            TransferError.InvalidAmount -> TransactionError.InvalidAmount
-            TransferError.InvalidDescription -> TransactionError.InvalidDescription
-        }
 }

@@ -24,7 +24,9 @@ import com.budgetbuddy.api.DayTotalDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
+import com.budgetbuddy.api.OpeningBalanceRequest
 import com.budgetbuddy.api.ReassignRequest
+import com.budgetbuddy.api.RuleCategoryRequest
 import com.budgetbuddy.api.RuleDto
 import com.budgetbuddy.api.SplitDto
 import com.budgetbuddy.api.SplitPartDto
@@ -32,6 +34,7 @@ import com.budgetbuddy.api.SplitRequest
 import com.budgetbuddy.api.TransactionDto
 import com.budgetbuddy.api.TransactionPageDto
 import com.budgetbuddy.api.TransactionRequest
+import com.budgetbuddy.api.TransferRequest
 
 @OptIn(ExperimentalTestApi::class)
 class LedgerScreensTest {
@@ -42,6 +45,8 @@ class LedgerScreensTest {
     private var categories = listOf(food, salary, CategoryDto("leisure", "Ocio", "expense", "#1F5AA6"))
     private var transactions =
         listOf(TransactionDto("t1", "bank", "Banco", food, 6_420, "2026-12-22", "Mercadona", "expense"))
+
+    private inline fun <reified T> FakeServer.body(route: String): T = ApiJson.decodeFromString(sent(route).last().body)
 
     private fun server(location: String) =
         FakeServer(
@@ -369,5 +374,77 @@ class LedgerScreensTest {
             waitUntil { onAllNodesWithTag("dialog-body").fetchSemanticsNodes().isEmpty() }
             // It is over the page the user had.
             onNodeWithTag("net-worth").assertExists()
+        }
+
+    @Test
+    fun `the opening balance is changed in the account`() =
+        onComputer {
+            accounts = listOf(AccountDto("visa", "Visa", "card", -5_000, openingBalanceMinor = -2_000))
+            val server = server("/accounts")
+            server.answers["PUT /api/accounts/visa/opening-balance"] = { "" }
+            setContent { App(server.platform) }
+            click("edit-Visa")
+            waitForTag("account-balance")
+            onNodeWithTag("account-balance").assertTextEquals("−20,00")
+            onNodeWithTag("account-balance").performTextReplacement("mucho")
+            click("dialog-submit")
+            onNodeWithTag("account-balance-error").assertExists()
+            onNodeWithTag("account-balance").performTextReplacement("100")
+            onNodeWithTag("opening-note").assertTextEquals("Con ese saldo inicial, hoy tendría 70,00 €.")
+            click("dialog-submit")
+            waitForText("Guardado")
+            assertEquals(OpeningBalanceRequest(10_000), server.body("PUT /api/accounts/visa/opening-balance"))
+            assertEquals(0, server.sent("PUT /api/accounts/visa/name").size)
+        }
+
+    @Test
+    fun `an expense becomes a transfer, and a transfer an income of the account it reached`() =
+        onComputer {
+            transactions = transactions +
+                TransactionDto("t4", "bank", "Banco", null, 900, "2026-12-22", "Hucha", "transfer", "visa", "Visa")
+            val server = server("/transactions")
+            server.answers["POST /api/transactions/t1/transfer"] = { json(CreatedDto("new")) }
+            server.answers["POST /api/transfers/t4/transaction"] = { json(CreatedDto("new")) }
+            setContent { App(server.platform) }
+            click("edit-Mercadona")
+            onNodeWithTag("converts").assertDoesNotExist()
+            click("kind-transfer")
+            onNodeWithTag("converts").assertExists()
+            click("dialog-submit")
+            waitUntil { server.sent("POST /api/transactions/t1/transfer").isNotEmpty() }
+            assertEquals(
+                TransferRequest("bank", "visa", 6_420, "2026-12-22", "Mercadona"),
+                server.body("POST /api/transactions/t1/transfer"),
+            )
+            click("edit-Hucha")
+            click("kind-income")
+            choose("category", "salary")
+            click("dialog-submit")
+            waitUntil { server.sent("POST /api/transfers/t4/transaction").isNotEmpty() }
+            assertEquals(
+                TransactionRequest("visa", "salary", 900, "2026-12-22", "Hucha"),
+                server.body("POST /api/transfers/t4/transaction"),
+            )
+        }
+
+    @Test
+    fun `changing a category offers to change the others of the same shop, and the rule`() =
+        onComputer {
+            transactions = transactions +
+                TransactionDto("t2", "bank", "Banco", food, 900, "2026-12-20", "Mercadona 12", "expense")
+            val server = server("/transactions")
+            server.answers["GET /api/rules"] = { json(listOf(RuleDto("r", "mercadona", "food"))) }
+            server.answers["PUT /api/rules/r/category"] = { "" }
+            server.answers["POST /api/transactions/category"] = { "" }
+            setContent { App(server.platform) }
+            click("edit-Mercadona")
+            choose("category", "leisure")
+            click("dialog-submit")
+            waitForText("¿Cambiar también las demás?")
+            assertEquals(1, server.sent("PUT /api/transactions/t1").size)
+            click("dialog-submit")
+            waitUntil { server.sent("POST /api/transactions/category").isNotEmpty() }
+            assertEquals(ReassignRequest(listOf("t2"), "leisure"), server.body("POST /api/transactions/category"))
+            assertEquals(RuleCategoryRequest("leisure"), server.body("PUT /api/rules/r/category"))
         }
 }

@@ -6,6 +6,7 @@ import kotlin.test.assertEquals
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasText
@@ -42,6 +43,7 @@ import com.budgetbuddy.api.PasswordRequest
 import com.budgetbuddy.api.PendingDto
 import com.budgetbuddy.api.RecurrenceDto
 import com.budgetbuddy.api.RecurrenceRequest
+import com.budgetbuddy.api.RuleCategoryRequest
 import com.budgetbuddy.api.RuleMatchesDto
 import com.budgetbuddy.api.RuleRequest
 import com.budgetbuddy.api.SavingsGoalDto
@@ -792,4 +794,58 @@ class PlanningScreensTest {
                 { json(listOf(McpCallDto("Portátil", "get_forecast", "2026-12-23T10:15:00Z", null))) },
             *more,
         )
+
+    @Test
+    fun `only what is missing is shown, and a category is created without leaving the import`() =
+        onComputer {
+            val rows =
+                List(60) { StatementRowDto("2026-12-02", "Café", -150, categoryId = "food") } +
+                    StatementRowDto("2026-12-02", "Veterinario", -4_000)
+            val preview = StatementPreviewDto(listOf("Fecha", "Concepto", "Importe"), 0, 1, 2, "dd/MM/yyyy", rows)
+            val server =
+                server(
+                    "/import",
+                    "POST /api/imports/preview" to { json(preview) },
+                    "POST /api/categories" to { json(CreatedDto("pets")) },
+                )
+            server.platform.file = PickedFile("banco.csv", "YQ==")
+            setContent { App(server.platform) }
+            click("choose-file")
+            waitForTag("row-0")
+            onNodeWithTag("row-60").assertDoesNotExist()
+            click("see-missing")
+            waitForTag("row-60")
+            onNodeWithTag("row-0").assertDoesNotExist()
+            choose("category-60", "new")
+            waitForTag("category-name")
+            onNodeWithTag("category-name").performTextInput("Mascotas")
+            click("dialog-submit")
+            waitForText("61 filas · 0 duplicadas · 0 sin categoría")
+            onNodeWithTag("row-0").assertExists()
+            onNodeWithTag("import").assertIsEnabled()
+        }
+
+    @Test
+    fun `a rule changes its category, or its text`() =
+        onComputer {
+            val server = server("/import", "GET /api/rules" to { """[{"id":"r","text":"uber","categoryId":"food"}]""" })
+            server.answers["PUT /api/rules/r/category"] = { "" }
+            server.answers["GET /api/rules/r/matches"] = { json(RuleMatchesDto(2)) }
+            server.answers["POST /api/rules"] = { json(CreatedDto("other")) }
+            server.answers["GET /api/rules/other/matches"] = { json(RuleMatchesDto(0)) }
+            server.answers["DELETE /api/rules/r"] = { "" }
+            setContent { App(server.platform) }
+            click("rules")
+            click("edit-uber")
+            choose("rule-category", "home")
+            click("dialog-submit")
+            waitForText("Ya tienes 2 transacciones con «uber» en otra categoría.")
+            assertEquals(RuleCategoryRequest("home"), server.body("PUT /api/rules/r/category"))
+            assertEquals(0, server.sent("DELETE /api/rules/r").size)
+            click("edit-uber")
+            onNodeWithTag("rule-text").performTextReplacement("uber eats")
+            click("dialog-submit")
+            waitUntil { server.sent("DELETE /api/rules/r").isNotEmpty() }
+            assertEquals(RuleRequest("uber eats", "food"), server.body("POST /api/rules"))
+        }
 }

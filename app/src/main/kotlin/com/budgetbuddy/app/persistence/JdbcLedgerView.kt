@@ -40,6 +40,7 @@ import com.budgetbuddy.ledger.events.CategoryIcon
 import com.budgetbuddy.ledger.events.CategoryIconChanged
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
+import com.budgetbuddy.ledger.events.OpeningBalanceChanged
 import com.budgetbuddy.ledger.events.StatementLine
 import com.budgetbuddy.ledger.events.TransactionDeleted
 import com.budgetbuddy.ledger.events.TransactionDetails
@@ -54,6 +55,7 @@ import com.budgetbuddy.ledger.events.TransactionUpdated
 import com.budgetbuddy.ledger.events.TransferDeleted
 import com.budgetbuddy.ledger.events.TransferDetails
 import com.budgetbuddy.ledger.events.TransferEvent
+import com.budgetbuddy.ledger.events.TransferId
 import com.budgetbuddy.ledger.events.TransferRecorded
 import com.budgetbuddy.ledger.events.TransferRestored
 import com.budgetbuddy.ledger.events.TransferUpdated
@@ -88,6 +90,14 @@ class JdbcLedgerView(
 
             is AccountRenamed -> {
                 database.execute("UPDATE accounts SET name = ? WHERE account_id = ?", event.name, event.accountId.value)
+            }
+
+            is OpeningBalanceChanged -> {
+                database.execute(
+                    "UPDATE accounts SET opening_minor = ? WHERE account_id = ?",
+                    event.openingBalance.amountMinor,
+                    event.accountId.value,
+                )
             }
         }
     }
@@ -137,7 +147,7 @@ class JdbcLedgerView(
         when (event) {
             is TransactionRecorded -> {
                 save(event, event.details)
-                event.statementLine?.let { save(it, event.transactionId.value, isTransfer = false) }
+                event.statementLine?.let { save(it, event.transactionId.value, false, event.replaced?.value) }
                 saveSource(event.transactionId, event.origin, event.splitFrom)
             }
 
@@ -200,7 +210,7 @@ class JdbcLedgerView(
         when (event) {
             is TransferRecorded -> {
                 save(event, event.details)
-                event.statementLine?.let { save(it, event.transferId.value, isTransfer = true) }
+                event.statementLine?.let { save(it, event.transferId.value, true, event.replaced?.value) }
             }
 
             is TransferUpdated -> {
@@ -243,16 +253,18 @@ class JdbcLedgerView(
         line: StatementLine,
         movementId: String,
         isTransfer: Boolean,
+        replaced: String?,
     ) {
         database.execute(
-            "INSERT INTO statement_lines (movement_id, is_transfer, account_id, date, signed_minor, description) " +
-                "VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO statement_lines (movement_id, is_transfer, account_id, date, signed_minor, description, " +
+                "replaces) VALUES (?, ?, ?, ?, ?, ?, ?)",
             movementId,
             isTransfer,
             line.accountId.value,
             line.date,
             line.signedMinor,
             line.description,
+            replaced,
         )
     }
 
@@ -356,6 +368,7 @@ class JdbcLedgerView(
                 AccountType.valueOf(row.getString("type")),
                 row.getLong("balance_minor"),
                 row.getBoolean("archived"),
+                row.getLong("opening_minor"),
             )
         }
 
@@ -395,7 +408,11 @@ class JdbcLedgerView(
         to: LocalDate,
     ): List<StatementLine> =
         database.query(
-            "SELECT date, signed_minor, description FROM statement_lines WHERE account_id = ? AND date BETWEEN ? AND ?",
+            """
+            SELECT l.date, l.signed_minor, l.description FROM statement_lines l
+            WHERE l.account_id = ? AND l.date BETWEEN ? AND ?
+                AND NOT EXISTS (SELECT 1 FROM statement_lines n WHERE n.replaces = l.movement_id)
+            """,
             accountId.value,
             from,
             to,
@@ -429,6 +446,8 @@ class JdbcLedgerView(
             Conditions("m.user_id = ?", userId.value)
                 .and("m.date >= ?", filter.month?.atDay(1))
                 .and("m.date <= ?", filter.month?.atEndOfMonth())
+                .and("m.date >= ?", filter.from)
+                .and("m.date <= ?", filter.to)
                 .and("? IN (m.account_id, m.to_account_id)", filter.accountId?.value)
                 .and("m.category_id = ?", filter.categoryId?.value)
                 .and("m.kind = ?", filter.kind?.name)
@@ -484,6 +503,18 @@ class JdbcLedgerView(
         database
             .query(
                 "$SELECT_MOVEMENT WHERE m.user_id = ? AND m.id = ? AND m.kind IN ('INCOME', 'EXPENSE')",
+                userId.value,
+                id.value,
+                read = ::movement,
+            ).singleOrNull()
+
+    override suspend fun transfer(
+        userId: UserId,
+        id: TransferId,
+    ): MovementView? =
+        database
+            .query(
+                "$SELECT_MOVEMENT WHERE m.user_id = ? AND m.id = ? AND m.kind = 'TRANSFER'",
                 userId.value,
                 id.value,
                 read = ::movement,

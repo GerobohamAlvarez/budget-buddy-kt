@@ -93,7 +93,27 @@ class StillScreensTest {
                 "GET /api/accounts" to { json(accounts + accounts.map { it.copy(id = "x${it.id}", archived = true) }) },
                 "GET /api/categories" to { json(categories) },
                 "GET /api/transactions" to
-                    { json(TransactionPageDto(List(25) { transaction(it, "pending") }, 90, 0, 0)) },
+                    {
+                        json(
+                            TransactionPageDto(
+                                List(25) {
+                                    transaction(
+                                        it,
+                                        if (it ==
+                                            1
+                                        ) {
+                                            "paid"
+                                        } else {
+                                            "pending"
+                                        },
+                                    )
+                                },
+                                90,
+                                0,
+                                0,
+                            ),
+                        )
+                    },
                 "GET /api/budgets" to
                     { json(categories.take(11).map { BudgetDto(it, 60_000, 70_000, 116, "exceeded") }) },
                 "GET /api/recurrences" to
@@ -291,6 +311,7 @@ class StillScreensTest {
         dialog("/transactions", "new-transaction")
         dialog("/transactions", "new-transaction", "add-part")
         dialog("/transactions", "edit-Movimiento 0")
+        dialog("/transactions", "edit-Movimiento 1", "kind-transfer")
         dialog("/recurring", "new-recurrence")
         dialog("/recurring", "edit-Recibo 1")
         dialog("/investments", "new-order")

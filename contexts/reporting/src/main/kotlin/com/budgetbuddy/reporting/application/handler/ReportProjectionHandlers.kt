@@ -1,6 +1,11 @@
 package com.budgetbuddy.reporting.application.handler
 
+import com.budgetbuddy.ledger.events.AccountArchived
+import com.budgetbuddy.ledger.events.AccountEvent
 import com.budgetbuddy.ledger.events.AccountOpened
+import com.budgetbuddy.ledger.events.AccountRenamed
+import com.budgetbuddy.ledger.events.AccountRestored
+import com.budgetbuddy.ledger.events.OpeningBalanceChanged
 import com.budgetbuddy.ledger.events.TransactionDeleted
 import com.budgetbuddy.ledger.events.TransactionEvent
 import com.budgetbuddy.ledger.events.TransactionRecorded
@@ -41,11 +46,23 @@ class TransactionReportHandler(
 
 class OpeningReportHandler(
     private val view: ReportView,
-) : Projection<AccountOpened> {
+) : Projection<AccountEvent> {
     override val name = "reporting.openings"
-    override val eventType = AccountOpened::class
+    override val eventType = AccountEvent::class
 
     override suspend fun reset() = view.clearOpenings()
 
-    override suspend fun handle(event: AccountOpened) = view.addOpening(event)
+    override suspend fun handle(event: AccountEvent) {
+        when (event) {
+            is AccountOpened -> {
+                view.addOpening(event)
+            }
+
+            is OpeningBalanceChanged -> {
+                view.changeOpening(event)
+            }
+
+            is AccountRenamed, is AccountArchived, is AccountRestored -> {}
+        }
+    }
 }

@@ -14,11 +14,13 @@ import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
+import io.ktor.server.routing.put
 
 import com.budgetbuddy.api.CreatedDto
 import com.budgetbuddy.api.ErrorCodes
 import com.budgetbuddy.api.ImportRequest
 import com.budgetbuddy.api.ImportRowDto
+import com.budgetbuddy.api.RuleCategoryRequest
 import com.budgetbuddy.api.RuleDto
 import com.budgetbuddy.api.RuleMatchesDto
 import com.budgetbuddy.api.RuleRequest
@@ -31,6 +33,7 @@ import com.budgetbuddy.app.csv.DateOrder
 import com.budgetbuddy.app.csv.MovementCsv
 import com.budgetbuddy.app.csv.StatementColumns
 import com.budgetbuddy.ledger.application.command.ApplyRuleCommand
+import com.budgetbuddy.ledger.application.command.ChangeRuleCategoryCommand
 import com.budgetbuddy.ledger.application.command.CreateRuleCommand
 import com.budgetbuddy.ledger.application.command.DeleteRuleCommand
 import com.budgetbuddy.ledger.application.command.ImportTarget
@@ -67,6 +70,15 @@ fun Route.ruleRoutes(backend: Backend) {
             .dispatch(CreateRuleCommand(id, call.userId, request.text, CategoryId(request.categoryId)))
             .getOrElse { throw it.toApiError() }
         call.respond(HttpStatusCode.Created, CreatedDto(id.value))
+    }
+    put("/rules/{id}/category") {
+        val request = call.receive<RuleCategoryRequest>()
+        if (request.categoryId.isBlank()) throw CategorizationRuleError.CategoryNotFound.toApiError()
+        val rule = CategorizationRuleId(call.id)
+        backend.commandBus
+            .dispatch(ChangeRuleCategoryCommand(rule, call.userId, CategoryId(request.categoryId)))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.NoContent)
     }
     get("/rules/{id}/matches") {
         val query = CountRuleMatchesQuery(call.userId, CategorizationRuleId(call.id))

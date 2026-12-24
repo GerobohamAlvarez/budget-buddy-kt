@@ -3,6 +3,7 @@ package com.budgetbuddy.reporting
 import java.time.YearMonth
 
 import com.budgetbuddy.ledger.events.AccountOpened
+import com.budgetbuddy.ledger.events.OpeningBalanceChanged
 import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.ledger.events.TransactionStatus
@@ -30,6 +31,18 @@ class InMemoryReportView : ReportView {
 
     override suspend fun addOpening(event: AccountOpened) {
         opened += event
+    }
+
+    override suspend fun changeOpening(event: OpeningBalanceChanged) {
+        opened.replaceAll {
+            if (it.accountId ==
+                event.accountId
+            ) {
+                it.copy(openingBalance = event.openingBalance)
+            } else {
+                it
+            }
+        }
     }
 
     override suspend fun clearOpenings() = opened.clear()

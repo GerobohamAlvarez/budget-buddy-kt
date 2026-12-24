@@ -520,6 +520,22 @@ interface Texts {
 
     fun applyRule(category: String): String
 
+    fun balanceWithOpening(balance: String): String
+
+    val errorStillPending: String
+    val becomesTransfer: String
+    val stopsBeingTransfer: String
+    val alikeTitle: String
+    val alikeSaved: String
+    val alikeRule: String
+    val stopEditing: String
+    val createCategoryHere: String
+    val seeMissing: String
+    val seeAllRows: String
+
+    fun bringMoney(amount: String): String
+
+    val dontBringMoney: String
     val duplicate: String
     val searchEverywhere: String
     val split: String

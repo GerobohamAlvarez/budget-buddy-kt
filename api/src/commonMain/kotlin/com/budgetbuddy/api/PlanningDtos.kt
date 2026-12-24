@@ -53,6 +53,11 @@ data class RuleDto(
     val categoryId: String,
 )
 
+@Serializable
+data class RuleCategoryRequest(
+    val categoryId: String,
+)
+
 /** How many transactions, already there, a rule would change. */
 @Serializable
 data class RuleMatchesDto(

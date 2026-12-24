@@ -24,6 +24,8 @@ import com.budgetbuddy.budgeting.application.command.RemoveBudgetCommand
 import com.budgetbuddy.budgeting.application.command.SetBudgetCommand
 import com.budgetbuddy.budgeting.application.query.GetBudgetProgressQuery
 import com.budgetbuddy.budgeting.domain.aggregate.BudgetError
+import com.budgetbuddy.ledger.application.command.ConvertTransactionCommand
+import com.budgetbuddy.ledger.application.command.ConvertTransferCommand
 import com.budgetbuddy.ledger.application.command.CreateRecurrenceCommand
 import com.budgetbuddy.ledger.application.command.DeleteTransferCommand
 import com.budgetbuddy.ledger.application.command.GenerateDueOccurrencesCommand
@@ -42,6 +44,7 @@ import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.Frequency
 import com.budgetbuddy.ledger.events.RecurrenceId
+import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransferDetails
 import com.budgetbuddy.ledger.events.TransferId
 import com.budgetbuddy.sharedkernel.domain.Money
@@ -75,6 +78,26 @@ fun Route.transferRoutes(backend: Backend) {
             .dispatch(RestoreTransferCommand(TransferId(call.id), call.userId))
             .getOrElse { throw it.toApiError() }
         call.respond(HttpStatusCode.NoContent)
+    }
+}
+
+/** What the user recorded as one thing and was the other. */
+fun Route.conversionRoutes(backend: Backend) {
+    post("/transactions/{id}/transfer") {
+        val details = call.transferDetails(backend)
+        val id = TransferId()
+        backend.commandBus
+            .dispatch(ConvertTransactionCommand(TransactionId(call.id), call.userId, id, details))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.Created, CreatedDto(id.value))
+    }
+    post("/transfers/{id}/transaction") {
+        val data = call.transactionData(backend)
+        val id = TransactionId()
+        backend.commandBus
+            .dispatch(ConvertTransferCommand(TransferId(call.id), call.userId, id, data))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.Created, CreatedDto(id.value))
     }
 }
 

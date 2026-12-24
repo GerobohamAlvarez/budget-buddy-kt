@@ -1,8 +1,10 @@
 package com.budgetbuddy.app.mcp
 
+import java.time.LocalDate
 import java.time.YearMonth
 
 import com.budgetbuddy.api.ErrorCodes
+import com.budgetbuddy.app.http.parseDate
 import com.budgetbuddy.app.http.parseMonth
 import com.budgetbuddy.app.http.unprocessable
 import com.budgetbuddy.identity.application.query.GetProfileQuery
@@ -19,6 +21,9 @@ internal fun McpRequest.month(): YearMonth = text("month")?.let(::parseMonth) ?:
 
 internal suspend fun McpRequest.baseCurrency(): Currency =
     checkNotNull(backend.queryBus.ask(GetProfileQuery(userId))) { "The user has no profile" }.preferences.baseCurrency
+
+/** The date of the argument [name], or null if it is missing. */
+internal fun McpRequest.date(name: String): LocalDate? = text(name)?.let(::parseDate)
 
 internal suspend fun McpRequest.accountNamed(nameOrId: String): AccountView {
     val accounts = backend.queryBus.ask(ListAccountsQuery(userId))

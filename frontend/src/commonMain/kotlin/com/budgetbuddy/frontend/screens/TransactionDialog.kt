@@ -11,8 +11,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.ktor.client.request.delete
 import io.ktor.client.request.get
 import io.ktor.client.request.request
@@ -40,6 +42,7 @@ import com.budgetbuddy.frontend.ui.ErrorBanner
 import com.budgetbuddy.frontend.ui.FormDialog
 import com.budgetbuddy.frontend.ui.LabeledField
 import com.budgetbuddy.frontend.ui.LinkButton
+import com.budgetbuddy.frontend.ui.Muted
 import com.budgetbuddy.frontend.ui.Segmented
 import com.budgetbuddy.frontend.ui.SelectField
 import com.budgetbuddy.frontend.ui.rememberCategoryChoice
@@ -82,17 +85,21 @@ fun TransactionDialog(
     var deleting by remember { mutableStateOf(false) }
     var duplicating by remember { mutableStateOf(false) }
     val submission = rememberSubmission(state)
+    var alike by remember { mutableStateOf<Alike?>(null) }
     val transfers = kind == TRANSFER
+    val converts = transaction != null && (transaction.kind == TRANSFER) != transfers
     val ofKind = categories.filter { it.kind == kind }
     val choice = rememberCategoryChoice(state, ofKind, description, categoryId)
     val category = choice.category
     val amountMinor = formats.readAmount(amount)?.takeIf { it > 0 }
     val isoDate = formats.readDate(date)
-    val others = if (transfers) emptyList() else parts.map { formats.partAmount(it) }
+    val others = if (transfers || converts) emptyList() else parts.map { formats.partAmount(it) }
     val rest = amountMinor?.takeIf { others.isNotEmpty() && null !in others }?.minus(others.filterNotNull().sum())
     val partsReady =
         others.isEmpty() || (rest != null && rest > 0 && parts.all { part -> ofKind.any { it.id == part.categoryId } })
 
+    val found = alike
+    if (found != null) return AlikeDialog(state, found) { onClose(true) }
     if (duplicating) return TransactionDialog(state, null, accounts, categories, transaction, onClose)
     if (deleting && transaction != null) {
         ConfirmDialog(
@@ -103,7 +110,13 @@ fun TransactionDialog(
             { deleting = false },
         ) {
             submission.run(transaction.deletedNotice(state, texts)) {
-                if (transfers) state.api.deleteTransfer(transaction.id) else state.api.deleteTransaction(transaction.id)
+                if (transaction.kind ==
+                    TRANSFER
+                ) {
+                    state.api.deleteTransfer(transaction.id)
+                } else {
+                    state.api.deleteTransaction(transaction.id)
+                }
                 onClose(true)
             }
         }
@@ -111,12 +124,10 @@ fun TransactionDialog(
     }
 
     suspend fun saveTransfer(request: TransferRequest) {
-        if (transaction ==
-            null
-        ) {
-            state.api.recordTransfer(request)
-        } else {
-            state.api.updateTransfer(transaction.id, request)
+        when {
+            transaction == null -> state.api.recordTransfer(request)
+            converts -> state.api.convertToTransfer(transaction.id, request)
+            else -> state.api.updateTransfer(transaction.id, request)
         }
     }
 
@@ -131,11 +142,23 @@ fun TransactionDialog(
 
     suspend fun save(request: TransactionRequest) {
         if (others.isNotEmpty()) return saveParts(request)
-        if (transaction == null) {
-            state.api.recordTransaction(request)
-        } else {
-            state.api.updateTransaction(transaction.id, request)
+        when {
+            transaction == null -> state.api.recordTransaction(request)
+            converts -> state.api.convertToTransaction(transaction.id, request)
+            else -> state.api.updateTransaction(transaction.id, request)
         }
+    }
+
+    /** The money of an income reached its account, so as a transfer that is the second one, and the other way round. */
+    fun become(chosen: String) {
+        if (transaction != null && chosen != kind && INCOME in listOf(kind, chosen) &&
+            TRANSFER in listOf(kind, chosen)
+        ) {
+            val own = accountId
+            accountId = toAccountId
+            toAccountId = own
+        }
+        kind = chosen
     }
 
     fun submit() {
@@ -157,7 +180,13 @@ fun TransactionDialog(
                 save(TransactionRequest(account, category?.id.orEmpty(), amountMinor, isoDate, description))
             }
             if (transaction == null) state.keep(LAST_ACCOUNT, account)
-            onClose(true)
+            val recategorized =
+                transaction?.category != null && category != null && transaction.category?.id != category.id
+            if (recategorized && !transfers && others.isEmpty()) {
+                // Without them the change is saved all the same.
+                state.attempt { alike = state.findAlike(transaction.id, description, category, accounts) }
+            }
+            if (alike == null) onClose(true)
         }
     }
     FormDialog(
@@ -171,11 +200,19 @@ fun TransactionDialog(
         val nothing = accountId == null || (!transfers && ofKind.isEmpty())
         if (checked && nothing) ErrorBanner(texts.needAccountAndCategory)
         if (checked && transfers && toAccountId == null) ErrorBanner(texts.errorSameAccount)
-        // A transfer and a transaction are different things: one cannot become the other.
+        // A transfer is never pending, and a part of a purchase is still of that purchase.
+        val stays = transaction != null && (transaction.status == "pending" || transaction.isPart)
         val kinds =
             listOf(EXPENSE to texts.expense, INCOME to texts.income, TRANSFER to texts.transfer)
-                .filter { transaction == null || (it.first == TRANSFER) == transfers }
-        if (kinds.size > 1) Segmented(kinds, kind, { kind = it }, "kind")
+                .filter { !stays || it.first != TRANSFER }
+        Segmented(kinds, kind, ::become, "kind")
+        if (converts) {
+            Muted(
+                if (transfers) texts.becomesTransfer else texts.stopsBeingTransfer,
+                Modifier.testTag("converts"),
+                size = 13.sp,
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             LabeledField(
                 texts.amount,
@@ -238,7 +275,7 @@ fun TransactionDialog(
                 )
             }
         }
-        if (!transfers && ofKind.size > 1) {
+        if (!transfers && !converts && ofKind.size > 1) {
             PurchaseParts(parts, { parts = it }, ofKind, rest, category, checked)
         }
         if (transaction != null) LinkButton(texts.duplicate, { duplicating = true }, "duplicate")

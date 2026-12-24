@@ -48,6 +48,13 @@ class CategorizationRule private constructor() : AggregateRoot<CategorizationRul
         if (!deleted && newCategoryId != categoryId) record(CategorizationRuleMoved(id, userId, newCategoryId))
     }
 
+    /** The user chose another category for it. */
+    fun changeCategory(newCategoryId: CategoryId): Outcome<CategorizationRuleError, Unit> {
+        if (deleted) return Outcome.Failure(CategorizationRuleError.NotFound)
+        moveTo(newCategoryId)
+        return Outcome.Success(Unit)
+    }
+
     fun delete(): Outcome<CategorizationRuleError, Unit> {
         if (deleted) return Outcome.Failure(CategorizationRuleError.NotFound)
         record(CategorizationRuleDeleted(id, userId))

@@ -76,7 +76,7 @@ class InvestmentsData(
     fun accountOf(fund: FundDto): AccountDto? = accounts.firstOrNull { it.id == fund.accountId }
 }
 
-private const val INVESTMENT = "investment"
+internal const val INVESTMENT = "investment"
 private const val FUND = "?fund="
 private const val PRICES = "?prices="
 private const val SALES = "?sales="

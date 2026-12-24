@@ -23,6 +23,7 @@ import com.budgetbuddy.api.IconRequest
 import com.budgetbuddy.api.NameRequest
 import com.budgetbuddy.api.NewAccountRequest
 import com.budgetbuddy.api.NewCategoryRequest
+import com.budgetbuddy.api.OpeningBalanceRequest
 import com.budgetbuddy.api.ReassignRequest
 import com.budgetbuddy.api.SplitDto
 import com.budgetbuddy.api.SplitRequest
@@ -33,6 +34,7 @@ import com.budgetbuddy.app.Backend
 import com.budgetbuddy.ledger.application.command.ArchiveAccountCommand
 import com.budgetbuddy.ledger.application.command.ChangeCategoryColorCommand
 import com.budgetbuddy.ledger.application.command.ChangeCategoryIconCommand
+import com.budgetbuddy.ledger.application.command.ChangeOpeningBalanceCommand
 import com.budgetbuddy.ledger.application.command.CreateCategoryCommand
 import com.budgetbuddy.ledger.application.command.DeleteCategoryCommand
 import com.budgetbuddy.ledger.application.command.DeleteTransactionCommand
@@ -106,6 +108,13 @@ fun Route.accountRoutes(backend: Backend) {
 }
 
 fun Route.accountArchiveRoutes(backend: Backend) {
+    put("/accounts/{id}/opening-balance") {
+        val opening = Money(call.receive<OpeningBalanceRequest>().openingBalanceMinor, call.baseCurrency(backend))
+        backend.commandBus
+            .dispatch(ChangeOpeningBalanceCommand(AccountId(call.id), call.userId, opening))
+            .getOrElse { throw it.toApiError() }
+        call.respond(HttpStatusCode.NoContent)
+    }
     post("/accounts/{id}/archive") {
         backend.commandBus
             .dispatch(ArchiveAccountCommand(AccountId(call.id), call.userId))
@@ -301,12 +310,12 @@ internal fun ApplicationCall.movementFilter() =
 
 private const val DEFAULT_PAGE_SIZE = 50
 private const val MAX_PARTS = 20
-private const val MAX_REASSIGNED = 200
+internal const val MAX_REASSIGNED = 200
 
 /** The `{id}` of the path. */
 internal val ApplicationCall.id: String get() = parameters.getOrFail("id")
 
-private suspend fun ApplicationCall.transactionData(backend: Backend): TransactionData =
+internal suspend fun ApplicationCall.transactionData(backend: Backend): TransactionData =
     receive<TransactionRequest>().toData(baseCurrency(backend))
 
 private fun TransactionRequest.toData(currency: Currency): TransactionData {
@@ -321,7 +330,8 @@ private fun TransactionRequest.toData(currency: Currency): TransactionData {
     )
 }
 
-internal fun AccountView.toDto() = AccountDto(accountId.value, name, type.apiName, balanceMinor, archived)
+internal fun AccountView.toDto() =
+    AccountDto(accountId.value, name, type.apiName, balanceMinor, archived, openingBalanceMinor)
 
 internal fun CategoryView.toDto() = CategoryDto(categoryId.value, name, kind.apiName, color, icon = icon.apiName)
 
@@ -357,6 +367,7 @@ internal fun AccountError.toApiError(): ApiError =
         AccountError.AlreadyExists -> conflict("The account already exists")
         AccountError.InvalidName -> unprocessable(ErrorCodes.INVALID_NAME, NAME_RULE)
         AccountError.BalanceNotZero -> conflict("The balance is not zero", ErrorCodes.ACCOUNT_BALANCE_NOT_ZERO)
+        AccountError.Archived -> conflict(ARCHIVED, ErrorCodes.ACCOUNT_ARCHIVED)
         AccountError.InUse -> conflict("Something pending uses the account", ErrorCodes.ACCOUNT_IN_USE)
         AccountError.InvalidOpeningBalance -> unprocessable(ErrorCodes.INVALID_AMOUNT, "The balance is too large")
     }
@@ -421,6 +432,10 @@ internal fun TransactionError.toApiError(): ApiError =
                 "Only pending transactions can be skipped, and only those that were can be pending again",
                 ErrorCodes.NOT_PENDING,
             )
+        }
+
+        TransactionError.StillPending -> {
+            conflict("Confirm the transaction before", ErrorCodes.STILL_PENDING)
         }
 
         TransactionError.CategoryNotFound -> {

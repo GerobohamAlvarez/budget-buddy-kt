@@ -25,6 +25,8 @@ data class TransferRecorded(
     val details: TransferDetails,
     /** Where it was imported from, if it was. */
     val statementLine: StatementLine? = null,
+    /** The transaction that it was before, if the user converted it. */
+    @Contextual val replaced: TransactionId? = null,
 ) : TransferEvent
 
 @Serializable

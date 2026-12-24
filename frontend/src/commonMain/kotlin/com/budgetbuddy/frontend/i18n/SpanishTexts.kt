@@ -571,6 +571,22 @@ object SpanishTexts : Texts {
 
     override fun applyRule(category: String): String = "Pasar a $category"
 
+    override fun balanceWithOpening(balance: String): String = "Con ese saldo inicial, hoy tendría $balance."
+
+    override val errorStillPending = "Confírmala antes de pasarla a transferencia."
+    override val becomesTransfer = "Al guardar pasa a ser una transferencia: deja de contar como gasto o ingreso."
+    override val stopsBeingTransfer = "Al guardar deja de ser una transferencia y cuenta como gasto o ingreso."
+    override val alikeTitle = "¿Cambiar también las demás?"
+    override val alikeSaved = "La que has editado ya está guardada."
+    override val alikeRule = "Usar esa categoría en lo próximo que importe"
+    override val stopEditing = "Dejar de editar"
+    override val createCategoryHere = "+ Nueva categoría"
+    override val seeMissing = "Ver solo las que faltan"
+    override val seeAllRows = "Ver todas las filas"
+
+    override fun bringMoney(amount: String): String = "Apuntar también una transferencia de $amount desde"
+
+    override val dontBringMoney = "No apuntarlo"
     override val duplicate = "Duplicar con la fecha de hoy"
     override val searchEverywhere = "Buscar en todos los meses"
     override val split = "Dividir entre varias categorías"
@@ -855,7 +871,8 @@ object SpanishTexts : Texts {
     override val assistant = "Asistente"
     override val connectClaudeCode = "Para conectar Claude Code, pega esto en una terminal:"
     override val connectClaudeDesktop =
-        "Para conectar Claude Desktop, añade esto a su fichero claude_desktop_config.json. Necesita Node.js."
+        "Para conectar Claude Desktop, añade esto a su fichero claude_desktop_config.json. Necesita tener " +
+            "Node.js instalado; Claude Code y Codex no."
     override val connectCodex =
         "Para conectar Codex, añade esto al final de .codex\\config.toml, en tu carpeta de usuario, y vuelve " +
             "a abrirlo:"

@@ -5,6 +5,7 @@ import java.time.YearMonth
 
 import com.budgetbuddy.ledger.events.AccountOpened
 import com.budgetbuddy.ledger.events.CategoryId
+import com.budgetbuddy.ledger.events.OpeningBalanceChanged
 import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.platform.database.Database
 import com.budgetbuddy.reporting.application.port.CategoryTotal
@@ -51,6 +52,14 @@ class JdbcReportView(
             event.userId.value,
             event.openedOn,
             event.openingBalance.amountMinor,
+        )
+    }
+
+    override suspend fun changeOpening(event: OpeningBalanceChanged) {
+        database.execute(
+            "UPDATE report_openings SET opening_minor = ? WHERE account_id = ?",
+            event.openingBalance.amountMinor,
+            event.accountId.value,
         )
     }
 

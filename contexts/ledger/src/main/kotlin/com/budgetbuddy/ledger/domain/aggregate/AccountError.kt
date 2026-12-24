@@ -11,6 +11,9 @@ sealed interface AccountError {
     /** Beyond [com.budgetbuddy.ledger.domain.policy.Amounts.MAX_MINOR]. */
     data object InvalidOpeningBalance : AccountError
 
+    /** Its opening balance does not change: its balance is zero. */
+    data object Archived : AccountError
+
     /** Only an account with a zero balance can be archived, so the net worth does not jump. */
     data object BalanceNotZero : AccountError
 

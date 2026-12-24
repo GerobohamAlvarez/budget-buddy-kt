@@ -17,6 +17,7 @@ import com.budgetbuddy.ledger.events.TransactionKind
 import com.budgetbuddy.ledger.events.TransactionOrigin
 import com.budgetbuddy.ledger.events.TransactionStatus
 import com.budgetbuddy.ledger.events.TransferEvent
+import com.budgetbuddy.ledger.events.TransferId
 import com.budgetbuddy.sharedkernel.domain.UserId
 
 /** Amounts of the views are in the minor unit of the user's base currency, the only one of the ledger. */
@@ -26,6 +27,7 @@ data class AccountView(
     val type: AccountType,
     val balanceMinor: Long,
     val archived: Boolean = false,
+    val openingBalanceMinor: Long = 0,
 )
 
 data class CategoryView(
@@ -76,6 +78,10 @@ data class MovementFilter(
     val text: String? = null,
     val origin: TransactionOrigin? = null,
     val status: TransactionStatus? = null,
+    /** First day, included. */
+    val from: LocalDate? = null,
+    /** Last day, included. */
+    val to: LocalDate? = null,
 )
 
 /** What the paid transactions of a day add up to, negative if more was spent. Only expenses and incomes count. */
@@ -152,13 +158,21 @@ interface LedgerView {
         id: TransactionId,
     ): MovementView?
 
+    suspend fun transfer(
+        userId: UserId,
+        id: TransferId,
+    ): MovementView?
+
     /** Every transaction, pending included, of [categoryId]. */
     suspend fun transactionsOf(
         userId: UserId,
         categoryId: CategoryId,
     ): List<TransactionId>
 
-    /** The lines of the statements of the account that were imported, even if their movements were deleted. */
+    /**
+     * The lines of the statements of the account that were imported, even if their movements were deleted. The
+     * line of a converted movement counts once.
+     */
     suspend fun statementLines(
         accountId: AccountId,
         from: LocalDate,

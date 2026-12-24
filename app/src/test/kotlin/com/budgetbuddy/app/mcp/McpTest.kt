@@ -262,4 +262,125 @@ class McpTest : ApiTest() {
             ana.revokeAccessToken(issued.id)
             assertEquals(HttpStatusCode.Unauthorized, status(issued.token))
         }
+
+    private suspend fun Client.idOf(
+        tool: String,
+        vararg arguments: Pair<String, Any?>,
+    ): String = ask(tool, *arguments).getValue("id").jsonPrimitive.content
+
+    private suspend fun Client.count(
+        tool: String,
+        list: String,
+        vararg arguments: Pair<String, Any?>,
+    ): Int = ask(tool, *arguments).getValue(list).jsonArray.size
+
+    @Test
+    fun `organizes accounts, transfers, categories and rules`() =
+        api {
+            val ana = signedIn("ana").apply { setUp() }
+            ana.openAccount(NewAccountRequest("Savings", "savings"))
+            val claude = assistant(ana, "read_write")
+            claude.ask("set_opening_balance", "account" to "bank", "amountMinor" to 20_000)
+            val move =
+                claude.idOf(
+                    "create_transfer",
+                    "amountMinor" to 5_000,
+                    "fromAccount" to "Bank",
+                    "toAccount" to "Savings",
+                )
+            claude.ask("update_transfer", "transferId" to move, "amountMinor" to 6_000, "date" to "2026-01-10")
+            assertEquals(listOf(14_000L, 6_000L), ana.accounts().map { it.balanceMinor })
+            val expense = claude.idOf("convert_transaction", "id" to move, "to" to "expense", "category" to "Food")
+            assertEquals(listOf(14_000L, 0L), ana.accounts().map { it.balanceMinor })
+            assertEquals(
+                "2026-01-10",
+                ana
+                    .transactions()
+                    .items
+                    .single()
+                    .date,
+            )
+            val again = arrayOf("to" to "transfer", "otherAccount" to "Savings")
+            val transfer = claude.idOf("convert_transaction", "id" to expense, *again)
+            assertEquals(ErrorCodes.INVALID_REQUEST, claude.errorOf("convert_transaction", "id" to transfer, *again))
+            assertEquals(ErrorCodes.NOT_FOUND, claude.errorOf("convert_transaction", "id" to expense, *again))
+            val salary = arrayOf("to" to "income", "category" to "Pay")
+            claude.ask("convert_transaction", "id" to transfer, *salary)
+            assertEquals(listOf(20_000L, 6_000L), ana.accounts().map { it.balanceMinor })
+
+            claude.ask("create_category", "name" to "Pets", "kind" to "expense", "icon" to "gift")
+            assertEquals("gift", ana.categories().single { it.name == "Pets" }.icon)
+            assertEquals(
+                ErrorCodes.CATEGORY_NAME_TAKEN,
+                claude.errorOf("create_category", "name" to "pets", "kind" to "expense"),
+            )
+        }
+
+    @Test
+    fun `categorizes many at once, after showing what would change`() =
+        api {
+            val ana = signedIn("ana").apply { setUp() }
+            val claude = assistant(ana, "read_write")
+            val expense = arrayOf("account" to "Bank", "amountMinor" to 100, "description" to "Kiwoko")
+            val ids = List(3) { claude.idOf("record_expense", *expense, "category" to if (it == 2) "Home" else "Food") }
+            val income =
+                claude.idOf("record_income", "account" to "Bank", "amountMinor" to 100, "category" to "Pay")
+            val toHome = arrayOf("transactionIds" to ids, "category" to "Home")
+
+            suspend fun atHome() = ana.transactions().items.count { it.category?.name == "Home" }
+            assertEquals(2, claude.count("categorize_transactions", "changes", *toHome, "dryRun" to true))
+            assertEquals(1, atHome())
+            assertEquals(2, claude.count("categorize_transactions", "changes", *toHome))
+            assertEquals(3, atHome())
+            val mixed = arrayOf("transactionIds" to ids + income, "category" to "Food")
+            assertEquals(ErrorCodes.WRONG_KIND, claude.errorOf("categorize_transactions", *mixed))
+            assertEquals(
+                ErrorCodes.INVALID_REQUEST,
+                claude.errorOf(
+                    "categorize_transactions",
+                    "transactionIds" to emptyList<String>(),
+                    "category" to "Food",
+                ),
+            )
+            val eva = assistant(signedIn("eva"), "read_write")
+            assertEquals(ErrorCodes.NOT_FOUND, eva.errorOf("categorize_transactions", *toHome))
+            assertEquals(3, atHome())
+
+            val rule = claude.ask("create_rule", "text" to "kiwoko", "category" to "Food")
+            assertEquals("3", rule.getValue("matches").jsonPrimitive.content)
+            assertEquals(3, atHome())
+            claude.ask("create_rule", "text" to "kiwo", "category" to "Food", "applyToExisting" to true)
+            assertEquals(2, claude.count("list_rules", "rules"))
+        }
+
+    @Test
+    fun `lists by account, kind and days, in pages`() =
+        api {
+            val ana = signedIn("ana").apply { setUp() }
+            ana.openAccount(NewAccountRequest("Savings", "savings"))
+            val claude = assistant(ana, "read_write")
+            (1..4).forEach {
+                val date = "2026-01-0$it"
+                claude.ask(
+                    "record_expense",
+                    "account" to "Bank",
+                    "amountMinor" to it,
+                    "category" to "Food",
+                    "date" to date,
+                )
+            }
+            val move = arrayOf("amountMinor" to 5, "fromAccount" to "Bank", "toAccount" to "Savings")
+            claude.ask("create_transfer", *move, "date" to "2026-01-05")
+
+            suspend fun listed(vararg filters: Pair<String, Any?>) =
+                claude.count("list_transactions", "items", *filters)
+            assertEquals(5, listed())
+            assertEquals(1, listed("account" to "Savings"))
+            assertEquals(4, listed("kind" to "expense"))
+            assertEquals(3, listed("from" to "2026-01-02", "to" to "2026-01-04"))
+            assertEquals(2, listed("limit" to 2))
+            assertEquals(1, listed("limit" to 2, "offset" to 4))
+            assertEquals(ErrorCodes.INVALID_REQUEST, claude.errorOf("list_transactions", "limit" to 101))
+            assertEquals(ErrorCodes.INVALID_REQUEST, claude.errorOf("list_transactions", "from" to "soon"))
+        }
 }

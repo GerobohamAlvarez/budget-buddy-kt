@@ -16,6 +16,9 @@ sealed interface TransactionError {
     /** Only a pending occurrence of a recurrence can be skipped, and only what was one can go back to it. */
     data object NotPending : TransactionError
 
+    /** A transfer is never pending, so a pending transaction cannot become one until it is confirmed. */
+    data object StillPending : TransactionError
+
     /** An expense cannot have a category of incomes, nor the other way round. */
     data object WrongKind : TransactionError
 

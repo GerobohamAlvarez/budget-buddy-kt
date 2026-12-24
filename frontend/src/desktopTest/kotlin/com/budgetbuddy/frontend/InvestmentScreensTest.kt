@@ -370,4 +370,31 @@ class InvestmentScreensTest {
             click("back")
             waitForTag("funds-value")
         }
+
+    @Test
+    fun `the money that a purchase lacks is recorded with it, and only once`() =
+        onComputer {
+            val route = "POST /api/funds/world/orders"
+            val server = server("/investments", route to { json(CreatedDto("new")) })
+            setContent { App(server.platform) }
+            click("new-order")
+            waitForTag("order-amount")
+            onNodeWithTag("order-source").assertDoesNotExist()
+            onNodeWithTag("order-amount").performTextInput("200")
+            onNodeWithTag("order-units").performTextInput("12,4200")
+            choose("order-source", "bank")
+            server.failures["POST /api/transfers"] = ErrorCodes.ACCOUNT_NOT_FOUND
+            click("dialog-submit")
+            waitUntil { server.sent("POST /api/transfers").size == 1 }
+            waitForIdle()
+            server.failures.clear()
+            server.answers["POST /api/transfers"] = { json(CreatedDto("move")) }
+            server.answers["PUT /api/funds/world/orders/new"] = { "" }
+            onNodeWithTag("order-amount").performTextReplacement("210")
+            click("dialog-submit")
+            waitForText("Guardado")
+            assertEquals(1, server.sent(route).size)
+            assertEquals(21_000, server.body<OrderRequest>("PUT /api/funds/world/orders/new").amountMinor)
+            assertEquals(2, server.sent("POST /api/transfers").size)
+        }
 }

@@ -25,6 +25,7 @@ import com.budgetbuddy.ledger.events.AccountOpened
 import com.budgetbuddy.ledger.events.AccountRenamed
 import com.budgetbuddy.ledger.events.AccountRestored
 import com.budgetbuddy.ledger.events.AccountType
+import com.budgetbuddy.ledger.events.OpeningBalanceChanged
 import com.budgetbuddy.sharedkernel.domain.UserId
 
 /** [InvestmentsView] in memory, to test the context without a database. */
@@ -90,7 +91,7 @@ class InMemoryInvestmentsView : InvestmentsView {
                 accounts.computeIfPresent(event.accountId) { _, account -> account.copy(isArchived = false) }
             }
 
-            is AccountRenamed -> {}
+            is AccountRenamed, is OpeningBalanceChanged -> {}
         }
     }
 

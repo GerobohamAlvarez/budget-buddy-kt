@@ -11,6 +11,7 @@ import com.budgetbuddy.ledger.events.AccountOpened
 import com.budgetbuddy.ledger.events.AccountRenamed
 import com.budgetbuddy.ledger.events.AccountRestored
 import com.budgetbuddy.ledger.events.AccountType
+import com.budgetbuddy.ledger.events.OpeningBalanceChanged
 import com.budgetbuddy.sharedkernel.domain.AggregateRoot
 import com.budgetbuddy.sharedkernel.domain.Money
 import com.budgetbuddy.sharedkernel.domain.Outcome
@@ -26,6 +27,7 @@ class Account private constructor() : AggregateRoot<AccountId, AccountEvent>() {
     var isArchived = false
         private set
     private lateinit var name: String
+    private lateinit var openingBalance: Money
 
     companion object {
         fun open(
@@ -56,6 +58,14 @@ class Account private constructor() : AggregateRoot<AccountId, AccountEvent>() {
         return Outcome.Success(Unit)
     }
 
+    /** Corrects what the account had before its first transaction. An archived one stays at zero. */
+    fun changeOpeningBalance(newBalance: Money): Outcome<AccountError, Unit> {
+        if (isArchived) return Outcome.Failure(AccountError.Archived)
+        if (!Amounts.isWithinLimits(newBalance)) return Outcome.Failure(AccountError.InvalidOpeningBalance)
+        if (newBalance != openingBalance) record(OpeningBalanceChanged(id, userId, newBalance))
+        return Outcome.Success(Unit)
+    }
+
     fun archive(
         balanceMinor: Long,
         isInUse: Boolean,
@@ -76,6 +86,7 @@ class Account private constructor() : AggregateRoot<AccountId, AccountEvent>() {
                 id = event.accountId
                 userId = event.userId
                 name = event.name
+                openingBalance = event.openingBalance
             }
 
             is AccountRenamed -> {
@@ -88,6 +99,10 @@ class Account private constructor() : AggregateRoot<AccountId, AccountEvent>() {
 
             is AccountRestored -> {
                 isArchived = false
+            }
+
+            is OpeningBalanceChanged -> {
+                openingBalance = event.openingBalance
             }
             // kordon:apply
         }

@@ -14,6 +14,9 @@ data class DraftRow(
     val transferAccountId: String? = null,
 ) {
     val settled: Boolean get() = categoryId != null || transferAccountId != null
+
+    /** Checked, but without a category or an account. */
+    val isMissing: Boolean get() = included && !settled
     val maybeRepeated: Boolean get() = row.similarOn != null
     val readable: Boolean get() = row.date != null && row.amountMinor != null
     val kind: String get() = if ((row.amountMinor ?: 0) < 0) EXPENSE else INCOME
@@ -24,7 +27,7 @@ class ImportDraft(
     val rows: List<DraftRow>,
 ) {
     /** Checked, but without a category or an account. */
-    val missing: Int get() = rows.count { it.included && !it.settled }
+    val missing: Int get() = rows.count { it.isMissing }
 
     /** Checked, though there is another like them a few days away. */
     val maybeRepeated: Int get() = rows.count { it.included && it.maybeRepeated }

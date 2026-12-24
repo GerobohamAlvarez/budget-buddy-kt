@@ -289,14 +289,23 @@ private fun EditAccountDialog(
     onClose: (changed: Boolean) -> Unit,
 ) {
     val texts = LocalTexts.current
+    val formats = LocalFormats.current
     var name by remember { mutableStateOf(account.name) }
+    val before = account.openingBalanceMinor
+    var opening by remember { mutableStateOf((if (before < 0) "−" else "") + formats.number(before)) }
+    var checked by remember { mutableStateOf(false) }
     val submission = rememberSubmission(state)
+    val openingMinor = if (opening.isBlank()) 0 else formats.readAmount(opening)
 
-    fun submit() =
+    fun submit() {
+        checked = true
+        if (openingMinor == null) return
         submission.run(Notice(texts.saved)) {
-            state.api.renameAccount(account.id, name)
+            if (name != account.name) state.api.renameAccount(account.id, name)
+            if (openingMinor != before) state.api.changeOpeningBalance(account.id, openingMinor)
             onClose(true)
         }
+    }
 
     fun archive() =
         submission.run {
@@ -312,6 +321,23 @@ private fun EditAccountDialog(
         deleteText = texts.archive,
     ) {
         LabeledField(texts.name, name, { name = it }, "account-name", onSubmit = ::submit)
+        LabeledField(
+            texts.openingBalance,
+            opening,
+            { opening = it },
+            "account-balance",
+            error = texts.errorBalance.takeIf { checked && openingMinor == null },
+            onSubmit = ::submit,
+        )
+        Muted(
+            if (openingMinor == null || openingMinor == before) {
+                texts.openingBalanceNote
+            } else {
+                texts.balanceWithOpening(formats.money(account.balanceMinor - before + openingMinor))
+            },
+            Modifier.testTag("opening-note"),
+            size = 13.sp,
+        )
         Muted(texts.archiveNote, size = 13.sp)
         if (LocalNarrow.current) TransactionsLink(state, account)
     }

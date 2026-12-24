@@ -47,6 +47,7 @@ import com.budgetbuddy.ledger.events.CategoryIcon
 import com.budgetbuddy.ledger.events.CategoryIconChanged
 import com.budgetbuddy.ledger.events.CategoryId
 import com.budgetbuddy.ledger.events.CategoryRenamed
+import com.budgetbuddy.ledger.events.OpeningBalanceChanged
 import com.budgetbuddy.ledger.events.RecurrenceId
 import com.budgetbuddy.ledger.events.StatementLine
 import com.budgetbuddy.ledger.events.TransactionDeleted
@@ -66,6 +67,7 @@ import com.budgetbuddy.ledger.events.TransferId
 import com.budgetbuddy.ledger.events.TransferRecorded
 import com.budgetbuddy.ledger.events.TransferRestored
 import com.budgetbuddy.ledger.events.TransferUpdated
+import com.budgetbuddy.sharedkernel.domain.Money
 import com.budgetbuddy.sharedkernel.domain.UserId
 
 /** [LedgerView] in memory, to test the context without a database. */
@@ -86,12 +88,20 @@ class InMemoryLedgerView : LedgerView {
     /** The lines of the statements, by the movement they became. */
     private val lines = mutableMapOf<String, StatementLine>()
 
+    /** The movements that were converted to another one, which has their line. */
+    private val replaced = mutableSetOf<String>()
+
     override suspend fun apply(event: AccountEvent) {
         when (event) {
             is AccountOpened -> {
                 accounts[event.accountId] =
                     event.userId to
-                    AccountView(event.accountId, event.name, event.type, event.openingBalance.amountMinor)
+                    AccountView(
+                        event.accountId,
+                        event.name,
+                        event.type,
+                        event.openingBalance.amountMinor,
+                    ).withOpening(event.openingBalance)
             }
 
             is AccountArchived -> {
@@ -105,8 +115,17 @@ class InMemoryLedgerView : LedgerView {
             is AccountRenamed -> {
                 accounts.computeIfPresent(event.accountId) { _, (user, view) -> user to view.copy(name = event.name) }
             }
+
+            is OpeningBalanceChanged -> {
+                accounts.computeIfPresent(event.accountId) { _, (user, view) ->
+                    user to view.withOpening(event.openingBalance)
+                }
+            }
         }
     }
+
+    private fun AccountView.withOpening(opening: Money) =
+        copy(balanceMinor = opening.amountMinor, openingBalanceMinor = opening.amountMinor)
 
     override suspend fun apply(event: CategoryEvent) {
         when (event) {
@@ -154,6 +173,7 @@ class InMemoryLedgerView : LedgerView {
                 origins[event.transactionId] = event.origin
                 event.splitFrom?.let { parts[event.transactionId] = it }
                 event.statementLine?.let { lines[event.transactionId.value] = it }
+                event.replaced?.let { replaced += it.value }
             }
 
             is TransactionUpdated -> {
@@ -214,6 +234,7 @@ class InMemoryLedgerView : LedgerView {
             is TransferRecorded -> {
                 transfers[event.transferId] = event.userId to event.details
                 event.statementLine?.let { lines[event.transferId.value] = it }
+                event.replaced?.let { replaced += it.value }
             }
 
             is TransferUpdated -> {
@@ -295,6 +316,11 @@ class InMemoryLedgerView : LedgerView {
         id: TransactionId,
     ): MovementView? = transactions[id]?.takeIf { it.first == userId }?.let { view(id, it.second) }
 
+    override suspend fun transfer(
+        userId: UserId,
+        id: TransferId,
+    ): MovementView? = transfers[id]?.takeIf { it.first == userId }?.let { view(id, it.second) }
+
     override suspend fun transactionsOf(
         userId: UserId,
         categoryId: CategoryId,
@@ -309,7 +335,7 @@ class InMemoryLedgerView : LedgerView {
         accountId: AccountId,
         from: LocalDate,
         to: LocalDate,
-    ): List<StatementLine> = lines.values.filter { it.accountId == accountId && it.date in from..to }
+    ): List<StatementLine> = (lines - replaced).values.filter { it.accountId == accountId && it.date in from..to }
 
     override suspend fun keysOf(
         accountId: AccountId,
@@ -419,6 +445,8 @@ class InMemoryLedgerView : LedgerView {
 
     private fun MovementFilter.accepts(movement: MovementView) =
         (month == null || month == YearMonth.from(movement.date)) &&
+            (from == null || movement.date >= from) &&
+            (to == null || movement.date <= to) &&
             (accountId == null || accountId in listOf(movement.account.accountId, movement.transferTo?.accountId)) &&
             (categoryId == null || categoryId == movement.category?.categoryId) &&
             (kind == null || kind == movement.kind) &&

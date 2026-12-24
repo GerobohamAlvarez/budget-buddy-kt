@@ -26,6 +26,7 @@ import com.budgetbuddy.api.FundRequest
 import com.budgetbuddy.api.OrderDto
 import com.budgetbuddy.api.OrderRequest
 import com.budgetbuddy.api.PriceDto
+import com.budgetbuddy.api.TransferRequest
 import com.budgetbuddy.frontend.AppState
 import com.budgetbuddy.frontend.Notice
 import com.budgetbuddy.frontend.i18n.LocalFormats
@@ -134,6 +135,10 @@ fun OrderDialog(
     var checked by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
 
+    // For the money that the account lacks: where it comes from, and the order that is already saved without it.
+    var source by remember { mutableStateOf<String?>(null) }
+    var recorded by remember { mutableStateOf<SavedOrder?>(null) }
+
     // The order that the server says is just like another one: sent again, the user means it.
     var repeated by remember { mutableStateOf<OrderRequest?>(null) }
     val submission = rememberSubmission(state)
@@ -148,6 +153,10 @@ fun OrderDialog(
         } else {
             null
         }
+    val account = data.accountOf(data.funds.first { it.id == fundId })
+    val waiting = waitingAfter(request, order, account)
+    val missing = waiting?.takeIf { it < 0 && order == null && side == BUY }?.let { -it }
+    val sources = data.accounts.filter { !it.archived && it.type != INVESTMENT }
 
     fun submit() {
         checked = true
@@ -156,7 +165,19 @@ fun OrderDialog(
         submission.run(Notice(texts.saved)) {
             repeated = sent
             if (order == null) {
-                state.api.recordOrder(fundId, sent.copy(evenIfRepeated = insists))
+                val saved = recorded
+                if (saved != null && saved.fundId == fundId) {
+                    if (saved.request != sent) state.api.correctOrder(fundId, saved.id, sent)
+                    recorded = saved.copy(request = sent)
+                } else {
+                    val id = state.api.recordOrder(fundId, sent.copy(evenIfRepeated = insists))
+                    recorded = SavedOrder(fundId, id, sent)
+                    saved?.let { state.api.deleteOrder(it.fundId, it.id) }
+                }
+                val from = source
+                if (missing != null && from != null && account != null) {
+                    state.api.recordTransfer(TransferRequest(from, account.id, missing, sent.date))
+                }
             } else {
                 state.api.correctOrder(fundId, order.id, sent)
             }
@@ -182,7 +203,7 @@ fun OrderDialog(
     FormDialog(
         if (order == null) texts.newOrder else texts.editOrder,
         submission,
-        { onClose(false) },
+        { onClose(recorded != null) },
         ::submit,
         submitText = if (insists) texts.saveAnyway else texts.save,
         fieldCodes =
@@ -260,34 +281,54 @@ fun OrderDialog(
         }
         TwoColumns(fields) {
             Muted(texts.executedNote, size = 13.sp)
-            val account = data.accountOf(data.funds.first { it.id == fundId })
-            OrderSummary(request, order, account)
+            OrderSummary(request, waiting)
+            if (missing != null && sources.isNotEmpty()) {
+                SelectField(
+                    texts.bringMoney(formats.money(missing)),
+                    listOf<Pair<String?, String>>(null to texts.dontBringMoney) + sources.map { it.id to it.name },
+                    source,
+                    { source = it },
+                    "order-source",
+                )
+            }
             Muted(texts.settledNote, size = 13.sp)
         }
     }
 }
 
-/** What each unit costs and what is left in [account], worked out while the user types. */
-@Composable
-private fun OrderSummary(
+/** An order that is saved while the transfer for its money is not. */
+private data class SavedOrder(
+    val fundId: String,
+    val id: String,
+    val request: OrderRequest,
+)
+
+/** What is left in [account] with the order, instead of [before] if it corrects one. */
+private fun waitingAfter(
     request: OrderRequest?,
     before: OrderDto?,
     account: AccountDto?,
-) {
-    val texts = LocalTexts.current
-    val formats = LocalFormats.current
-    val palette = LocalPalette.current
-
+): Long? {
     fun effect(
         side: String,
         minor: Long,
     ) = if (side == BUY) -minor else minor
+    return request?.let {
+        (account?.balanceMinor ?: 0) + effect(it.side, it.amountMinor) -
+            (before?.let { old -> effect(old.side, old.amountMinor) } ?: 0)
+    }
+}
+
+/** What each unit costs and what is left [waiting] in the account, worked out while the user types. */
+@Composable
+private fun OrderSummary(
+    request: OrderRequest?,
+    waiting: Long?,
+) {
+    val texts = LocalTexts.current
+    val formats = LocalFormats.current
+    val palette = LocalPalette.current
     val each = request?.let { formats.price(formats.each(it.amountMinor, it.units)) }
-    val waiting =
-        request?.let {
-            (account?.balanceMinor ?: 0) + effect(it.side, it.amountMinor) -
-                (before?.let { old -> effect(old.side, old.amountMinor) } ?: 0)
-        }
     Column(
         Modifier.fillMaxWidth().background(palette.control, FieldShape).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),

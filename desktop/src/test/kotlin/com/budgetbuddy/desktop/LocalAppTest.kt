@@ -4,6 +4,7 @@ import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.time.Clock
+import java.util.concurrent.TimeUnit
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -39,9 +40,13 @@ class LocalAppTest {
     private var app: LocalApp? = null
     private var token: String? = null
 
+    /** The processes of the databases that a test ended by force: they hold the logs until they notice. */
+    private val ended = mutableListOf<ProcessHandle>()
+
     @AfterTest
     fun stop() {
         app?.stop()
+        ended.forEach { it.onExit().get(30, TimeUnit.SECONDS) }
     }
 
     private fun create(version: String = "1.0.0"): LocalApp {
@@ -198,6 +203,7 @@ class LocalAppTest {
     private fun endDatabase() {
         val number = File(folder.database, "postmaster.pid").useLines { it.first().trim().toLong() }
         val process = ProcessHandle.of(number).get()
+        ended += process.descendants().toList() + process
         process.destroyForcibly()
         process.onExit().get()
     }

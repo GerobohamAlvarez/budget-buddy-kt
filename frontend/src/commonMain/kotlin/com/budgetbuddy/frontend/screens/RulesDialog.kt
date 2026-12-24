@@ -3,6 +3,7 @@ package com.budgetbuddy.frontend.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
@@ -42,7 +43,7 @@ private class RuleOffer(
     val count: Int,
 )
 
-/** The rules that categorize what is imported: adds and deletes them. */
+/** The rules that categorize what is imported: adds, changes and deletes them. */
 @Composable
 fun RulesDialog(
     state: AppState,
@@ -56,18 +57,37 @@ fun RulesDialog(
     var offer by remember { mutableStateOf<RuleOffer?>(null) }
     var applied by remember { mutableStateOf<String?>(null) }
     var checked by remember { mutableStateOf(false) }
+    var edited by remember { mutableStateOf<RuleDto?>(null) }
     val submission = rememberSubmission(state)
     val textCodes = setOf(ErrorCodes.INVALID_RULE_TEXT, ErrorCodes.RULE_TEXT_TAKEN)
 
-    fun add() {
+    fun edit(rule: RuleDto?) {
+        edited = rule
+        text = rule?.text.orEmpty()
+        categoryId = rule?.categoryId
+        checked = false
+    }
+
+    /** Its text is what it is, so another text is another rule. */
+    suspend fun save(category: String): RuleDto {
+        val old = edited
+        if (old != null && old.text.equals(text.trim(), ignoreCase = true)) {
+            if (category != old.categoryId) state.api.changeRuleCategory(old.id, category)
+            return old.copy(categoryId = category)
+        }
+        val rule = RuleDto(state.api.createRule(RuleRequest(text.trim(), category)), text.trim(), category)
+        old?.let { state.api.deleteRule(it.id) }
+        return rule
+    }
+
+    fun submit() {
         checked = true
         val category = categoryId ?: return
         offer = null
         applied = null
         submission.run {
-            val rule = RuleDto(state.api.createRule(RuleRequest(text.trim(), category)), text.trim(), category)
-            text = ""
-            checked = false
+            val rule = save(category)
+            edit(null)
             version++
             offer = RuleOffer(rule, state.api.ruleMatches(rule.id)).takeIf { it.count > 0 }
         }
@@ -85,9 +105,23 @@ fun RulesDialog(
         submission.run {
             state.api.deleteRule(rule.id)
             if (offer?.rule?.id == rule.id) offer = null
+            if (edited?.id == rule.id) edit(null)
             version++
         }
-    FormDialog(texts.rules, submission, onClose, ::add, texts.addRule, fieldCodes = textCodes) {
+    FormDialog(
+        texts.rules,
+        submission,
+        onClose,
+        ::submit,
+        if (edited ==
+            null
+        ) {
+            texts.addRule
+        } else {
+            texts.save
+        },
+        textCodes,
+    ) {
         Loaded(state, version, load = { state.api.rules() }) { rules ->
             if (rules.isEmpty()) Muted(texts.noRules)
             rules.forEach { rule ->
@@ -98,6 +132,13 @@ fun RulesDialog(
                     Modifier.testTag("rule-${rule.text}"),
                     icon = { CategoryDisc(category) },
                 ) {
+                    LinkButton(
+                        texts.edit,
+                        { edit(rule) },
+                        "edit-${rule.text}",
+                        Modifier.padding(end = 16.dp),
+                        description = "${texts.edit} ${rule.text}",
+                    )
                     LinkButton(
                         texts.delete,
                         { remove(rule) },
@@ -125,7 +166,7 @@ fun RulesDialog(
                 "rule-text",
                 Modifier.weight(1f),
                 error = submission.code?.takeIf { it in textCodes }?.let { texts.error(it) },
-                onSubmit = ::add,
+                onSubmit = ::submit,
             )
             SelectField(
                 texts.category,
@@ -138,6 +179,10 @@ fun RulesDialog(
                 placeholder = texts.notChosen,
             )
         }
-        Muted(texts.rulesNote, size = 13.sp)
+        if (edited == null) {
+            Muted(texts.rulesNote, size = 13.sp)
+        } else {
+            LinkButton(texts.stopEditing, { edit(null) }, "cancel-rule")
+        }
     }
 }

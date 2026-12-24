@@ -4,6 +4,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 import org.junit.jupiter.api.Test
 
@@ -25,6 +26,10 @@ import com.budgetbuddy.investments.events.Units
 import com.budgetbuddy.ledger.application.command.ApplyRuleCommand
 import com.budgetbuddy.ledger.application.command.ArchiveAccountCommand
 import com.budgetbuddy.ledger.application.command.ChangeCategoryColorCommand
+import com.budgetbuddy.ledger.application.command.ChangeOpeningBalanceCommand
+import com.budgetbuddy.ledger.application.command.ChangeRuleCategoryCommand
+import com.budgetbuddy.ledger.application.command.ConvertTransactionCommand
+import com.budgetbuddy.ledger.application.command.ConvertTransferCommand
 import com.budgetbuddy.ledger.application.command.CreateCategoryCommand
 import com.budgetbuddy.ledger.application.command.CreateRecurrenceCommand
 import com.budgetbuddy.ledger.application.command.CreateRuleCommand
@@ -61,6 +66,7 @@ import com.budgetbuddy.ledger.application.port.MovementFilter
 import com.budgetbuddy.ledger.application.port.MovementKind
 import com.budgetbuddy.ledger.application.query.CountRuleMatchesQuery
 import com.budgetbuddy.ledger.application.query.CountTransactionsQuery
+import com.budgetbuddy.ledger.application.query.FindTransferQuery
 import com.budgetbuddy.ledger.application.query.LedgerQuery
 import com.budgetbuddy.ledger.application.query.ListAccountsQuery
 import com.budgetbuddy.ledger.application.query.ListCategoriesQuery
@@ -672,8 +678,91 @@ class LedgerContextTest :
             infra.eventBus.publish(
                 listOf(UserRegistered(eva, Email("eva@example.com"), "Eva", spanish.copy(language = Language.ENGLISH))),
             )
-            assertEquals(10, ask(ListCategoriesQuery(ana)).size)
+            assertEquals(14, ask(ListCategoriesQuery(ana)).size)
             assertEquals(true, ask(ListCategoriesQuery(ana)).any { it.name == "Vivienda" })
             assertEquals(true, ask(ListCategoriesQuery(eva)).any { it.name == "Housing" })
+        }
+
+    @Test
+    fun `the opening balance is corrected and moves the balance`() =
+        test {
+            setUp()
+            assertSuccess(dispatch(RecordTransactionCommand(TransactionId("t"), ana, data(food, 1_000))))
+            assertSuccess(dispatch(ChangeOpeningBalanceCommand(bank, ana, Money(-2_000, Currency.EUR))))
+            val account = ask(ListAccountsQuery(ana)).single()
+            assertEquals(listOf(-3_000L, -2_000L), listOf(account.balanceMinor, account.openingBalanceMinor))
+        }
+
+    @Test
+    fun `an imported expense becomes a transfer and back, and its line is still known once`() =
+        test {
+            setUp()
+            assertSuccess(dispatch(openAccount(savings)))
+            assertSuccess(import(spent("a", -900)))
+            val euros = Money(900, Currency.EUR)
+            val details = TransferDetails(bank, savings, euros, today, "Coffee")
+            val transfer = TransferId("b")
+            val convert = ConvertTransactionCommand(TransactionId("a"), ana, transfer, details)
+            assertFailure(TransactionError.NotFound, dispatch(convert.copy(userId = eva)))
+            val same = details.copy(toAccountId = bank)
+            assertFailure(TransactionError.SameAccount, dispatch(convert.copy(details = same)))
+            assertSuccess(dispatch(convert))
+            assertFailure(TransactionError.AlreadyExists, dispatch(convert))
+            val converted = ask(ListMovementsQuery(ana)).items.single()
+            assertEquals(MovementKind.TRANSFER to TransactionOrigin.IMPORTED, converted.kind to converted.origin)
+            assertEquals("b", ask(FindTransferQuery(ana, transfer))?.id)
+            assertNull(ask(FindTransferQuery(eva, transfer)))
+            assertEquals(listOf(9_100L, 10_900L), ask(ListAccountsQuery(ana)).map { it.balanceMinor }.sorted())
+            assertEquals(listOf(true, false), review(line(-900), line(-900)).map { it.isDuplicated })
+
+            val back = ConvertTransferCommand(transfer, ana, TransactionId("c"), data(food, 900))
+            assertFailure(TransactionError.NotFound, dispatch(back.copy(userId = eva)))
+            assertFailure(TransactionError.InvalidAmount, dispatch(back.copy(data = data(food, 0))))
+            assertSuccess(dispatch(back))
+            val again = ask(ListMovementsQuery(ana)).items.single()
+            assertEquals(MovementKind.EXPENSE to TransactionOrigin.IMPORTED, again.kind to again.origin)
+            assertEquals(listOf(true, false), review(line(-900), line(-900)).map { it.isDuplicated })
+        }
+
+    @Test
+    fun `what is pending does not become a transfer`() =
+        test {
+            setUp()
+            assertSuccess(dispatch(openAccount(savings)))
+            assertSuccess(dispatch(CreateRecurrenceCommand(rent, ana, rentFrom(LocalDate.now(infra.clock)))))
+            val details = TransferDetails(bank, savings, Money(2_000, Currency.EUR), today, "")
+            val id = TransactionId(pending().single())
+            assertFailure(
+                TransactionError.StillPending,
+                dispatch(ConvertTransactionCommand(id, ana, TransferId("t"), details)),
+            )
+        }
+
+    @Test
+    fun `a rule changes its category`() =
+        test {
+            setUp()
+            assertSuccess(dispatch(createCategory(home, "Home")))
+            val rule = CategorizationRuleId("r")
+            assertSuccess(dispatch(CreateRuleCommand(rule, ana, "ikea", food)))
+            assertFailure(CategorizationRuleError.NotFound, dispatch(ChangeRuleCategoryCommand(rule, eva, home)))
+            assertFailure(
+                CategorizationRuleError.CategoryNotFound,
+                dispatch(ChangeRuleCategoryCommand(rule, ana, CategoryId("none"))),
+            )
+            assertSuccess(dispatch(ChangeRuleCategoryCommand(rule, ana, home)))
+            assertEquals(home, ask(ListRulesQuery(ana)).single().categoryId)
+        }
+
+    @Test
+    fun `filters by days, both included`() =
+        test {
+            setUp()
+            (0L..3L).forEach {
+                val command = RecordTransactionCommand(TransactionId("t$it"), ana, data(food, 100, today.plusDays(it)))
+                assertSuccess(dispatch(command))
+            }
+            val filter = MovementFilter(from = today.plusDays(1), to = today.plusDays(2))
+            assertEquals(listOf("t2", "t1"), ask(ListMovementsQuery(ana, filter)).items.map { it.id })
         }
 }

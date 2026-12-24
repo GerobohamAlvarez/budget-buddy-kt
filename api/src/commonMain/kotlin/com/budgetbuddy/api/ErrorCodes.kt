@@ -33,6 +33,7 @@ object ErrorCodes {
     const val PAST_DATE = "past_date"
     const val INVALID_SPLIT = "invalid_split"
     const val NOT_PENDING = "not_pending"
+    const val STILL_PENDING = "still_pending"
     const val SAME_ACCOUNT = "same_account"
     const val INVALID_PERIOD = "invalid_period"
     const val RECURRENCE_STOPPED = "recurrence_stopped"

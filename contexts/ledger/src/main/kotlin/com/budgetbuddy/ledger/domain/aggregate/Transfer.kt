@@ -3,6 +3,7 @@ package com.budgetbuddy.ledger.domain.aggregate
 import com.budgetbuddy.ledger.domain.policy.Amounts
 import com.budgetbuddy.ledger.domain.policy.Descriptions
 import com.budgetbuddy.ledger.events.StatementLine
+import com.budgetbuddy.ledger.events.TransactionId
 import com.budgetbuddy.ledger.events.TransferDeleted
 import com.budgetbuddy.ledger.events.TransferDetails
 import com.budgetbuddy.ledger.events.TransferEvent
@@ -24,6 +25,10 @@ class Transfer private constructor() : AggregateRoot<TransferId, TransferEvent>(
         private set
     lateinit var details: TransferDetails
         private set
+
+    /** Where it was imported from, if it was. */
+    var statementLine: StatementLine? = null
+        private set
     private var deleted = false
 
     companion object {
@@ -32,10 +37,11 @@ class Transfer private constructor() : AggregateRoot<TransferId, TransferEvent>(
             userId: UserId,
             details: TransferDetails,
             statementLine: StatementLine? = null,
+            replaced: TransactionId? = null,
         ): Outcome<TransferError, Transfer> =
             valid(details).map { validDetails ->
                 val transfer = Transfer()
-                transfer.record(TransferRecorded(id, userId, validDetails, statementLine))
+                transfer.record(TransferRecorded(id, userId, validDetails, statementLine, replaced))
                 transfer
             }
 
@@ -79,6 +85,7 @@ class Transfer private constructor() : AggregateRoot<TransferId, TransferEvent>(
                 id = event.transferId
                 userId = event.userId
                 details = event.details
+                statementLine = event.statementLine
             }
 
             is TransferUpdated -> {

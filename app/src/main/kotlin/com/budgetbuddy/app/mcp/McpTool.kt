@@ -1,8 +1,11 @@
 package com.budgetbuddy.app.mcp
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
@@ -33,7 +36,8 @@ class McpParameter(
         buildJsonObject {
             put("type", type)
             put("description", description)
-            if (options.isNotEmpty()) put("enum", kotlinx.serialization.json.JsonArray(options.map(::JsonPrimitive)))
+            if (type == "array") put("items", buildJsonObject { put("type", "string") })
+            if (options.isNotEmpty()) put("enum", JsonArray(options.map(::JsonPrimitive)))
         }
 }
 
@@ -48,8 +52,27 @@ class McpRequest(
 
     fun requiredText(name: String): String = text(name) ?: throw invalidRequest("$name is required")
 
-    fun requiredNumber(name: String): Long =
-        (arguments[name] as? JsonPrimitive)?.longOrNull ?: throw invalidRequest("$name must be a whole number")
+    fun requiredNumber(name: String): Long = number(name) ?: throw invalidRequest("$name is required")
+
+    /** Null only if it is missing: one that is not a number is an error. */
+    fun number(name: String): Long? {
+        val value = arguments[name]?.takeIf { it !is JsonNull } ?: return null
+        return (value as? JsonPrimitive)?.longOrNull ?: throw invalidRequest("$name must be a whole number")
+    }
+
+    /** False if it is missing. */
+    fun flag(name: String): Boolean {
+        val value = arguments[name]?.takeIf { it !is JsonNull } ?: return false
+        return (value as? JsonPrimitive)?.booleanOrNull ?: throw invalidRequest("$name must be true or false")
+    }
+
+    fun requiredTexts(name: String): List<String> {
+        val values = (arguments[name] as? JsonArray)?.map { (it as? JsonPrimitive)?.contentOrNull }
+        if (values.isNullOrEmpty() || values.any { it.isNullOrBlank() }) {
+            throw invalidRequest("$name must be a list of texts, and not empty")
+        }
+        return values.filterNotNull()
+    }
 }
 
 internal val MONTH = McpParameter("month", "Month as yyyy-MM. The current month if it is missing.")

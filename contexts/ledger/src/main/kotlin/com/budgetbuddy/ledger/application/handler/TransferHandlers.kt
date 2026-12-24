@@ -4,6 +4,7 @@ import com.budgetbuddy.ledger.application.command.DeleteTransferCommand
 import com.budgetbuddy.ledger.application.command.RecordTransferCommand
 import com.budgetbuddy.ledger.application.command.RestoreTransferCommand
 import com.budgetbuddy.ledger.application.command.UpdateTransferCommand
+import com.budgetbuddy.ledger.domain.aggregate.TransactionError
 import com.budgetbuddy.ledger.domain.aggregate.Transfer
 import com.budgetbuddy.ledger.domain.aggregate.TransferError
 import com.budgetbuddy.ledger.domain.repository.AccountRepository
@@ -27,6 +28,18 @@ internal suspend fun AccountRepository.problemWith(
         else -> null
     }
 }
+
+/** The same problem, for who works with transactions that become transfers. */
+internal fun TransferError.ofTransaction(): TransactionError =
+    when (this) {
+        TransferError.NotFound -> TransactionError.NotFound
+        TransferError.AlreadyExists -> TransactionError.AlreadyExists
+        TransferError.AccountNotFound -> TransactionError.AccountNotFound
+        TransferError.AccountArchived -> TransactionError.AccountArchived
+        TransferError.SameAccount -> TransactionError.SameAccount
+        TransferError.InvalidAmount -> TransactionError.InvalidAmount
+        TransferError.InvalidDescription -> TransactionError.InvalidDescription
+    }
 
 class RecordTransferHandler(
     private val transfers: TransferRepository,
@@ -87,7 +100,7 @@ class RestoreTransferHandler(
 }
 
 /** The transfer, only if it belongs to [userId]. */
-private suspend fun TransferRepository.loadOwned(
+internal suspend fun TransferRepository.loadOwned(
     id: TransferId,
     userId: UserId,
 ): Transfer? = load(id)?.takeIf { it.userId == userId }

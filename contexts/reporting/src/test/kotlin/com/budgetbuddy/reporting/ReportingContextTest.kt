@@ -9,8 +9,10 @@ import org.junit.jupiter.api.Test
 
 import com.budgetbuddy.ledger.events.AccountId
 import com.budgetbuddy.ledger.events.AccountOpened
+import com.budgetbuddy.ledger.events.AccountRenamed
 import com.budgetbuddy.ledger.events.AccountType
 import com.budgetbuddy.ledger.events.CategoryId
+import com.budgetbuddy.ledger.events.OpeningBalanceChanged
 import com.budgetbuddy.ledger.events.TransactionDeleted
 import com.budgetbuddy.ledger.events.TransactionDetails
 import com.budgetbuddy.ledger.events.TransactionId
@@ -186,5 +188,14 @@ class ReportingContextTest :
             assertEquals(15_550, forecast.todayMinor)
             assertEquals(15_550 + 100 * YearEndForecast.monthsLeft(month), forecast.targetMinor)
             assertEquals(15_100, forecast.history.first().balanceMinor)
+        }
+
+    @Test
+    fun `a corrected opening balance counts in every month, instead of the first one`() =
+        test {
+            val account = opened(1_000, month)
+            publish(account, OpeningBalanceChanged(account.accountId, ana, Money(-500, Currency.EUR)))
+            publish(AccountRenamed(account.accountId, ana, "Other"))
+            assertEquals(setOf(-500L), ask(GetEvolutionQuery(ana, month)).map { it.netWorthMinor }.toSet())
         }
 }

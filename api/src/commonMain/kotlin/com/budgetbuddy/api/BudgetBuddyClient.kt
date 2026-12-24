@@ -101,6 +101,14 @@ class BudgetBuddyClient(
         send(HttpMethod.Put, "/accounts/$id/name", NameRequest(name))
     }
 
+    /** Corrects what the account had before its first transaction. */
+    suspend fun changeOpeningBalance(
+        id: String,
+        openingBalanceMinor: Long,
+    ) {
+        send(HttpMethod.Put, "/accounts/$id/opening-balance", OpeningBalanceRequest(openingBalanceMinor))
+    }
+
     /** Categories of [kind], or all of them. */
     suspend fun categories(kind: String? = null): List<CategoryDto> = get("/categories", "kind" to kind).body()
 
@@ -228,6 +236,18 @@ class BudgetBuddyClient(
         post("/transfers/$id/restore")
     }
 
+    /** The transaction was a transfer, which takes its place with another id. */
+    suspend fun convertToTransfer(
+        transactionId: String,
+        request: TransferRequest,
+    ): String = send(HttpMethod.Post, "/transactions/$transactionId/transfer", request).body<CreatedDto>().id
+
+    /** The transfer was an expense or an income, which takes its place with another id. */
+    suspend fun convertToTransaction(
+        transferId: String,
+        request: TransactionRequest,
+    ): String = send(HttpMethod.Post, "/transfers/$transferId/transaction", request).body<CreatedDto>().id
+
     suspend fun archiveAccount(id: String) {
         post("/accounts/$id/archive")
     }
@@ -269,6 +289,14 @@ class BudgetBuddyClient(
 
     suspend fun createRule(request: RuleRequest): String =
         send(HttpMethod.Post, "/rules", request).body<CreatedDto>().id
+
+    /** What is already there only changes with [applyRule]. */
+    suspend fun changeRuleCategory(
+        id: String,
+        categoryId: String,
+    ) {
+        send(HttpMethod.Put, "/rules/$id/category", RuleCategoryRequest(categoryId))
+    }
 
     suspend fun deleteRule(id: String) {
         delete("/rules/$id")

@@ -29,6 +29,7 @@ import com.budgetbuddy.ledger.events.AccountOpened
 import com.budgetbuddy.ledger.events.AccountRenamed
 import com.budgetbuddy.ledger.events.AccountRestored
 import com.budgetbuddy.ledger.events.AccountType
+import com.budgetbuddy.ledger.events.OpeningBalanceChanged
 import com.budgetbuddy.platform.database.Database
 import com.budgetbuddy.sharedkernel.domain.Currency
 import com.budgetbuddy.sharedkernel.domain.Money
@@ -158,7 +159,7 @@ class JdbcInvestmentsView(
                 setArchived(event.accountId, false)
             }
 
-            is AccountRenamed -> {}
+            is AccountRenamed, is OpeningBalanceChanged -> {}
         }
     }
 

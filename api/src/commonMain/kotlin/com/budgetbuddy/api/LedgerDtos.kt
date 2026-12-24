@@ -17,6 +17,8 @@ data class AccountDto(
     val balanceMinor: Long,
     /** It no longer takes part in new transactions. */
     val archived: Boolean = false,
+    /** What it had before its first transaction. */
+    val openingBalanceMinor: Long = 0,
 )
 
 @Serializable
@@ -24,6 +26,11 @@ data class NewAccountRequest(
     val name: String,
     val type: String,
     val openingBalanceMinor: Long = 0,
+)
+
+@Serializable
+data class OpeningBalanceRequest(
+    val openingBalanceMinor: Long,
 )
 
 @Serializable

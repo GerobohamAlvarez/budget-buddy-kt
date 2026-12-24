@@ -37,6 +37,7 @@ fun Texts.error(code: String): String =
         ErrorCodes.INVALID_SPLIT -> errorInvalidSplit
         ErrorCodes.WRONG_KIND -> errorWrongKind
         ErrorCodes.NOT_PENDING -> errorNotPending
+        ErrorCodes.STILL_PENDING -> errorStillPending
         ErrorCodes.SAME_ACCOUNT -> errorSameAccount
         ErrorCodes.INVALID_PERIOD -> errorPeriod
         ErrorCodes.RECURRENCE_STOPPED -> errorRecurrenceStopped
